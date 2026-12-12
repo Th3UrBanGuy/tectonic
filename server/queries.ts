@@ -9,6 +9,8 @@ import type {
 } from '../src/data/clientsData.js';
 import type { CompanyMember, CompanyPillar } from '../src/data/companyData.js';
 import type { CustomButtonSpec } from '../src/types/customButton.js';
+import type { SpotlightCategory, SpotlightEmbed, SpotlightPost } from '../src/types/spotlight.js';
+import { DEFAULT_SPOTLIGHT_POSTS } from '../src/data/spotlightData.js';
 
 const PROJECT_PALETTES: {
   sheetBg: string;
@@ -185,9 +187,88 @@ export interface DbBootstrapPayload {
     topBarBg: string;
     topBarText: string;
   };
+  spotlight: SpotlightPost[];
+}
+
+let spotlightTableReady: Promise<void> | null = null;
+
+export async function ensureSpotlightTable(): Promise<void> {
+  if (spotlightTableReady) return spotlightTableReady;
+  spotlightTableReady = (async () => {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS public.spotlight_posts (
+        id SERIAL PRIMARY KEY,
+        slug TEXT NOT NULL UNIQUE,
+        title TEXT NOT NULL,
+        category TEXT NOT NULL DEFAULT 'News',
+        summary TEXT NOT NULL DEFAULT '',
+        body TEXT NOT NULL DEFAULT '',
+        cover_image_url TEXT,
+        published_date TEXT NOT NULL DEFAULT '',
+        featured BOOLEAN NOT NULL DEFAULT false,
+        embeds JSONB NOT NULL DEFAULT '[]'::jsonb,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    const countRes = await pool.query<{ cnt: number }>(`SELECT COUNT(*)::int AS cnt FROM public.spotlight_posts`);
+    if ((countRes.rows[0]?.cnt ?? 0) === 0) {
+      for (const post of DEFAULT_SPOTLIGHT_POSTS) {
+        await pool.query(
+          `INSERT INTO public.spotlight_posts
+            (slug, title, category, summary, body, cover_image_url, published_date, featured, embeds)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)
+           ON CONFLICT (slug) DO NOTHING`,
+          [
+            post.slug,
+            post.title,
+            post.category,
+            post.summary,
+            post.body,
+            post.coverImageUrl || null,
+            post.publishedDate,
+            Boolean(post.featured),
+            JSON.stringify(post.embeds || []),
+          ],
+        );
+      }
+    }
+  })().catch((err) => {
+    spotlightTableReady = null;
+    throw err;
+  });
+  return spotlightTableReady;
+}
+
+const VALID_SPOTLIGHT_CATEGORIES = new Set<SpotlightCategory>([
+  'News',
+  'Facebook',
+  'Partnership',
+  'Announcement',
+  'Blog',
+]);
+
+export function mapSpotlightRow(row: Record<string, unknown>): SpotlightPost {
+  const rawCategory = String(row.category || 'News') as SpotlightCategory;
+  const category: SpotlightCategory = VALID_SPOTLIGHT_CATEGORIES.has(rawCategory) ? rawCategory : 'News';
+  const rawEmbeds = Array.isArray(row.embeds) ? (row.embeds as SpotlightEmbed[]) : [];
+  return {
+    id: String(row.id ?? ''),
+    slug: String(row.slug ?? ''),
+    title: String(row.title ?? ''),
+    category,
+    summary: String(row.summary ?? ''),
+    body: String(row.body ?? ''),
+    coverImageUrl: row.cover_image_url ? String(row.cover_image_url) : undefined,
+    publishedDate: String(row.published_date ?? ''),
+    featured: Boolean(row.featured),
+    embeds: rawEmbeds,
+    updatedAt: row.updated_at ? String(row.updated_at) : undefined,
+  };
 }
 
 export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
+  await ensureSpotlightTable();
   const [
     projectsRes,
     wingsRes,
@@ -198,6 +279,7 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
     missionsRes,
     industriesRes,
     roadmapRes,
+    spotlightRes,
   ] = await Promise.all([
     pool.query(
       `SELECT id, title, slug, category, client_name, challenge_desc, solution_desc, impact_desc, approach_desc, image_url, completion_date, updated_at, results_metrics
@@ -241,6 +323,11 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
       `SELECT id, quarter, year, title, description, progress, status, order_index
        FROM public.roadmap_items
        ORDER BY order_index ASC, id ASC`,
+    ),
+    pool.query(
+      `SELECT id, slug, title, category, summary, body, cover_image_url, published_date, featured, embeds, updated_at
+       FROM public.spotlight_posts
+       ORDER BY featured DESC, published_date DESC, id DESC`,
     ),
   ]);
 
@@ -583,6 +670,7 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
         topBarText: raw?.topBarText || '#F8FAFC',
       };
     })(),
+    spotlight: spotlightRes.rows.map((r) => mapSpotlightRow(r as Record<string, unknown>)),
   };
 }
 

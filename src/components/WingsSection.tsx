@@ -13,7 +13,6 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { type TectonicWing, type WingMarkVariant } from '../data/wingsData';
 import { useSiteData } from '../context/SiteDataContext';
 import { computeFloatingLogoMotion, stepWingIndex } from '../utils/wingGeometry';
-import { TectonicBrandLogo } from './TectonicBrandLogo';
 import { CustomButtonsBar } from './CustomButtonsBar';
 
 /**
@@ -351,104 +350,6 @@ export function WingsSection({ onNavigateCompany, onNavigateContact }: WingsSect
             })}
           </div>
         </div>
-
-        {/* Quiet Minimal Footer */}
-        <footer className="mx-auto mt-20 max-w-[1200px] border-t border-[var(--tc-border)] px-4 pt-8 sm:mt-28 sm:px-6">
-          <div className="flex flex-col items-start justify-between gap-4 text-xs text-[var(--tc-muted)] sm:flex-row sm:items-center">
-            <div className="flex flex-wrap items-center gap-3">
-              <TectonicBrandLogo variant="footer" />
-              <span aria-hidden="true" className="opacity-35">
-                ·
-              </span>
-              <span>Powered by CODEX &amp; Robo Avengers.</span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px] sm:gap-5">
-              <a
-                href="/"
-                onClick={(e) => {
-                  e.preventDefault();
-                  window.history.pushState(null, '', '/');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className="hover:text-[var(--tc-ink)]"
-              >
-                Overview
-              </a>
-              <a
-                href="/projects"
-                onClick={(e) => {
-                  e.preventDefault();
-                  window.history.pushState(null, '', '/projects');
-                  document.querySelector('#projects')?.scrollIntoView({ behavior: 'smooth' });
-                }}
-                className="hover:text-[var(--tc-ink)]"
-              >
-                Projects
-              </a>
-              <a
-                href="/wings"
-                onClick={(e) => {
-                  e.preventDefault();
-                  window.history.pushState(null, '', '/wings');
-                  document.querySelector('#wings')?.scrollIntoView({ behavior: 'smooth' });
-                }}
-                className="hover:text-[var(--tc-ink)]"
-              >
-                Wings
-              </a>
-              <a
-                href="/company"
-                onClick={(e) => {
-                  if (onNavigateCompany) {
-                    e.preventDefault();
-                    onNavigateCompany();
-                  }
-                }}
-                className="hover:text-[var(--tc-ink)]"
-              >
-                Company
-              </a>
-              <a
-                href="/contact"
-                onClick={(e) => {
-                  if (onNavigateContact) {
-                    e.preventDefault();
-                    onNavigateContact();
-                  }
-                }}
-                className="hover:text-[var(--tc-ink)]"
-              >
-                Contact
-              </a>
-              <a
-                href="/internship"
-                onClick={(e) => {
-                  e.preventDefault();
-                  window.history.pushState(null, '', '/internship');
-                  window.dispatchEvent(new PopStateEvent('popstate'));
-                  window.scrollTo({ top: 0, behavior: 'auto' });
-                }}
-                className="hover:text-[var(--tc-ink)]"
-              >
-                Internship
-              </a>
-              <a
-                href="/admin"
-                onClick={(e) => {
-                  e.preventDefault();
-                  window.history.pushState(null, '', '/admin');
-                  window.dispatchEvent(new PopStateEvent('popstate'));
-                  window.scrollTo({ top: 0, behavior: 'auto' });
-                }}
-                className="hover:text-[var(--tc-ink)]"
-              >
-                Portal
-              </a>
-              <span className="whitespace-nowrap opacity-70">© 2026</span>
-            </div>
-          </div>
-        </footer>
       </section>
 
       {/* Full Visual Overview Modal / Drawer (Triggered on Clicking Any Floating Wing Logo) */}

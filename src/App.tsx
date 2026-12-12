@@ -25,6 +25,12 @@ const ClientsSection = lazy(() =>
 const WingsSection = lazy(() =>
   import('./components/WingsSection').then((m) => ({ default: m.WingsSection })),
 );
+const SpotlightSection = lazy(() =>
+  import('./components/SpotlightSection').then((m) => ({ default: m.SpotlightSection })),
+);
+const SpotlightPage = lazy(() =>
+  import('./components/SpotlightPage').then((m) => ({ default: m.SpotlightPage })),
+);
 const CompanyPage = lazy(() =>
   import('./components/CompanyPage').then((m) => ({ default: m.CompanyPage })),
 );
@@ -41,6 +47,7 @@ const InternshipPage = lazy(() =>
 function prefetchRoute(page: ActivePage) {
   if (page === 'company') void import('./components/CompanyPage');
   if (page === 'contact') void import('./components/ContactPage');
+  if (page === 'spotlight') void import('./components/SpotlightPage');
   if (page === 'admin') void import('./components/AdminPortalPage');
   if (page === 'internship') {
     void import('./components/InternshipPage');
@@ -57,7 +64,7 @@ import {
 } from './utils/themeSystem';
 
 type NavAnchor = '#top' | '#projects' | '#clients' | '#wings';
-type ActivePage = 'home' | 'company' | 'contact' | 'admin' | 'internship';
+type ActivePage = 'home' | 'company' | 'contact' | 'admin' | 'internship' | 'spotlight';
 
 const ANCHOR_TO_PATH: Record<NavAnchor, string> = {
   '#top': '/',
@@ -71,6 +78,7 @@ const DESKTOP_NAV_LINKS: { label: string; href: string; anchor?: NavAnchor; page
   { label: 'Projects', href: '/projects', anchor: '#projects', page: 'home' },
   { label: 'Clients', href: '/clients', anchor: '#clients', page: 'home' },
   { label: 'Wings', href: '/wings', anchor: '#wings', page: 'home' },
+  { label: 'Spotlight', href: '/spotlight', page: 'spotlight' },
   { label: 'Company', href: '/company', page: 'company' },
 ];
 
@@ -92,6 +100,9 @@ function resolvePageFromLocation(): ActivePage {
   if (path === '/admin' || path.startsWith('/admin/') || hash === '#admin') return 'admin';
   if (path === '/internship' || path.startsWith('/internship/') || hash.startsWith('#internship')) {
     return 'internship';
+  }
+  if (path === '/spotlight' || path.startsWith('/spotlight/') || hash === '#spotlight') {
+    return 'spotlight';
   }
   if (path === '/company' || hash === '#company') return 'company';
   if (path === '/contact' || hash === '#contact') return 'contact';
@@ -189,7 +200,9 @@ export default function App() {
     };
   }, []);
 
-  const navigateToSubPage = (page: 'company' | 'contact' | 'internship' | 'admin') => {
+  const navigateToSubPage = (
+    page: 'company' | 'contact' | 'internship' | 'admin' | 'spotlight',
+  ) => {
     setMobileMenuOpen(false);
     setActivePage(page);
     const targetPath = `/${page}`;
@@ -273,8 +286,8 @@ export default function App() {
                     onFocus={() => prefetchRoute(link.page)}
                     onClick={(e) => {
                       e.preventDefault();
-                      if (link.page === 'company') {
-                        navigateToSubPage('company');
+                      if (link.page === 'company' || link.page === 'spotlight') {
+                        navigateToSubPage(link.page);
                       } else {
                         navigateToHome(link.anchor || '#top');
                       }
@@ -338,7 +351,8 @@ export default function App() {
                         if (
                           link.page === 'company' ||
                           link.page === 'contact' ||
-                          link.page === 'internship'
+                          link.page === 'internship' ||
+                          link.page === 'spotlight'
                         ) {
                           navigateToSubPage(link.page);
                         } else {
@@ -372,6 +386,12 @@ export default function App() {
                 onNavigateHome={navigateToHome}
                 onNavigateContact={() => navigateToSubPage('contact')}
               />
+            ) : activePage === 'spotlight' ? (
+              <SpotlightPage
+                onNavigateHome={navigateToHome}
+                onNavigateCompany={() => navigateToSubPage('company')}
+                onNavigateContact={() => navigateToSubPage('contact')}
+              />
             ) : activePage === 'contact' ? (
               <ContactPage
                 onNavigateHome={navigateToHome}
@@ -386,6 +406,104 @@ export default function App() {
                   onNavigateCompany={() => navigateToSubPage('company')}
                   onNavigateContact={() => navigateToSubPage('contact')}
                 />
+                <SpotlightSection onOpenSpotlightPage={() => navigateToSubPage('spotlight')} />
+
+                {/* Quiet Minimal Footer — Always at the very bottom */}
+                <footer className="border-t border-[var(--tc-border)] bg-[var(--tc-bg)] py-8">
+                  <div className="mx-auto flex max-w-[1200px] flex-col items-start justify-between gap-4 px-4 text-xs text-[var(--tc-muted)] sm:flex-row sm:items-center sm:px-6">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <TectonicBrandLogo variant="footer" />
+                      <span aria-hidden="true" className="opacity-35">
+                        ·
+                      </span>
+                      <span>Powered by CODEX &amp; Robo Avengers.</span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px] sm:gap-5">
+                      <a
+                        href="/"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigateToHome('#top');
+                        }}
+                        className="hover:text-[var(--tc-ink)]"
+                      >
+                        Overview
+                      </a>
+                      <a
+                        href="/projects"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigateToHome('#projects');
+                        }}
+                        className="hover:text-[var(--tc-ink)]"
+                      >
+                        Projects
+                      </a>
+                      <a
+                        href="/wings"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigateToHome('#wings');
+                        }}
+                        className="hover:text-[var(--tc-ink)]"
+                      >
+                        Wings
+                      </a>
+                      <a
+                        href="/spotlight"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigateToSubPage('spotlight');
+                        }}
+                        className="hover:text-[var(--tc-ink)]"
+                      >
+                        Spotlight
+                      </a>
+                      <a
+                        href="/company"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigateToSubPage('company');
+                        }}
+                        className="hover:text-[var(--tc-ink)]"
+                      >
+                        Company
+                      </a>
+                      <a
+                        href="/contact"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigateToSubPage('contact');
+                        }}
+                        className="hover:text-[var(--tc-ink)]"
+                      >
+                        Contact
+                      </a>
+                      <a
+                        href="/internship"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigateToSubPage('internship');
+                        }}
+                        className="hover:text-[var(--tc-ink)]"
+                      >
+                        Internship
+                      </a>
+                      <a
+                        href="/admin"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigateToSubPage('admin');
+                        }}
+                        className="hover:text-[var(--tc-ink)]"
+                      >
+                        Portal
+                      </a>
+                      <span className="whitespace-nowrap opacity-70">© 2026</span>
+                    </div>
+                  </div>
+                </footer>
               </>
             )}
           </Suspense>

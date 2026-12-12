@@ -24,6 +24,7 @@ import {
   Mail,
   Menu,
   Moon,
+  Newspaper,
   Palette,
   Plus,
   RefreshCw,
@@ -42,6 +43,7 @@ import { TectonicBrandLogo } from './TectonicBrandLogo';
 import { TectonicInlineLoader } from './TectonicPreloader';
 import { CustomButtonBuilder } from './CustomButtonBuilder';
 import { AdminInternshipsTab } from './AdminInternshipsTab';
+import { AdminSpotlightTab } from './AdminSpotlightTab';
 import { InternWorkspace } from './InternWorkspace';
 import { AdminAccountCenter } from './AdminAccountCenter';
 import { useSiteData } from '../context/SiteDataContext';
@@ -60,6 +62,7 @@ type AdminTab =
   | 'overview'
   | 'projects'
   | 'clients'
+  | 'spotlight'
   | 'contacts'
   | 'internships'
   | 'wings'
@@ -997,6 +1000,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
         { id: 'projects', label: 'Projects', icon: Briefcase },
         { id: 'clients', label: 'Clients', icon: Building2 },
         { id: 'wings', label: 'Wings', icon: Layers },
+        { id: 'spotlight', label: 'Spotlight', icon: Newspaper },
       ],
     },
     {
@@ -1027,6 +1031,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
     overview: { title: 'Overview', icon: LayoutGrid },
     projects: { title: 'Projects', icon: Briefcase },
     clients: { title: 'Clients', icon: Building2 },
+    spotlight: { title: 'Spotlight — Press & Stories', icon: Newspaper },
     contacts: { title: 'Inquiries', icon: Mail },
     internships: { title: 'Internships & Cohorts', icon: GraduationCap },
     wings: { title: 'Wings', icon: Layers },
@@ -2085,6 +2090,16 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                   <AdminInternshipsTab
                     wingNames={wings.map((w) => w.team_name || w.name)}
                     portalDark={portalDark}
+                    onNotify={notify}
+                  />
+                )}
+
+                {/* ─── 4C. SPOTLIGHT (PRESS, FACEBOOK & BLOG STORIES) ─────── */}
+                {activeTab === 'spotlight' && (
+                  <AdminSpotlightTab
+                    cardSurface={cardSurface}
+                    subSurface={subSurface}
+                    inputSurface={inputSurface}
                     onNotify={notify}
                   />
                 )}

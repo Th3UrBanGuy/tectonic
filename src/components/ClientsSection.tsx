@@ -381,12 +381,113 @@ export function ClientsSection({ onNavigateContact }: ClientsSectionProps) {
           </div>
         </div>
 
-        {/* Effect 7 Image Accordion Stage (Vertical on Phone, Horizontal on Tablet/Desktop) */}
-        <div className="mx-auto max-w-[1360px] px-3 sm:px-6">
+        {/* Mobile Touch-Friendly Vertical Accordion (Normal flow — zero overlap/clipping) */}
+        <div className="mx-auto max-w-[1360px] px-3 sm:hidden">
+          <div
+            style={{ borderRadius: 'var(--tc-radius)' }}
+            className="flex flex-col gap-2 overflow-hidden border border-[var(--tc-border)] bg-[var(--tc-bg)] p-2 shadow-[0_16px_40px_rgba(0,0,0,0.12)]"
+            aria-label="Client showcase mobile list"
+          >
+            {filteredClients.map((client, idx) => {
+              const isActive = idx === activeIndex;
+              const imgSrc = projectImageById.get(client.projectId);
+
+              return (
+                <div
+                  key={client.id}
+                  style={{
+                    backgroundImage: isActive && imgSrc ? `url(${imgSrc})` : undefined,
+                  }}
+                  className={`relative overflow-hidden rounded-xl border transition-colors ${
+                    isActive
+                      ? 'border-white/20 bg-[#0b1a36] bg-cover bg-center text-[#F3EEE2]'
+                      : 'border-[var(--tc-border)] bg-[#0f2347] text-[#F3EEE2]'
+                  }`}
+                >
+                  {/* Tint overlay */}
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      background: isActive
+                        ? 'rgba(10, 14, 24, 0.78)'
+                        : `linear-gradient(90deg, ${client.accent}33 0%, rgba(15,35,71,0.92) 100%)`,
+                    }}
+                    className="pointer-events-none absolute inset-0"
+                  />
+
+                  <button
+                    type="button"
+                    aria-expanded={isActive}
+                    onClick={() => setActiveIndex(idx)}
+                    className="relative z-[1] flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="shrink-0 font-mono text-[11px] font-semibold text-white/70 tabular-nums">
+                        {client.index}
+                      </span>
+                      <span className="truncate font-['Archivo_Black',Impact,sans-serif] text-sm tracking-tight text-[#F3EEE2]">
+                        {client.name}
+                      </span>
+                    </div>
+                    <span className="shrink-0 rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 font-mono text-[10px] text-white/85">
+                      {client.category}
+                    </span>
+                  </button>
+
+                  {isActive && (
+                    <div className="relative z-[1] border-t border-white/15 px-4 pt-4 pb-5">
+                      <div className="flex items-center gap-3.5">
+                        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/12 text-white backdrop-blur-md">
+                          {client.logoUrl ? (
+                            <img
+                              src={client.logoUrl}
+                              alt={`${client.name} logo`}
+                              className="h-10 w-10 object-contain"
+                            />
+                          ) : (
+                            <ClientLogoMark
+                              mark={client.mark}
+                              accent={client.accent}
+                              sizeClass="h-9 w-9"
+                            />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="font-mono text-[11px] font-medium text-white/85">
+                            {client.engagementType}
+                          </div>
+                          <div className="mt-0.5 font-mono text-[10px] text-white/65">
+                            {client.location} · {client.year}
+                          </div>
+                        </div>
+                      </div>
+
+                      <p className="mt-3.5 text-[13px] leading-relaxed text-[#F3EEE2]/90">
+                        {client.companyOverview}
+                      </p>
+
+                      <button
+                        type="button"
+                        onClick={() => openClientSheet(client)}
+                        className="mt-4 inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-full border border-white/25 bg-white px-4 py-2 font-mono text-[11px] font-semibold text-[#111111] transition-colors active:scale-[0.99]"
+                      >
+                        <span>View Client Details</span>
+                        <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Effect 7 Image Accordion Stage (Tablet & Desktop Horizontal Accordion) */}
+        <div className="mx-auto hidden max-w-[1360px] px-3 sm:block sm:px-6">
           <div
             ref={accRef}
             style={{ borderRadius: 'var(--tc-radius)' }}
-            className="flex h-[680px] flex-col gap-[3px] overflow-hidden border border-[var(--tc-border)] bg-[var(--tc-bg)] p-[3px] shadow-[0_24px_60px_rgba(0,0,0,0.14)] sm:h-[560px] sm:flex-row lg:h-[620px]"
+            className="flex h-[560px] flex-row gap-[3px] overflow-hidden border border-[var(--tc-border)] bg-[var(--tc-bg)] p-[3px] shadow-[0_24px_60px_rgba(0,0,0,0.14)] lg:h-[620px]"
             aria-label="Client showcase image accordion"
           >
             {filteredClients.map((client, idx) => {
@@ -533,7 +634,7 @@ export function ClientsSection({ onNavigateContact }: ClientsSectionProps) {
                       </div>
                     </div>
 
-                    <p className="mt-4 max-w-[440px] text-[12.5px] leading-relaxed text-[#F3EEE2]/85 sm:text-[13.5px]">
+                    <p className="mt-4 line-clamp-3 max-w-[440px] text-[12.5px] leading-relaxed text-[#F3EEE2]/85 sm:text-[13.5px]">
                       {client.companyOverview}
                     </p>
 
@@ -621,7 +722,7 @@ export function ClientsSection({ onNavigateContact }: ClientsSectionProps) {
         </div>
       </section>
 
-      {/* Dedicated Client Profile & Engagement Sheet (Phone-Optimized) */}
+      {/* Dedicated Client Profile & Engagement Sheet (Phone-Optimized 3-Zone Flex Layout) */}
       {sheetClient && (
         <aside
           role="dialog"
@@ -629,165 +730,178 @@ export function ClientsSection({ onNavigateContact }: ClientsSectionProps) {
           aria-hidden={!clientSheetOpen}
           inert={!clientSheetOpen}
           aria-label={`${sheetClient.name} client profile`}
-          className={`fixed inset-0 z-50 grid grid-cols-1 content-start items-start gap-5 overflow-y-auto bg-[#F3EEE2] px-4 pt-16 pb-24 text-[#111111] transition-[opacity,visibility] duration-300 sm:px-6 md:grid-cols-2 md:content-center md:items-center md:gap-[4vw] md:px-[6vw] md:py-20 ${
+          className={`fixed inset-0 z-50 flex flex-col bg-[#F3EEE2] text-[#111111] transition-[opacity,visibility] duration-300 ${
             clientSheetOpen
               ? 'visible pointer-events-auto opacity-100'
               : 'invisible pointer-events-none opacity-0'
           }`}
         >
-          <button
-            ref={closeSheetBtnRef}
-            type="button"
-            onClick={() => setClientSheetOpen(false)}
-            aria-label="Close client profile sheet"
-            className="fixed top-4 right-4 z-20 inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-[#111111] text-white shadow-md transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] sm:top-5 sm:right-5"
-          >
-            <X className="h-4 w-4" />
-          </button>
-
-          {/* Left Column: Client Logo & Identity Plate */}
-          <div className="mx-auto flex w-full max-w-[380px] flex-col justify-between overflow-hidden rounded-2xl border border-black/10 bg-[#14161B] p-5 text-white shadow-[0_24px_50px_rgba(0,0,0,0.22)] sm:p-7 md:justify-self-end">
-            <div className="flex items-center justify-between font-mono text-[10.5px] tracking-[0.1em] text-white/60 uppercase">
-              <span>
-                {sheetClient.index} / {String(clients.length).padStart(2, '0')}
-              </span>
-              <span>{sheetClient.year}</span>
-            </div>
-
-            <div className="my-5 flex flex-col items-center text-center sm:my-8">
-              <div
-                className="flex h-20 w-20 items-center justify-center rounded-2xl border border-white/15 bg-white/[0.06] shadow-inner sm:h-28 sm:w-28 sm:rounded-3xl"
-                style={{ boxShadow: `0 0 60px ${sheetClient.accent}33` }}
-              >
-                {sheetClient.logoUrl ? (
-                  <img
-                    src={sheetClient.logoUrl}
-                    alt={`${sheetClient.name} logo`}
-                    className="h-14 w-14 object-contain sm:h-20 sm:w-20"
-                  />
-                ) : (
-                  <ClientLogoMark
-                    mark={sheetClient.mark}
-                    accent={sheetClient.accent}
-                    sizeClass="h-12 w-12 sm:h-16 sm:w-16"
-                  />
-                )}
-              </div>
-
-              <h3 className="mt-4 font-['Archivo_Black',Impact,sans-serif] text-xl tracking-tight text-white sm:mt-6 sm:text-2xl">
-                {sheetClient.name}
-              </h3>
-              <div className="mt-1 font-mono text-[11px] text-white/70 sm:text-xs">
-                {sheetClient.engagementType}
-              </div>
-            </div>
-
-            <div className="space-y-2 border-t border-white/12 pt-3.5 font-mono text-[11px] text-white/75">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-white/50">
-                  <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Sector
-                </span>
-                <span className="truncate">{sheetClient.category}</span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-white/50">
-                  <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-                  Location
-                </span>
-                <span className="truncate">{sheetClient.location}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Column: Focused Company Overview & Work Built Together */}
-          <div className="mx-auto w-full max-w-[460px] text-left md:mx-0">
-            <div className="font-mono text-[11px] font-semibold tracking-[0.08em] text-[#555555] uppercase">
-              Client Profile · {sheetClient.category}
-            </div>
-
-            <h3 className="mt-2 font-['Archivo_Black',Impact,sans-serif] text-[clamp(26px,3.2vw,42px)] leading-[1.02] font-normal tracking-[-0.02em] text-[#111111]">
-              {sheetClient.name}
-            </h3>
-
-            <div className="mt-5 space-y-5">
-              <div>
-                <div className="font-mono text-[10px] font-semibold tracking-[0.1em] text-[#555555] uppercase">
-                  What {sheetClient.name} Does
-                </div>
-                <p className="mt-1.5 text-[14.5px] leading-relaxed text-[#222222]">
-                  {sheetClient.companyOverview}
-                </p>
-              </div>
-
-              <div>
-                <div className="font-mono text-[10px] font-semibold tracking-[0.1em] text-[#555555] uppercase">
-                  What We Built Together
-                </div>
-                <p className="mt-1.5 text-[14.5px] leading-relaxed text-[#222222]">
-                  {sheetClient.whatWeBuilt}
-                </p>
-              </div>
-            </div>
-
-            {/* Direct Live Work Link -> Opens Project Card */}
-            <div className="mt-7 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => handleInspectProject(sheetClient.projectId)}
-                className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#111111] px-6 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#F0287A] sm:w-auto"
-              >
-                <span>View Live Work ({sheetClient.projectTitle})</span>
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleCopyClientBrief(sheetClient)}
-                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border border-black/15 bg-white/75 px-4 py-2 text-xs font-semibold text-[#111111] transition-colors hover:bg-white"
-              >
-                {copiedClientId === sheetClient.id ? (
-                  <Check className="h-3.5 w-3.5 text-[#0F766E]" aria-hidden="true" />
-                ) : (
-                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-                <span>{copiedClientId === sheetClient.id ? 'Copied' : 'Copy Brief'}</span>
-              </button>
-            </div>
-
-            {sheetClient.customButtons && sheetClient.customButtons.length > 0 && (
-              <div className="mt-3">
-                <CustomButtonsBar
-                  buttons={sheetClient.customButtons}
-                  onBeforeNavigate={() => setClientSheetOpen(false)}
-                />
-              </div>
-            )}
-          </div>
-
-          {/* Bottom Centered Client Stepper */}
-          <div className="fixed bottom-3 left-1/2 z-20 flex max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1.5 shadow-lg backdrop-blur-md sm:bottom-4 sm:gap-2 sm:px-3">
-            <button
-              type="button"
-              onClick={() =>
-                setSheetClientIndex((prev) => (prev - 1 + clients.length) % clients.length)
-              }
-              aria-label="Previous client"
-              className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/15 bg-white text-[#111111] transition-colors hover:bg-[#111111] hover:text-white"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <span className="truncate px-1.5 font-mono text-[10.5px] font-semibold text-[#111111] tabular-nums sm:px-2 sm:text-[11px]">
-              {sheetClient.index} / {String(clients.length).padStart(2, '0')} · {sheetClient.name}
+          {/* Top Bar (Never overlaps scrolling content) */}
+          <div className="flex shrink-0 items-center justify-between border-b border-black/10 bg-[#F3EEE2]/95 px-4 py-3 backdrop-blur-md sm:px-6">
+            <span className="font-mono text-[11px] font-semibold tracking-[0.08em] text-[#555555] uppercase">
+              Client Profile · {sheetClient.index} / {String(clients.length).padStart(2, '0')}
             </span>
             <button
+              ref={closeSheetBtnRef}
               type="button"
-              onClick={() => setSheetClientIndex((prev) => (prev + 1) % clients.length)}
-              aria-label="Next client"
-              className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/15 bg-white text-[#111111] transition-colors hover:bg-[#111111] hover:text-white"
+              onClick={() => setClientSheetOpen(false)}
+              aria-label="Close client profile sheet"
+              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[#111111] text-white shadow-sm transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
             >
-              <ChevronRight className="h-4 w-4" />
+              <X className="h-4 w-4" />
             </button>
+          </div>
+
+          {/* Scrollable Body */}
+          <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-6 sm:px-6 md:flex md:items-center md:justify-center md:px-[6vw] md:py-10">
+            <div className="mx-auto grid w-full max-w-[960px] grid-cols-1 items-start gap-6 md:grid-cols-2 md:items-center md:gap-12">
+              {/* Left Column: Client Logo & Identity Plate */}
+              <div className="mx-auto flex w-full max-w-[380px] min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-black/10 bg-[#14161B] p-5 text-white shadow-[0_24px_50px_rgba(0,0,0,0.22)] sm:p-7 md:justify-self-end">
+                <div className="flex items-center justify-between font-mono text-[10.5px] tracking-[0.1em] text-white/60 uppercase">
+                  <span>
+                    {sheetClient.index} / {String(clients.length).padStart(2, '0')}
+                  </span>
+                  <span>{sheetClient.year}</span>
+                </div>
+
+                <div className="my-5 flex flex-col items-center text-center sm:my-8">
+                  <div
+                    className="flex h-20 w-20 items-center justify-center rounded-2xl border border-white/15 bg-white/[0.06] shadow-inner sm:h-28 sm:w-28 sm:rounded-3xl"
+                    style={{ boxShadow: `0 0 60px ${sheetClient.accent}33` }}
+                  >
+                    {sheetClient.logoUrl ? (
+                      <img
+                        src={sheetClient.logoUrl}
+                        alt={`${sheetClient.name} logo`}
+                        className="h-14 w-14 object-contain sm:h-20 sm:w-20"
+                      />
+                    ) : (
+                      <ClientLogoMark
+                        mark={sheetClient.mark}
+                        accent={sheetClient.accent}
+                        sizeClass="h-12 w-12 sm:h-16 sm:w-16"
+                      />
+                    )}
+                  </div>
+
+                  <h3 className="mt-4 break-words font-['Archivo_Black',Impact,sans-serif] text-xl tracking-tight text-white sm:mt-6 sm:text-2xl">
+                    {sheetClient.name}
+                  </h3>
+                  <div className="mt-1 font-mono text-[11px] text-white/70 sm:text-xs">
+                    {sheetClient.engagementType}
+                  </div>
+                </div>
+
+                <div className="space-y-2 border-t border-white/12 pt-3.5 font-mono text-[11px] text-white/75">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex shrink-0 items-center gap-1.5 text-white/50">
+                      <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      Sector
+                    </span>
+                    <span className="truncate text-right">{sheetClient.category}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex shrink-0 items-center gap-1.5 text-white/50">
+                      <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                      Location
+                    </span>
+                    <span className="truncate text-right">{sheetClient.location}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Column: Focused Company Overview & Work Built Together */}
+              <div className="mx-auto w-full max-w-[460px] min-w-0 text-left md:mx-0">
+                <div className="font-mono text-[11px] font-semibold tracking-[0.08em] text-[#555555] uppercase">
+                  Client Profile · {sheetClient.category}
+                </div>
+
+                <h3 className="mt-2 break-words font-['Archivo_Black',Impact,sans-serif] text-[clamp(24px,3.2vw,42px)] leading-[1.06] font-normal tracking-[-0.02em] text-[#111111]">
+                  {sheetClient.name}
+                </h3>
+
+                <div className="mt-5 space-y-5">
+                  <div>
+                    <div className="font-mono text-[10px] font-semibold tracking-[0.1em] text-[#555555] uppercase">
+                      What {sheetClient.name} Does
+                    </div>
+                    <p className="mt-1.5 text-[14px] leading-relaxed text-[#222222] sm:text-[14.5px]">
+                      {sheetClient.companyOverview}
+                    </p>
+                  </div>
+
+                  <div>
+                    <div className="font-mono text-[10px] font-semibold tracking-[0.1em] text-[#555555] uppercase">
+                      What We Built Together
+                    </div>
+                    <p className="mt-1.5 text-[14px] leading-relaxed text-[#222222] sm:text-[14.5px]">
+                      {sheetClient.whatWeBuilt}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Direct Live Work Link -> Opens Project Card */}
+                <div className="mt-7 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+                  <button
+                    type="button"
+                    onClick={() => handleInspectProject(sheetClient.projectId)}
+                    className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#111111] px-6 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#F0287A] sm:w-auto"
+                  >
+                    <span className="truncate">View Live Work ({sheetClient.projectTitle})</span>
+                    <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleCopyClientBrief(sheetClient)}
+                    className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-black/15 bg-white/75 px-4 py-2 text-xs font-semibold text-[#111111] transition-colors hover:bg-white sm:w-auto"
+                  >
+                    {copiedClientId === sheetClient.id ? (
+                      <Check className="h-3.5 w-3.5 text-[#0F766E]" aria-hidden="true" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>{copiedClientId === sheetClient.id ? 'Copied' : 'Copy Brief'}</span>
+                  </button>
+                </div>
+
+                {sheetClient.customButtons && sheetClient.customButtons.length > 0 && (
+                  <div className="mt-3">
+                    <CustomButtonsBar
+                      buttons={sheetClient.customButtons}
+                      onBeforeNavigate={() => setClientSheetOpen(false)}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Pinned Client Stepper (Never overlaps content above) */}
+          <div className="flex shrink-0 items-center justify-center border-t border-black/10 bg-[#F3EEE2]/95 px-4 py-3 backdrop-blur-md">
+            <div className="flex max-w-full items-center gap-1.5 rounded-full border border-black/10 bg-white px-2.5 py-1.5 shadow-sm sm:gap-2 sm:px-3">
+              <button
+                type="button"
+                onClick={() =>
+                  setSheetClientIndex((prev) => (prev - 1 + clients.length) % clients.length)
+                }
+                aria-label="Previous client"
+                className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/15 bg-white text-[#111111] transition-colors hover:bg-[#111111] hover:text-white"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <span className="truncate px-1.5 font-mono text-[10.5px] font-semibold text-[#111111] tabular-nums sm:px-2 sm:text-[11px]">
+                {sheetClient.index} / {String(clients.length).padStart(2, '0')} · {sheetClient.name}
+              </span>
+              <button
+                type="button"
+                onClick={() => setSheetClientIndex((prev) => (prev + 1) % clients.length)}
+                aria-label="Next client"
+                className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/15 bg-white text-[#111111] transition-colors hover:bg-[#111111] hover:text-white"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </aside>
       )}

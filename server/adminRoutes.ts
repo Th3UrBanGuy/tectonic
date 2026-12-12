@@ -15,6 +15,7 @@ import {
 } from './auth.js';
 import { sanitizePlainText } from './security.js';
 import { invalidateBootstrapCache, warmBootstrapCache } from './bootstrapCache.js';
+import { ensureSpotlightTable, mapSpotlightRow } from './queries.js';
 
 export const adminRouter = Router();
 
@@ -1107,6 +1108,230 @@ adminRouter.delete('/admin/accounts/biometrics/:role/:id', requireAdminAuth, asy
       [id, role],
     );
     res.json({ ok: true, cleared: del.rowCount || 0 });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ─── Spotlight CRUD ──────────────────────────────────────────────────────────
+
+const VALID_SPOTLIGHT_CATEGORIES = new Set([
+  'News',
+  'Facebook',
+  'Partnership',
+  'Announcement',
+  'Blog',
+]);
+
+const VALID_EMBED_KINDS = new Set(['news', 'facebook', 'link']);
+
+function cleanTrackingParams(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    for (const key of ['fbclid', 'gclid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content']) {
+      parsed.searchParams.delete(key);
+    }
+    return parsed.toString();
+  } catch {
+    return rawUrl;
+  }
+}
+
+function sanitizeSpotlightEmbeds(input: unknown): Record<string, unknown>[] {
+  if (!Array.isArray(input)) return [];
+  const out: Record<string, unknown>[] = [];
+  for (let i = 0; i < Math.min(input.length, 10); i++) {
+    const item = input[i];
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const rawUrl = safeUrl(obj.url);
+    if (!rawUrl) continue;
+    const url = cleanTrackingParams(rawUrl);
+    const kind =
+      typeof obj.kind === 'string' && VALID_EMBED_KINDS.has(obj.kind) ? obj.kind : 'news';
+    const title = sanitizePlainText(obj.title, 200) || url;
+    const sourceName = sanitizePlainText(obj.sourceName, 120) || 'External Source';
+    const excerpt = sanitizePlainText(obj.excerpt, 400);
+    const id = sanitizePlainText(obj.id, 60) || `embed-${Date.now()}-${i}`;
+    out.push({
+      id,
+      kind,
+      title,
+      sourceName,
+      url,
+      excerpt: excerpt || undefined,
+      embedHtml: Boolean(obj.embedHtml),
+    });
+  }
+  return out;
+}
+
+function makeSpotlightSlug(title: string, customSlug?: unknown): string {
+  const manual = sanitizePlainText(customSlug, 80)
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  if (manual) return manual;
+  const ascii = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+  const suffix = Date.now().toString(36);
+  return ascii ? `${ascii}-${suffix}` : `spotlight-${suffix}`;
+}
+
+adminRouter.get('/admin/spotlight', requireAdminAuth, async (_req, res, next) => {
+  try {
+    await ensureSpotlightTable();
+    const result = await pool.query(
+      `SELECT id, slug, title, category, summary, body, cover_image_url, published_date, featured, embeds, updated_at
+       FROM public.spotlight_posts
+       ORDER BY featured DESC, published_date DESC, id DESC`,
+    );
+    res.json({
+      ok: true,
+      posts: result.rows.map((r) => mapSpotlightRow(r as Record<string, unknown>)),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/admin/spotlight', requireAdminAuth, async (req, res, next) => {
+  try {
+    await ensureSpotlightTable();
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const title = sanitizePlainText(b.title, 220);
+    if (!title) {
+      res.status(400).json({ ok: false, error: 'Spotlight title is required.' });
+      return;
+    }
+
+    const category =
+      typeof b.category === 'string' && VALID_SPOTLIGHT_CATEGORIES.has(b.category)
+        ? b.category
+        : 'News';
+    const summary = sanitizePlainText(b.summary, 600);
+    const body = typeof b.body === 'string' ? b.body.trim().slice(0, 12000) : '';
+    const coverImageUrl = safeUrl(b.coverImageUrl, true) || null;
+    const publishedDate =
+      sanitizePlainText(b.publishedDate, 32) || new Date().toISOString().slice(0, 10);
+    const featured = Boolean(b.featured);
+    const embeds = sanitizeSpotlightEmbeds(b.embeds);
+    const slug = makeSpotlightSlug(title, b.slug);
+
+    const inserted = await pool.query(
+      `INSERT INTO public.spotlight_posts
+        (slug, title, category, summary, body, cover_image_url, published_date, featured, embeds, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, NOW())
+       RETURNING id, slug, title, category, summary, body, cover_image_url, published_date, featured, embeds, updated_at`,
+      [
+        slug,
+        title,
+        category,
+        summary,
+        body,
+        coverImageUrl,
+        publishedDate,
+        featured,
+        JSON.stringify(embeds),
+      ],
+    );
+
+    res.status(201).json({
+      ok: true,
+      post: mapSpotlightRow(inserted.rows[0] as Record<string, unknown>),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/admin/spotlight/:id', requireAdminAuth, async (req, res, next) => {
+  try {
+    await ensureSpotlightTable();
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ ok: false, error: 'Invalid spotlight post ID.' });
+      return;
+    }
+
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const title = sanitizePlainText(b.title, 220);
+    if (!title) {
+      res.status(400).json({ ok: false, error: 'Spotlight title is required.' });
+      return;
+    }
+
+    const category =
+      typeof b.category === 'string' && VALID_SPOTLIGHT_CATEGORIES.has(b.category)
+        ? b.category
+        : 'News';
+    const summary = sanitizePlainText(b.summary, 600);
+    const body = typeof b.body === 'string' ? b.body.trim().slice(0, 12000) : '';
+    const coverImageUrl = safeUrl(b.coverImageUrl, true) || null;
+    const publishedDate =
+      sanitizePlainText(b.publishedDate, 32) || new Date().toISOString().slice(0, 10);
+    const featured = Boolean(b.featured);
+    const embeds = sanitizeSpotlightEmbeds(b.embeds);
+
+    const updated = await pool.query(
+      `UPDATE public.spotlight_posts
+       SET title = $1,
+           category = $2,
+           summary = $3,
+           body = $4,
+           cover_image_url = $5,
+           published_date = $6,
+           featured = $7,
+           embeds = $8::jsonb,
+           updated_at = NOW()
+       WHERE id = $9
+       RETURNING id, slug, title, category, summary, body, cover_image_url, published_date, featured, embeds, updated_at`,
+      [
+        title,
+        category,
+        summary,
+        body,
+        coverImageUrl,
+        publishedDate,
+        featured,
+        JSON.stringify(embeds),
+        id,
+      ],
+    );
+
+    if (updated.rows.length === 0) {
+      res.status(404).json({ ok: false, error: 'Spotlight post not found.' });
+      return;
+    }
+
+    res.json({
+      ok: true,
+      post: mapSpotlightRow(updated.rows[0] as Record<string, unknown>),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/admin/spotlight/:id', requireAdminAuth, async (req, res, next) => {
+  try {
+    await ensureSpotlightTable();
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ ok: false, error: 'Invalid spotlight post ID.' });
+      return;
+    }
+
+    const del = await pool.query(`DELETE FROM public.spotlight_posts WHERE id = $1 RETURNING id`, [id]);
+    if (del.rows.length === 0) {
+      res.status(404).json({ ok: false, error: 'Spotlight post not found.' });
+      return;
+    }
+
+    res.json({ ok: true, deletedId: id });
   } catch (err) {
     next(err);
   }

@@ -16,6 +16,8 @@ import {
 } from '../data/companyData';
 import { CONTACT_HQ } from '../utils/contactForm';
 import type { CustomButtonSpec } from '../types/customButton';
+import type { SpotlightPost } from '../types/spotlight';
+import { DEFAULT_SPOTLIGHT_POSTS } from '../data/spotlightData';
 
 export interface RoadmapItem {
   id: string;
@@ -61,6 +63,7 @@ export interface SiteDataState {
     topBarBg?: string;
     topBarText?: string;
   };
+  spotlight: SpotlightPost[];
   source: 'fallback' | 'database';
   refresh: () => Promise<void>;
 }
@@ -93,6 +96,7 @@ const INITIAL_SITE_DATA: SiteDataState = {
     topBarBg: '#0B1220',
     topBarText: '#F8FAFC',
   },
+  spotlight: DEFAULT_SPOTLIGHT_POSTS,
   source: 'fallback',
   refresh: async () => {},
 };
@@ -121,6 +125,7 @@ function mergeBootstrap(prev: SiteDataState, data: BootstrapPayload): SiteDataSt
     contact: data.contact || prev.contact,
     hero: data.hero || prev.hero,
     themeDefaults: data.themeDefaults || prev.themeDefaults,
+    spotlight: Array.isArray(data.spotlight) ? data.spotlight : prev.spotlight,
     source: 'database',
   };
 }

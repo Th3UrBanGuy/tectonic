@@ -20,7 +20,7 @@
       "destination": "/api/index.ts"
     },
     {
-      "source": "/(projects|clients|wings|company|internship|contact)?",
+      "source": "/(projects|clients|wings|spotlight|company|internship|contact)?",
       "has": [
         {
           "type": "header",
@@ -31,7 +31,7 @@
       "destination": "/api/index.ts?__ai_render=1"
     },
     {
-      "source": "/(projects|clients|wings|company|internship|contact)?",
+      "source": "/(projects|clients|wings|spotlight|company|internship|contact)?",
       "has": [
         {
           "type": "header",
