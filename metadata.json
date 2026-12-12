@@ -1,0 +1,6 @@
+{
+  "name": "Tect0nic",
+  "description": "Tect0nic engineers foundational distributed systems, real-time data pipelines, and resilient cloud software built to hold under extreme load.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

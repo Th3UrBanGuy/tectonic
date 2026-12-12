@@ -1,0 +1,1113 @@
+import bcrypt from 'bcryptjs';
+import { Router, type Response } from 'express';
+import { pool } from './db.js';
+import {
+  authenticatePortalUser,
+  clearSessionCookie,
+  loginRateLimiter,
+  parseCookieHeader,
+  requireAdminAuth,
+  SESSION_COOKIE_NAME,
+  setSessionCookie,
+  signSessionToken,
+  verifySessionToken,
+  type AuthenticatedRequest,
+} from './auth.js';
+import { sanitizePlainText } from './security.js';
+import { invalidateBootstrapCache, warmBootstrapCache } from './bootstrapCache.js';
+
+export const adminRouter = Router();
+
+adminRouter.use((req, res, next) => {
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) && req.path.startsWith('/admin/')) {
+    res.on('finish', () => {
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        invalidateBootstrapCache();
+        warmBootstrapCache();
+      }
+    });
+  }
+  next();
+});
+
+function safeUrl(input: unknown, allowDataUrl = false): string | undefined {
+  if (typeof input !== 'string') return undefined;
+  const trimmed = input.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith('https://') || trimmed.startsWith('http://') || trimmed.startsWith('/')) {
+    return trimmed.slice(0, 2000);
+  }
+  if (allowDataUrl && trimmed.startsWith('data:') && trimmed.length <= 2_100_000) {
+    return trimmed;
+  }
+  return undefined;
+}
+
+const VALID_ACTION_TYPES = new Set([
+  'external_url',
+  'file_download',
+  'scroll_section',
+  'navigate_page',
+  'inspect_project',
+  'copy_text',
+  'mailto',
+]);
+
+function sanitizeCustomButtons(input: unknown): Record<string, unknown>[] {
+  if (!Array.isArray(input)) return [];
+  const out: Record<string, unknown>[] = [];
+  for (const item of input.slice(0, 8)) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const label = sanitizePlainText(obj.label, 48);
+    const actionType =
+      typeof obj.actionType === 'string' && VALID_ACTION_TYPES.has(obj.actionType)
+        ? obj.actionType
+        : 'external_url';
+    const rawTarget = typeof obj.target === 'string' ? obj.target.trim() : '';
+    if (!label || !rawTarget) continue;
+
+    let target = '';
+    if (actionType === 'external_url') {
+      target = safeUrl(rawTarget) || '';
+    } else if (actionType === 'file_download') {
+      target = safeUrl(rawTarget, true) || '';
+    } else {
+      target = sanitizePlainText(rawTarget, 240);
+    }
+    if (!target) continue;
+
+    out.push({
+      id: sanitizePlainText(obj.id, 48) || `btn-${out.length + 1}`,
+      label,
+      actionType,
+      target,
+      fileName: sanitizePlainText(obj.fileName, 120) || undefined,
+      variant: obj.variant === 'primary' ? 'primary' : 'secondary',
+    });
+  }
+  return out;
+}
+
+async function upsertSiteSetting(key: string, value: string, type = 'json', description = ''): Promise<void> {
+  const existing = await pool.query(`SELECT id FROM public.site_settings WHERE key = $1 LIMIT 1`, [key]);
+  if (existing.rows.length > 0) {
+    await pool.query(
+      `UPDATE public.site_settings SET value = $2, updated_at = NOW() WHERE key = $1`,
+      [key, value],
+    );
+  } else {
+    await pool.query(
+      `INSERT INTO public.site_settings (key, value, type, description) VALUES ($1, $2, $3, $4)`,
+      [key, value, type, description],
+    );
+  }
+}
+
+// ─── Auth Routes ─────────────────────────────────────────────────────────────
+
+adminRouter.get('/auth/me', (req: AuthenticatedRequest, res: Response) => {
+  const cookies = parseCookieHeader(req.headers.cookie);
+  const session = verifySessionToken(cookies[SESSION_COOKIE_NAME]);
+  if (!session) {
+    res.json({ ok: true, authenticated: false, user: null });
+    return;
+  }
+  res.json({
+    ok: true,
+    authenticated: true,
+    user: { id: session.uid, email: session.email, name: session.name, role: session.role },
+  });
+});
+
+adminRouter.post('/auth/login', loginRateLimiter, async (req, res, next) => {
+  try {
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const email = typeof body.email === 'string' ? body.email : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+
+    const user = await authenticatePortalUser(email, password);
+    if (!user) {
+      res.status(401).json({ ok: false, error: 'Invalid email or password.' });
+      return;
+    }
+
+    const token = signSessionToken(user);
+    setSessionCookie(res, token);
+    res.json({ ok: true, user });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/auth/logout', (_req, res) => {
+  clearSessionCookie(res);
+  res.json({ ok: true });
+});
+
+// ─── Protected Admin Overview & CRUD ─────────────────────────────────────────
+
+adminRouter.get('/admin/overview', requireAdminAuth, async (_req, res, next) => {
+  try {
+    const [projects, wings, leadership, settings, contacts, countsRes] = await Promise.all([
+      pool.query(
+        `SELECT id, title, slug, category, client_name, challenge_desc, solution_desc, impact_desc, approach_desc, image_url, featured, results_metrics
+         FROM public.projects
+         ORDER BY COALESCE(NULLIF(regexp_replace(slug, '[^0-9]', '', 'g'), '')::int, id) ASC, id ASC`,
+      ),
+      pool.query(
+        `SELECT id, slug, name, tagline, description, tech_stack, features, team_name, team_subtitle, team_purpose, team_timeline, team_achievements
+         FROM public.wings
+         ORDER BY id ASC`,
+      ),
+      pool.query(
+        `SELECT id, name, role, bio, image_url, social_links, order_index
+         FROM public.leadership
+         ORDER BY order_index ASC, id ASC`,
+      ),
+      pool.query(`SELECT key, value FROM public.site_settings`),
+      pool.query(
+        `SELECT id, name, email, phone, subject, message, COALESCE(status, 'New') AS status, created_at
+         FROM public.contact_submissions
+         ORDER BY created_at DESC
+         LIMIT 50`,
+      ),
+      pool.query(
+        `SELECT
+           (SELECT COUNT(*)::int FROM public.partners WHERE COALESCE(is_active, true) = true) AS partners_count,
+           (SELECT COUNT(*)::int FROM public.industries) AS industries_count,
+           (SELECT COUNT(*)::int FROM public.users WHERE COALESCE(is_active, true) = true) AS users_count`,
+      ),
+    ]);
+
+    const settingsMap: Record<string, string> = {};
+    for (const r of settings.rows) {
+      settingsMap[r.key] = r.value;
+    }
+
+    let clientsProfiles: Record<string, unknown> = {};
+    try {
+      if (settingsMap.clients_profiles) clientsProfiles = JSON.parse(settingsMap.clients_profiles);
+    } catch {
+      clientsProfiles = {};
+    }
+
+    let wingsResources: Record<string, unknown> = {};
+    try {
+      if (settingsMap.wings_resources) wingsResources = JSON.parse(settingsMap.wings_resources);
+    } catch {
+      wingsResources = {};
+    }
+
+    let homeContent: Record<string, unknown> = {};
+    try {
+      if (settingsMap.home_content) homeContent = JSON.parse(settingsMap.home_content);
+    } catch {
+      homeContent = {};
+    }
+
+    res.json({
+      ok: true,
+      data: {
+        projects: projects.rows,
+        wings: wings.rows,
+        wingsResources,
+        leadership: leadership.rows,
+        clientsProfiles,
+        contacts: contacts.rows,
+        counts: countsRes.rows[0] || { partners_count: 6, industries_count: 8, users_count: 4 },
+        hero: {
+          tagline: settingsMap.site_tagline || 'Architecting Tomorrow',
+          description:
+            ((homeContent.hero as Record<string, unknown> | undefined)?.description as string) || '',
+          customButtons:
+            ((homeContent.hero as Record<string, unknown> | undefined)?.customButtons as unknown[]) || [],
+        },
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ─── Projects CRUD ───────────────────────────────────────────────────────────
+
+adminRouter.post('/admin/projects', requireAdminAuth, async (req, res, next) => {
+  try {
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const title = sanitizePlainText(b.title, 120);
+    if (!title) {
+      res.status(400).json({ ok: false, error: 'Project title is required.' });
+      return;
+    }
+
+    const maxSlugRes = await pool.query(`SELECT COUNT(*)::int AS cnt FROM public.projects`);
+    const nextSlug = sanitizePlainText(b.slug, 40) || String((maxSlugRes.rows[0]?.cnt || 0) + 1);
+    const category = sanitizePlainText(b.category, 60) || 'Software';
+    const clientName = sanitizePlainText(b.client_name, 120) || 'Techtonic Client';
+    const challenge = sanitizePlainText(b.challenge_desc, 1500);
+    const solution = sanitizePlainText(b.solution_desc, 1500);
+    const impact = sanitizePlainText(b.impact_desc, 1500);
+    const approach = sanitizePlainText(b.approach_desc, 1500);
+    const imageUrl = safeUrl(b.image_url, true) || null;
+
+    const metricsObj = {
+      liveUrl: safeUrl(b.liveUrl) || '',
+      docsUrl: safeUrl(b.docsUrl) || '',
+      repoUrl: safeUrl(b.repoUrl) || '',
+      architectureFileUrl: safeUrl(b.architectureFileUrl, true) || '',
+      architectureFileName: sanitizePlainText(b.architectureFileName, 120),
+      customButtons: sanitizeCustomButtons(b.customButtons),
+    };
+
+    const inserted = await pool.query(
+      `INSERT INTO public.projects
+        (title, slug, category, client_name, challenge_desc, solution_desc, impact_desc, approach_desc, image_url, featured, results_metrics, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, true, $10::jsonb, NOW())
+       RETURNING *`,
+      [
+        title,
+        nextSlug,
+        category,
+        clientName,
+        challenge,
+        solution,
+        impact,
+        approach || null,
+        imageUrl,
+        JSON.stringify(metricsObj),
+      ],
+    );
+
+    res.status(201).json({ ok: true, project: inserted.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/admin/projects/:id', requireAdminAuth, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ ok: false, error: 'Invalid project ID.' });
+      return;
+    }
+
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const title = sanitizePlainText(b.title, 120);
+    if (!title) {
+      res.status(400).json({ ok: false, error: 'Project title is required.' });
+      return;
+    }
+
+    const category = sanitizePlainText(b.category, 60) || 'Software';
+    const clientName = sanitizePlainText(b.client_name, 120) || 'Techtonic Client';
+    const challenge = sanitizePlainText(b.challenge_desc, 1500);
+    const solution = sanitizePlainText(b.solution_desc, 1500);
+    const impact = sanitizePlainText(b.impact_desc, 1500);
+    const approach = sanitizePlainText(b.approach_desc, 1500);
+    const imageUrl = safeUrl(b.image_url, true) || null;
+
+    const metricsObj = {
+      liveUrl: safeUrl(b.liveUrl) || '',
+      docsUrl: safeUrl(b.docsUrl) || '',
+      repoUrl: safeUrl(b.repoUrl) || '',
+      architectureFileUrl: safeUrl(b.architectureFileUrl, true) || '',
+      architectureFileName: sanitizePlainText(b.architectureFileName, 120),
+      customButtons: sanitizeCustomButtons(b.customButtons),
+    };
+
+    const updated = await pool.query(
+      `UPDATE public.projects
+       SET title = $2,
+           category = $3,
+           client_name = $4,
+           challenge_desc = $5,
+           solution_desc = $6,
+           impact_desc = $7,
+           approach_desc = $8,
+           image_url = $9,
+           results_metrics = $10::jsonb,
+           updated_at = NOW()
+       WHERE id = $1
+       RETURNING *`,
+      [
+        id,
+        title,
+        category,
+        clientName,
+        challenge,
+        solution,
+        impact,
+        approach || null,
+        imageUrl,
+        JSON.stringify(metricsObj),
+      ],
+    );
+
+    if (updated.rows.length === 0) {
+      res.status(404).json({ ok: false, error: 'Project not found.' });
+      return;
+    }
+    res.json({ ok: true, project: updated.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/admin/projects/:id', requireAdminAuth, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ ok: false, error: 'Invalid project ID.' });
+      return;
+    }
+    const del = await pool.query(`DELETE FROM public.projects WHERE id = $1 RETURNING id`, [id]);
+    if (del.rows.length === 0) {
+      res.status(404).json({ ok: false, error: 'Project not found.' });
+      return;
+    }
+    res.json({ ok: true, deletedId: id });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ─── Clients Profiles (stored in site_settings.clients_profiles) ─────────────
+
+adminRouter.put('/admin/clients', requireAdminAuth, async (req, res, next) => {
+  try {
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const profiles = (b.profiles && typeof b.profiles === 'object' ? b.profiles : {}) as Record<
+      string,
+      Record<string, unknown>
+    >;
+
+    const cleaned: Record<string, Record<string, unknown>> = {};
+    for (const [key, val] of Object.entries(profiles)) {
+      if (!val || typeof val !== 'object') continue;
+      cleaned[key.trim().toLowerCase()] = {
+        location: sanitizePlainText(val.location, 100),
+        engagementType: sanitizePlainText(val.engagementType, 120),
+        companyOverview: sanitizePlainText(val.companyOverview, 1200),
+        whatWeBuilt: sanitizePlainText(val.whatWeBuilt, 1200),
+        logoUrl: safeUrl(val.logoUrl, true) || '',
+        websiteUrl: safeUrl(val.websiteUrl) || '',
+        customButtons: sanitizeCustomButtons(val.customButtons),
+      };
+    }
+
+    await upsertSiteSetting(
+      'clients_profiles',
+      JSON.stringify(cleaned),
+      'json',
+      'Client company profiles & custom logos',
+    );
+
+    res.json({ ok: true, clientsProfiles: cleaned });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ─── Wings Update + Segment Resources ────────────────────────────────────────
+
+adminRouter.put('/admin/wings/:id', requireAdminAuth, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ ok: false, error: 'Invalid wing ID.' });
+      return;
+    }
+
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const name = sanitizePlainText(b.name, 100);
+    const tagline = sanitizePlainText(b.tagline, 120);
+    const description = sanitizePlainText(b.description, 800);
+    const teamName = sanitizePlainText(b.team_name, 80);
+    const teamSubtitle = sanitizePlainText(b.team_subtitle, 100);
+    const teamPurpose = sanitizePlainText(b.team_purpose, 1500);
+    const techStack = Array.isArray(b.tech_stack)
+      ? b.tech_stack.map((x) => sanitizePlainText(x, 40)).filter(Boolean)
+      : [];
+    const features = Array.isArray(b.features)
+      ? b.features.map((x) => sanitizePlainText(x, 80)).filter(Boolean)
+      : [];
+    const achievements = Array.isArray(b.team_achievements)
+      ? b.team_achievements.map((x) => sanitizePlainText(x, 160)).filter(Boolean)
+      : [];
+
+    const updated = await pool.query(
+      `UPDATE public.wings
+       SET name = $2,
+           tagline = $3,
+           description = $4,
+           team_name = $5,
+           team_subtitle = $6,
+           team_purpose = $7,
+           tech_stack = $8::jsonb,
+           features = $9::jsonb,
+           team_achievements = $10::jsonb,
+           updated_at = NOW()
+       WHERE id = $1
+       RETURNING *`,
+      [
+        id,
+        name,
+        tagline,
+        description,
+        teamName,
+        teamSubtitle,
+        teamPurpose,
+        JSON.stringify(techStack),
+        JSON.stringify(features),
+        JSON.stringify(achievements),
+      ],
+    );
+
+    if (updated.rows.length === 0) {
+      res.status(404).json({ ok: false, error: 'Wing not found.' });
+      return;
+    }
+
+    const wingSlug = String(updated.rows[0].slug || id);
+    const resourcesInput = (b.resources && typeof b.resources === 'object' ? b.resources : {}) as Record<
+      string,
+      unknown
+    >;
+
+    const existingSet = await pool.query(
+      `SELECT value FROM public.site_settings WHERE key = 'wings_resources' LIMIT 1`,
+    );
+    let wingsResMap: Record<string, unknown> = {};
+    try {
+      if (existingSet.rows[0]?.value) wingsResMap = JSON.parse(existingSet.rows[0].value);
+    } catch {
+      wingsResMap = {};
+    }
+
+    wingsResMap[wingSlug] = {
+      websiteUrl: safeUrl(resourcesInput.websiteUrl) || '',
+      docsUrl: safeUrl(resourcesInput.docsUrl) || '',
+      fileUrl: safeUrl(resourcesInput.fileUrl, true) || '',
+      fileName: sanitizePlainText(resourcesInput.fileName, 120),
+      customButtons: sanitizeCustomButtons(b.customButtons),
+    };
+
+    await upsertSiteSetting(
+      'wings_resources',
+      JSON.stringify(wingsResMap),
+      'json',
+      'Segment-wise wing URLs and attached files',
+    );
+
+    res.json({ ok: true, wing: updated.rows[0], wingsResources: wingsResMap });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ─── Leadership (4 Co-Founders) Update ───────────────────────────────────────
+
+adminRouter.put('/admin/leadership/:id', requireAdminAuth, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ ok: false, error: 'Invalid member ID.' });
+      return;
+    }
+
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const name = sanitizePlainText(b.name, 100);
+    const role = sanitizePlainText(b.role, 80);
+    const bio = sanitizePlainText(b.bio, 500);
+    const website = safeUrl(b.website) || '';
+    const imageUrl = safeUrl(b.image_url, true);
+    const customButtons = sanitizeCustomButtons(b.customButtons);
+
+    const socialLinks: Record<string, unknown> = {};
+    if (website) socialLinks.website = website;
+    if (customButtons.length > 0) socialLinks.customButtons = customButtons;
+
+    const updated = await pool.query(
+      `UPDATE public.leadership
+       SET name = $2,
+           role = $3,
+           bio = $4,
+           social_links = $5::jsonb,
+           image_url = COALESCE($6, image_url),
+           updated_at = NOW()
+       WHERE id = $1
+       RETURNING *`,
+      [id, name, role, bio, JSON.stringify(socialLinks), imageUrl || null],
+    );
+
+    if (updated.rows.length === 0) {
+      res.status(404).json({ ok: false, error: 'Leader not found.' });
+      return;
+    }
+    res.json({ ok: true, member: updated.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ─── Hero & Roadmap Settings ─────────────────────────────────────────────────
+
+adminRouter.put('/admin/settings/hero', requireAdminAuth, async (req, res, next) => {
+  try {
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const tagline = sanitizePlainText(b.tagline, 120);
+    const description = sanitizePlainText(b.description, 400);
+
+    if (tagline) {
+      await upsertSiteSetting('site_tagline', tagline, 'text', 'Site tagline');
+    }
+
+    const homeRes = await pool.query(
+      `SELECT value FROM public.site_settings WHERE key = 'home_content' LIMIT 1`,
+    );
+    let homeObj: Record<string, unknown> = {};
+    try {
+      if (homeRes.rows[0]?.value) homeObj = JSON.parse(homeRes.rows[0].value);
+    } catch {
+      homeObj = {};
+    }
+    const prevHero = (homeObj.hero && typeof homeObj.hero === 'object' ? homeObj.hero : {}) as Record<
+      string,
+      unknown
+    >;
+    const customButtons = sanitizeCustomButtons(b.customButtons);
+    homeObj.hero = { ...prevHero, description, customButtons };
+    await upsertSiteSetting('home_content', JSON.stringify(homeObj), 'json', 'Home page content');
+
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/admin/settings/theme', requireAdminAuth, async (req, res, next) => {
+  try {
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const presetId = sanitizePlainText(b.presetId, 60) || 'archival-paper';
+    const bg = /^#[0-9a-fA-F]{3,8}$/.test(String(b.bg || '').trim())
+      ? String(b.bg).trim()
+      : '#F4F4F0';
+    const accent = /^#[0-9a-fA-F]{3,8}$/.test(String(b.accent || '').trim())
+      ? String(b.accent).trim()
+      : '#0F766E';
+    const cornerStyle =
+      b.cornerStyle === 'sharp' || b.cornerStyle === 'soft' ? b.cornerStyle : 'editorial';
+    const defaultHeroMode = b.defaultHeroMode === 1 ? 1 : b.defaultHeroMode === 2 ? 2 : 0;
+    const topBarBg = /^#[0-9a-fA-F]{3,8}$/.test(String(b.topBarBg || '').trim())
+      ? String(b.topBarBg).trim()
+      : '#0B1220';
+    const topBarText = /^#[0-9a-fA-F]{3,8}$/.test(String(b.topBarText || '').trim())
+      ? String(b.topBarText).trim()
+      : '#F8FAFC';
+
+    const payload = { presetId, bg, accent, cornerStyle, defaultHeroMode, topBarBg, topBarText };
+    await upsertSiteSetting(
+      'theme_defaults',
+      JSON.stringify(payload),
+      'json',
+      'Admin-configured primary default theme & hero surface mode',
+    );
+    res.json({ ok: true, themeDefaults: payload });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/admin/roadmap/:id', requireAdminAuth, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ ok: false, error: 'Invalid roadmap ID.' });
+      return;
+    }
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const quarter = sanitizePlainText(b.quarter, 40);
+    const title = sanitizePlainText(b.title, 120);
+    const description = sanitizePlainText(b.description, 500);
+    const status = sanitizePlainText(b.status, 40);
+    const progress = Math.max(0, Math.min(100, Number(b.progress) || 0));
+
+    const updated = await pool.query(
+      `UPDATE public.roadmap_items
+       SET quarter = $2, title = $3, description = $4, progress = $5, status = $6, updated_at = NOW()
+       WHERE id = $1
+       RETURNING *`,
+      [id, quarter, title, description, progress, status],
+    );
+
+    if (updated.rows.length === 0) {
+      res.status(404).json({ ok: false, error: 'Roadmap item not found.' });
+      return;
+    }
+    res.json({ ok: true, item: updated.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ─── Dedicated Contact Submissions Inbox Endpoints ───────────────────────────
+
+adminRouter.get('/admin/contacts', requireAdminAuth, async (_req, res, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT id, name, email, phone, subject, message, COALESCE(status, 'New') AS status, read_at, created_at
+       FROM public.contact_submissions
+       ORDER BY created_at DESC
+       LIMIT 100`,
+    );
+    res.json({ ok: true, contacts: result.rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.patch('/admin/contacts/:id', requireAdminAuth, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ ok: false, error: 'Invalid contact ID.' });
+      return;
+    }
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const rawStatus = typeof b.status === 'string' ? b.status : 'Reviewed';
+    const status = ['New', 'Reviewed', 'Archived'].includes(rawStatus) ? rawStatus : 'Reviewed';
+
+    const updated = await pool.query(
+      `UPDATE public.contact_submissions
+       SET status = $2,
+           read_at = CASE WHEN $2 = 'New' THEN NULL ELSE COALESCE(read_at, NOW()) END
+       WHERE id = $1
+       RETURNING id, name, email, phone, subject, message, status, read_at, created_at`,
+      [id, status],
+    );
+    if (updated.rows.length === 0) {
+      res.status(404).json({ ok: false, error: 'Submission not found.' });
+      return;
+    }
+    res.json({ ok: true, contact: updated.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/admin/contacts/:id', requireAdminAuth, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ ok: false, error: 'Invalid contact ID.' });
+      return;
+    }
+    const del = await pool.query(`DELETE FROM public.contact_submissions WHERE id = $1 RETURNING id`, [
+      id,
+    ]);
+    if (del.rows.length === 0) {
+      res.status(404).json({ ok: false, error: 'Submission not found.' });
+      return;
+    }
+    res.json({ ok: true, deletedId: id });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ─── Admin Self-Service Account Center ─────────────────────────────────────────
+adminRouter.get('/admin/account', requireAdminAuth, async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const uid = req.adminUser?.uid;
+    const result = await pool.query<{
+      id: number;
+      email: string;
+      name: string | null;
+      role: string | null;
+      last_login: string | null;
+      created_at: string | null;
+    }>(
+      `SELECT id, email, name, role, last_login, created_at
+       FROM public.users
+       WHERE id = $1
+       LIMIT 1`,
+      [uid],
+    );
+    const row = result.rows[0];
+    if (!row) {
+      res.status(404).json({ ok: false, error: 'Account not found.' });
+      return;
+    }
+    res.json({
+      ok: true,
+      account: {
+        uid: row.id,
+        email: row.email,
+        name: row.name || 'Admin',
+        role: row.role || 'admin',
+        lastLogin: row.last_login,
+        createdAt: row.created_at,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.patch('/admin/account/profile', requireAdminAuth, async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const uid = req.adminUser?.uid;
+    const b = (req.body || {}) as Record<string, unknown>;
+    const name = sanitizePlainText(b.name, 100);
+    const email = sanitizePlainText(b.email, 160).toLowerCase();
+
+    if (name.length < 2) {
+      res.status(400).json({ ok: false, error: 'Name must be at least 2 characters.' });
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      res.status(400).json({ ok: false, error: 'Please provide a valid email address.' });
+      return;
+    }
+
+    const dup = await pool.query(`SELECT id FROM public.users WHERE lower(email) = $1 AND id <> $2 LIMIT 1`, [
+      email,
+      uid,
+    ]);
+    if (dup.rows.length > 0) {
+      res.status(409).json({ ok: false, error: 'That email is already in use by another account.' });
+      return;
+    }
+
+    const updated = await pool.query<{ id: number; email: string; name: string; role: string }>(
+      `UPDATE public.users
+       SET name = $2, email = $3
+       WHERE id = $1
+       RETURNING id, email, name, role`,
+      [uid, name, email],
+    );
+    const row = updated.rows[0];
+    if (!row) {
+      res.status(404).json({ ok: false, error: 'Account not found.' });
+      return;
+    }
+
+    const nextUser = {
+      uid: row.id,
+      email: row.email,
+      name: row.name || 'Admin',
+      role: row.role || 'admin',
+    };
+    const token = signSessionToken(nextUser);
+    setSessionCookie(res, token);
+
+    res.json({ ok: true, user: nextUser });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/admin/account/password', requireAdminAuth, async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const uid = req.adminUser?.uid;
+    const b = (req.body || {}) as Record<string, unknown>;
+    const currentPassword = typeof b.currentPassword === 'string' ? b.currentPassword : '';
+    const newPassword = typeof b.newPassword === 'string' ? b.newPassword : '';
+
+    if (!currentPassword) {
+      res.status(400).json({ ok: false, error: 'Current password is required.' });
+      return;
+    }
+    if (newPassword.length < 6 || newPassword.length > 128) {
+      res.status(400).json({ ok: false, error: 'New password must be between 6 and 128 characters.' });
+      return;
+    }
+
+    const userRes = await pool.query<{ id: number; password_hash: string }>(
+      `SELECT id, password_hash FROM public.users WHERE id = $1 LIMIT 1`,
+      [uid],
+    );
+    const row = userRes.rows[0];
+    if (!row) {
+      res.status(404).json({ ok: false, error: 'Account not found.' });
+      return;
+    }
+
+    const valid = await bcrypt.compare(currentPassword, row.password_hash);
+    if (!valid) {
+      res.status(401).json({ ok: false, error: 'Current password is incorrect.' });
+      return;
+    }
+
+    const nextHash = await bcrypt.hash(newPassword, 10);
+    await pool.query(`UPDATE public.users SET password_hash = $2 WHERE id = $1`, [uid, nextHash]);
+
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ─── Full Organization Account Center (Admins, Management & Interns) ──────────
+adminRouter.get('/admin/accounts/directory', requireAdminAuth, async (_req, res, next) => {
+  try {
+    const [adminsRes, internsRes, bioRes] = await Promise.all([
+      pool.query<{
+        id: number;
+        email: string;
+        name: string | null;
+        role: string | null;
+        is_active: boolean | null;
+        last_login: string | null;
+        created_at: string | null;
+      }>(
+        `SELECT id, email, name, role, is_active, last_login, created_at
+         FROM public.users
+         ORDER BY id ASC`,
+      ),
+      pool.query<{
+        id: number;
+        full_name: string;
+        email: string;
+        cohort: string | null;
+        wing: string | null;
+        track: string | null;
+        status: string | null;
+        intern_code: string | null;
+        last_login: string | null;
+      }>(
+        `SELECT id, full_name, email, cohort, wing, track, status, intern_code, last_login
+         FROM public.intern_profiles
+         ORDER BY id DESC`,
+      ),
+      pool
+        .query<{ user_role: string; user_id: number; cnt: number }>(
+          `SELECT user_role, user_id, COUNT(*)::int AS cnt
+           FROM public.portal_biometric_credentials
+           GROUP BY user_role, user_id`,
+        )
+        .catch(() => ({ rows: [] as Array<{ user_role: string; user_id: number; cnt: number }> })),
+    ]);
+
+    const bioMap = new Map<string, number>();
+    for (const row of bioRes.rows) {
+      bioMap.set(`${row.user_role}:${row.user_id}`, row.cnt);
+    }
+
+    res.json({
+      ok: true,
+      admins: adminsRes.rows.map((a) => ({
+        id: a.id,
+        email: a.email,
+        name: a.name || 'Admin',
+        role: a.role || 'admin',
+        isActive: a.is_active !== false,
+        lastLogin: a.last_login,
+        createdAt: a.created_at,
+        biometricCount: bioMap.get(`admin:${a.id}`) || bioMap.get(`${a.role}:${a.id}`) || 0,
+      })),
+      interns: internsRes.rows.map((i) => ({
+        id: i.id,
+        name: i.full_name,
+        email: i.email,
+        cohortCode: i.cohort || '01',
+        preferredWing: i.wing || 'Tect0nic',
+        track: i.track || '',
+        status: i.status || 'Active',
+        portalEnabled: (i.status || 'Active') === 'Active',
+        referenceCode: i.intern_code || '',
+        lastLogin: i.last_login,
+        biometricCount: bioMap.get(`intern:${i.id}`) || 0,
+      })),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/admin/accounts/admins', requireAdminAuth, async (req, res, next) => {
+  try {
+    const b = (req.body || {}) as Record<string, unknown>;
+    const name = sanitizePlainText(b.name, 100);
+    const email = sanitizePlainText(b.email, 160).toLowerCase();
+    const role = sanitizePlainText(b.role, 40) || 'admin';
+    const password = typeof b.password === 'string' ? b.password : '';
+
+    if (name.length < 2) {
+      res.status(400).json({ ok: false, error: 'Name must be at least 2 characters.' });
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      res.status(400).json({ ok: false, error: 'Valid email is required.' });
+      return;
+    }
+    if (password.length < 6 || password.length > 128) {
+      res.status(400).json({ ok: false, error: 'Password must be between 6 and 128 characters.' });
+      return;
+    }
+
+    const exists = await pool.query(`SELECT id FROM public.users WHERE lower(email) = $1 LIMIT 1`, [
+      email,
+    ]);
+    if (exists.rows.length > 0) {
+      res.status(409).json({ ok: false, error: 'An account with that email already exists.' });
+      return;
+    }
+
+    const hash = await bcrypt.hash(password, 10);
+    const ins = await pool.query<{ id: number; email: string; name: string; role: string; is_active: boolean }>(
+      `INSERT INTO public.users (email, password_hash, name, role, is_active)
+       VALUES ($1, $2, $3, $4, true)
+       RETURNING id, email, name, role, is_active`,
+      [email, hash, name, role],
+    );
+
+    res.status(201).json({ ok: true, admin: ins.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.patch('/admin/accounts/admins/:id', requireAdminAuth, async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ ok: false, error: 'Invalid account ID.' });
+      return;
+    }
+    const b = (req.body || {}) as Record<string, unknown>;
+    const name = sanitizePlainText(b.name, 100);
+    const email = sanitizePlainText(b.email, 160).toLowerCase();
+    const role = sanitizePlainText(b.role, 40) || 'admin';
+    const isActive = b.isActive !== false;
+
+    if (!isActive && req.adminUser?.uid === id) {
+      res.status(400).json({ ok: false, error: 'You cannot deactivate your own active session account.' });
+      return;
+    }
+    if (name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      res.status(400).json({ ok: false, error: 'Valid name and email are required.' });
+      return;
+    }
+
+    const updated = await pool.query(
+      `UPDATE public.users
+       SET name = $2, email = $3, role = $4, is_active = $5
+       WHERE id = $1
+       RETURNING id, email, name, role, is_active`,
+      [id, name, email, role, isActive],
+    );
+    if (updated.rows.length === 0) {
+      res.status(404).json({ ok: false, error: 'Account not found.' });
+      return;
+    }
+    res.json({ ok: true, admin: updated.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/admin/accounts/admins/:id/reset-password', requireAdminAuth, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ ok: false, error: 'Invalid account ID.' });
+      return;
+    }
+    const b = (req.body || {}) as Record<string, unknown>;
+    const newPassword = typeof b.newPassword === 'string' ? b.newPassword : '';
+    if (newPassword.length < 6 || newPassword.length > 128) {
+      res.status(400).json({ ok: false, error: 'New password must be between 6 and 128 characters.' });
+      return;
+    }
+    const hash = await bcrypt.hash(newPassword, 10);
+    const upd = await pool.query(`UPDATE public.users SET password_hash = $2 WHERE id = $1 RETURNING id`, [
+      id,
+      hash,
+    ]);
+    if (upd.rows.length === 0) {
+      res.status(404).json({ ok: false, error: 'Account not found.' });
+      return;
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/admin/accounts/interns/:id/reset-password', requireAdminAuth, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ ok: false, error: 'Invalid intern ID.' });
+      return;
+    }
+    const b = (req.body || {}) as Record<string, unknown>;
+    const newPassword = typeof b.newPassword === 'string' ? b.newPassword : '';
+    if (newPassword.length < 6 || newPassword.length > 128) {
+      res.status(400).json({ ok: false, error: 'New password must be between 6 and 128 characters.' });
+      return;
+    }
+    const hash = await bcrypt.hash(newPassword, 10);
+    const upd = await pool.query(
+      `UPDATE public.intern_profiles
+       SET password_hash = $2, status = 'Active'
+       WHERE id = $1
+       RETURNING id`,
+      [id, hash],
+    );
+    if (upd.rows.length === 0) {
+      res.status(404).json({ ok: false, error: 'Intern account not found.' });
+      return;
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.patch('/admin/accounts/interns/:id/status', requireAdminAuth, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ ok: false, error: 'Invalid intern ID.' });
+      return;
+    }
+    const b = (req.body || {}) as Record<string, unknown>;
+    const status = sanitizePlainText(b.status, 30) || 'Active';
+    const upd = await pool.query(
+      `UPDATE public.intern_profiles
+       SET status = $2
+       WHERE id = $1
+       RETURNING id, status`,
+      [id, status],
+    );
+    if (upd.rows.length === 0) {
+      res.status(404).json({ ok: false, error: 'Intern account not found.' });
+      return;
+    }
+    res.json({ ok: true, intern: upd.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/admin/accounts/biometrics/:role/:id', requireAdminAuth, async (req, res, next) => {
+  try {
+    const role = sanitizePlainText(req.params.role, 30);
+    const id = Number(req.params.id);
+    if (!role || !Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ ok: false, error: 'Invalid biometric target.' });
+      return;
+    }
+    const del = await pool.query(
+      `DELETE FROM public.portal_biometric_credentials WHERE user_id = $1 AND user_role = $2`,
+      [id, role],
+    );
+    res.json({ ok: true, cleared: del.rowCount || 0 });
+  } catch (err) {
+    next(err);
+  }
+});

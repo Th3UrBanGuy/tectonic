@@ -1,0 +1,160 @@
+@import "tailwindcss";
+
+@theme {
+  --font-brand: "Michroma", sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  --tc-bg: #f3f1ec;
+  --tc-band: #eceae4;
+  --tc-surface: #f8f7f4;
+  --tc-card: #ffffff;
+  --tc-header-bg: rgba(243, 241, 236, 0.9);
+  --tc-ink: #111111;
+  --tc-muted: #555555;
+  --tc-border: rgba(17, 17, 17, 0.11);
+  --tc-accent: #f0287a;
+  --tc-accent-text: #c81b64;
+  --tc-radius: 16px;
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+    background-color: var(--tc-bg);
+    color: var(--tc-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-synthesis-weight: none;
+    transition: background-color 220ms ease, color 220ms ease;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.tectonic-logo-frame {
+  --logo-natural-w: 485px;
+  --logo-natural-h: 168px;
+  --logo-scale: 0.215;
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  width: calc(var(--logo-natural-w) * var(--logo-scale));
+  height: calc(var(--logo-natural-h) * var(--logo-scale));
+}
+
+@media (min-width: 640px) {
+  .tectonic-logo-frame {
+    --logo-scale: 0.27;
+  }
+}
+
+.tectonic-logo-frame--footer {
+  --logo-scale: 0.275;
+}
+
+@media (min-width: 640px) {
+  .tectonic-logo-frame--footer {
+    --logo-scale: 0.31;
+  }
+}
+
+.tectonic-logo-frame--compact {
+  --logo-scale: 0.205;
+}
+
+.tectonic-logo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  width: max-content;
+  user-select: none;
+  transform: scale(var(--logo-scale));
+  transform-origin: top left;
+}
+
+.tectonic-pill {
+  background-color: var(--tc-ink);
+  color: var(--tc-bg);
+  border-radius: 9999px;
+  padding: 2.55rem 3.15rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 220ms ease, color 220ms ease;
+}
+
+.tectonic-logo--inverted .tectonic-pill {
+  background-color: #f3f1ec;
+  color: #14161b;
+}
+
+.tectonic-wordmark {
+  display: inline-block;
+  font-family: "Michroma", sans-serif;
+  font-weight: 400;
+  font-size: 3.1rem;
+  line-height: 1;
+  letter-spacing: 0.055em;
+  margin-right: -0.055em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: scaleX(1.06);
+  -webkit-text-stroke: 1.85px currentColor;
+  paint-order: stroke fill;
+}
+
+.tectonic-tagline {
+  font-family: "Michroma", sans-serif;
+  font-weight: 400;
+  font-size: 1.02rem;
+  line-height: 1.15;
+  letter-spacing: 0.075em;
+  margin-right: -0.075em;
+  word-spacing: 0.14em;
+  margin-top: 1.15rem;
+  color: var(--tc-ink);
+  text-transform: uppercase;
+  text-align: center;
+  white-space: nowrap;
+  -webkit-text-stroke: 0.72px currentColor;
+  paint-order: stroke fill;
+  transition: color 220ms ease;
+}
+
+.tectonic-logo--inverted .tectonic-tagline {
+  color: #f3f1ec;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Hide Google Translate default top bar / tooltips while keeping translation active */
+.goog-te-banner-frame.skiptranslate,
+iframe.goog-te-banner-frame,
+.VIpgJd-ZVi9od-ORHb-OEVmcd,
+.VIpgJd-ZVi9od-aZ2wEe-wOHMyf,
+#goog-gt-tt {
+  display: none !important;
+}
+
+body {
+  top: 0 !important;
+}

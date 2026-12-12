@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halftone° — Identity, type, motion</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/archivo-black@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5/600.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5/400.css">
+<style>
+/* ============================================================
+   HALFTONE — three ways to bring bold type alive
+   01 Ink hover      — drag black ink; letters invert inside it
+   02 Smoke inside   — the letters are windows onto drifting smoke
+   03 Lifted letters — letters peel up like cut paper near the
+                       cursor, colour shows through the holes
+   Switch with the cards (or keys 1 2 3). Type your own brand in
+   the pill. WebGL for the smoke, canvas 2D for type and ink.
+   ============================================================ */
+:root{--paper:#f3f1ec;--ink:#111;--sans:"Inter",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#smoke{z-index:0}#type{z-index:1;cursor:crosshair}
+.ui{position:fixed;z-index:5}
+.nav{top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:18px 28px;font-size:12px;pointer-events:none}
+.nav>*{pointer-events:auto}
+.nav b{font-weight:600;font-size:15px}
+.nav ul{display:flex;gap:24px;list-style:none;color:#444}
+.nav .start{background:#111;color:#fff;border-radius:999px;padding:8px 8px 8px 14px;display:flex;gap:10px;align-items:center;font-weight:600;font-size:11px}
+.nav .start i{width:18px;height:18px;border-radius:50%;background:#fff}
+.lab{font-family:var(--mono);font-size:10px;letter-spacing:.12em;color:#555;pointer-events:none}
+.try{left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #ddd;border-radius:999px;padding:6px 6px 6px 16px;font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:#777;box-shadow:0 8px 24px rgba(0,0,0,.06)}
+.try input{border:0;outline:0;font:600 12px var(--mono);letter-spacing:.08em;color:#111;width:150px;text-transform:uppercase;background:none}
+.try button{width:28px;height:28px;border-radius:50%;border:0;background:#111;color:#fff;cursor:pointer}
+.modes{right:28px;bottom:58px;display:flex;gap:8px}
+.mode{width:88px;height:70px;border-radius:10px;border:0;text-align:left;padding:10px;cursor:pointer;font:600 13px/1.05 Georgia,serif;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 10px 24px rgba(0,0,0,.12);transition:transform .25s;opacity:.55}
+.mode small{font:10px var(--mono);opacity:.7}
+.mode.on{opacity:1;transform:translateY(-6px)}
+.mode:nth-child(1){background:#fff;color:#111}.mode:nth-child(2){background:#111;color:#fff}.mode:nth-child(3){background:#f0287a;color:#fff}
+.foot{left:28px;right:28px;bottom:18px;display:flex;justify-content:space-between;align-items:flex-end;font-size:11px;color:#555;pointer-events:none}
+.foot p{max-width:300px;line-height:1.5}
+.foot ul{display:flex;gap:18px;list-style:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (max-width:760px){.nav ul{display:none}.modes{right:50%;transform:translateX(50%)}.foot p{display:none}}
+</style>
+</head>
+<body>
+<h1 class="sr" id="sr">HALFTONE — independent studio for identity, type and motion</h1>
+<canvas id="smoke" aria-hidden="true"></canvas>
+<canvas id="type" aria-hidden="true"></canvas>
+<header class="ui nav"><b id="logo">Halftone°</b><ul><li>Work</li><li>Practice</li><li>Journal</li><li>Contact</li></ul><span class="start">Start a project <i></i></span></header>
+<div class="ui lab" id="labL">01 · INDEPENDENT STUDIO</div>
+<div class="ui lab" id="labR">LISBON &amp; LONDON</div>
+<div class="ui lab" id="labL2">IDENTITY · TYPE · MOTION</div>
+<div class="ui lab" id="labR2">SINCE 2014</div>
+<form class="ui try" id="try"><span>TRY YOUR BRAND:</span><input id="brand" maxlength="12" value="HALFTONE" aria-label="Try your brand name"><button aria-label="Apply">→</button></form>
+<div class="ui modes" id="modes">
+  <button class="mode on" data-m="0"><small>01</small>Ink hover</button>
+  <button class="mode" data-m="1"><small>02</small>Smoke inside</button>
+  <button class="mode" data-m="2"><small>03</small>Lifted letters</button>
+</div>
+<footer class="ui foot"><p>We build brands that move: identity systems, typefaces and motion for companies that would rather be remembered than merely liked.</p><ul><li>Instagram</li><li>Are.na</li><li>Read.cv</li></ul><span id="clock"></span></footer>
+
+<script>
+const $=id=>document.getElementById(id);
+let MODE=0,WORD="HALFTONE";
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ============================================================
+   Smoke (WebGL): domain-warped fbm in warm-to-cool colours
+   ============================================================ */
+const sc=$("smoke"),gl=sc.getContext("webgl",{premultipliedAlpha:false});
+const VS=`attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}`;
+const FS=`precision highp float;varying vec2 v;uniform float t,dark;uniform vec2 res,m;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<6;i++){s+=a*n(p);p=p*2.02+vec2(1.7,9.2);a*=.5;}return s;}
+void main(){
+  vec2 uv=v;uv.x*=res.x/res.y;
+  vec2 mm=m;mm.x*=res.x/res.y;
+  vec2 q=vec2(fbm(uv*1.6+vec2(t*.05,0.)),fbm(uv*1.6+vec2(5.2,1.3)-t*.04));
+  vec2 r=vec2(fbm(uv*1.6+3.*q+vec2(1.7,9.2)+t*.08),fbm(uv*1.6+3.*q+vec2(8.3,2.8)-t*.06));
+  float f=fbm(uv*1.6+3.5*r+(uv-mm)*.4);
+  float cur=exp(-length(uv-mm)*2.2);                     // the plume gathers near the cursor
+  vec3 c1=vec3(1.,.42,.08),c2=vec3(.95,.18,.45),c3=vec3(.45,.2,.85),c4=vec3(.15,.45,1.);
+  vec3 col=mix(c1,c2,smoothstep(.2,.6,q.x));col=mix(col,c3,smoothstep(.3,.8,r.y));col=mix(col,c4,smoothstep(.55,.95,f*q.y*2.));
+  float dens=smoothstep(.35,.85,f+cur*.35);
+  vec3 base=mix(vec3(.96,.95,.93),vec3(.04),dark);
+  gl_FragColor=vec4(mix(base,col*(1.1-.2*dark),dens*(.75+.25*dark)),1.);
+}`;
+function sh(t,s){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(o);return o}
+const P=gl.createProgram();gl.attachShader(P,sh(gl.VERTEX_SHADER,VS));gl.attachShader(P,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(P);gl.useProgram(P);
+gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+const al=gl.getAttribLocation(P,"p");gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
+const U=k=>gl.getUniformLocation(P,k);
+
+/* ============================================================
+   Type canvas (2D)
+   ============================================================ */
+const tc=$("type"),ctx=tc.getContext("2d");
+const paper=document.createElement("canvas"),pc=paper.getContext("2d");
+const inkL=document.createElement("canvas"),ic=inkL.getContext("2d");
+let W,H,DPR,FS_,glyphs=[],baseY;
+function layout(){
+  DPR=Math.min(devicePixelRatio,2);W=innerWidth;H=innerHeight;
+  [tc,paper,inkL].forEach(c=>{c.width=W*DPR;c.height=H*DPR});[ctx,pc,ic].forEach(c=>c.setTransform(DPR,0,0,DPR,0,0));
+  sc.width=Math.round(W*DPR*.5);sc.height=Math.round(H*DPR*.5);gl.viewport(0,0,sc.width,sc.height);
+  // fit the word to ~90% of the width
+  ctx.font=`400 100px "Archivo Black", Impact, sans-serif`;const w100=ctx.measureText(WORD).width;
+  FS_=Math.min(W*.9/w100*100,H*.36);ctx.font=`400 ${FS_}px "Archivo Black", Impact, sans-serif`;
+  const total=ctx.measureText(WORD).width;let x=(W-total)/2;baseY=H*.5+FS_*.36;glyphs=[];
+  for(const ch of WORD){const w=ctx.measureText(ch).width;glyphs.push({ch,x,w,lift:0,rot:0});x+=w}
+  // labels around the word
+  const top=baseY-FS_*.78,bot=baseY+FS_*.12;
+  Object.assign($("labL").style,{left:(W-total)/2+"px",top:(top-24)+"px"});Object.assign($("labR").style,{right:(W-total)/2+"px",top:(top-24)+"px"});
+  Object.assign($("labL2").style,{left:(W-total)/2+"px",top:(bot+14)+"px"});Object.assign($("labR2").style,{right:(W-total)/2+"px",top:(bot+14)+"px"});
+  $("try").style.top=(bot+56)+"px";
+  // paper with letter-shaped holes
+  pc.clearRect(0,0,W,H);pc.fillStyle="#f3f1ec";pc.fillRect(0,0,W,H);pc.globalCompositeOperation="destination-out";
+  pc.font=ctx.font;pc.textBaseline="alphabetic";glyphs.forEach(g=>pc.fillText(g.ch,g.x,baseY));pc.globalCompositeOperation="source-over";
+}
+addEventListener("resize",layout);
+document.fonts?document.fonts.ready.then(layout):0;layout();
+
+/* ---------- input ---------- */
+const m={x:-999,y:-999,sx:.5,sy:.5,in:false};
+let trail=[],drips=[];
+addEventListener("pointermove",e=>{const nx=e.clientX,ny=e.clientY;
+  if(m.in&&MODE===0){const d=Math.hypot(nx-m.x,ny-m.y),steps=Math.ceil(d/6);for(let k=1;k<=steps;k++)trail.push({x:m.x+(nx-m.x)*k/steps,y:m.y+(ny-m.y)*k/steps,age:0,r:22+Math.min(30,d*.6)});
+    if(Math.random()<.25)drips.push({x:nx+(Math.random()-.5)*30,y:ny+10,vy:0,r:3+Math.random()*6,age:0})}
+  m.x=nx;m.y=ny;m.in=true});
+document.addEventListener("mouseleave",()=>m.in=false);
+$("try").onsubmit=e=>{e.preventDefault();WORD=($("brand").value||"HALFTONE").toUpperCase().slice(0,12);$("sr").textContent=WORD;layout()};
+$("brand").oninput=()=>{WORD=($("brand").value||" ").toUpperCase();layout()};
+function setMode(k){MODE=k;[...$("modes").children].forEach((b,i)=>b.classList.toggle("on",i===k));trail=[];drips=[]}
+[...$("modes").children].forEach((b,i)=>b.onclick=()=>setMode(i));
+addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if("123".includes(e.key))setMode(+e.key-1)});
+
+/* ---------- frame ---------- */
+let last=performance.now(),dark=0;
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  m.sx+=((m.in?m.x/W:.5+Math.sin(now/3000)*.3)-m.sx)*.05;m.sy+=((m.in?1-m.y/H:.5)-m.sy)*.05;
+  dark+=((MODE===1?1:0)-dark)*.1;
+  // smoke (only needed in modes 2 & 3)
+  if(MODE>0){gl.uniform1f(U("t"),reduce?0:now/1000);gl.uniform1f(U("dark"),dark);gl.uniform2f(U("res"),sc.width,sc.height);gl.uniform2f(U("m"),m.sx,m.sy);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
+  ctx.clearRect(0,0,W,H);ctx.font=`400 ${FS_}px "Archivo Black", Impact, sans-serif`;ctx.textBaseline="alphabetic";
+  if(MODE===0){
+    ctx.fillStyle="#f3f1ec";ctx.fillRect(0,0,W,H);
+    ctx.fillStyle="#111";glyphs.forEach(g=>ctx.fillText(g.ch,g.x,baseY));
+    // ink layer: union of fading circles + drips, then white letters only inside the ink
+    ic.clearRect(0,0,W,H);ic.fillStyle="#111";
+    trail.forEach(p=>{p.age+=dt;const k=Math.max(0,1-p.age/1.6);if(k<=0)return;ic.beginPath();ic.arc(p.x,p.y,p.r*Math.pow(k,.6),0,7);ic.fill()});
+    trail=trail.filter(p=>p.age<1.6);
+    drips.forEach(d=>{d.age+=dt;d.vy+=500*dt;d.y+=d.vy*dt*.4;d.r*=Math.pow(.6,dt);ic.beginPath();ic.ellipse(d.x,d.y,d.r,d.r*1.3,0,0,7);ic.fill()});
+    drips=drips.filter(d=>d.age<1.6&&d.r>.6);
+    if(m.in){ic.beginPath();ic.arc(m.x,m.y,20,0,7);ic.fill()}
+    ic.globalCompositeOperation="source-atop";ic.fillStyle="#f3f1ec";ic.font=ctx.font;ic.textBaseline="alphabetic";glyphs.forEach(g=>ic.fillText(g.ch,g.x,baseY));ic.globalCompositeOperation="source-over";
+    ctx.drawImage(inkL,0,0,W,H);
+  }else{
+    ctx.drawImage(paper,0,0,W,H);                 // smoke shows through the holes
+    if(MODE===2){
+      glyphs.forEach(g=>{
+        const cx=g.x+g.w/2,cy=baseY-FS_*.35,d=Math.hypot(m.x-cx,m.y-cy),near=m.in?Math.max(0,1-d/(FS_*1.3)):0;
+        g.lift+=(near-g.lift)*.12;g.rot+=(((m.x-cx)/W)*-14*near-g.rot)*.12;
+        const L=g.lift;
+        ctx.save();ctx.translate(cx,cy);ctx.rotate(g.rot*Math.PI/180);ctx.translate(-cx,-cy);
+        ctx.shadowColor=`rgba(0,0,0,${.12+L*.25})`;ctx.shadowBlur=6+L*30;ctx.shadowOffsetX=L*10;ctx.shadowOffsetY=4+L*26;
+        ctx.fillStyle="#fbfaf7";ctx.fillText(g.ch,g.x-L*FS_*.05,baseY-L*FS_*.12);
+        ctx.shadowColor="transparent";ctx.strokeStyle="rgba(0,0,0,.08)";ctx.lineWidth=1;ctx.strokeText(g.ch,g.x-L*FS_*.05,baseY-L*FS_*.12);
+        ctx.restore()});
+    }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+setInterval(()=>$("clock").textContent="© 2026 · LISBON "+new Date().toLocaleTimeString("en-GB",{timeZone:"Europe/Lisbon",hour:"2-digit",minute:"2-digit"}),1000);
+</script>
+</body>
+</html>

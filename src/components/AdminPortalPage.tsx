@@ -1,0 +1,2923 @@
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { motion } from 'motion/react';
+import {
+  Activity,
+  Archive,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  Briefcase,
+  Building2,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Compass,
+  FileText,
+  Fingerprint,
+  Globe,
+  GraduationCap,
+  Inbox,
+  Layers,
+  LayoutGrid,
+  Lock,
+  LogOut,
+  Mail,
+  Menu,
+  Moon,
+  Palette,
+  Plus,
+  RefreshCw,
+  Save,
+  Search,
+  Shield,
+  Sparkles,
+  Sun,
+  Trash2,
+  Upload,
+  User,
+  Users,
+  X,
+} from 'lucide-react';
+import { TectonicBrandLogo } from './TectonicBrandLogo';
+import { TectonicInlineLoader } from './TectonicPreloader';
+import { CustomButtonBuilder } from './CustomButtonBuilder';
+import { AdminInternshipsTab } from './AdminInternshipsTab';
+import { InternWorkspace } from './InternWorkspace';
+import { AdminAccountCenter } from './AdminAccountCenter';
+import { useSiteData } from '../context/SiteDataContext';
+import type { CustomButtonSpec } from '../types/customButton';
+import { THEME_PRESETS, type ThemeCornerStyle } from '../utils/themeSystem';
+import {
+  isBiometricSupported,
+  loginWithBiometricFingerprint,
+} from '../utils/biometricAuth';
+
+interface AdminPortalPageProps {
+  onNavigateHome: () => void;
+}
+
+type AdminTab =
+  | 'overview'
+  | 'projects'
+  | 'clients'
+  | 'contacts'
+  | 'internships'
+  | 'wings'
+  | 'leadership'
+  | 'settings'
+  | 'theme'
+  | 'accounts'
+  | 'account-management';
+
+interface AdminUser {
+  id: number;
+  email: string;
+  name: string;
+  role: string;
+}
+
+interface RawProjectRow {
+  id: number;
+  title: string;
+  slug: string;
+  category: string;
+  client_name: string;
+  challenge_desc: string;
+  solution_desc: string;
+  impact_desc: string;
+  approach_desc: string | null;
+  image_url: string | null;
+  results_metrics: Record<string, unknown> | null;
+}
+
+interface RawWingRow {
+  id: number;
+  slug: string;
+  name: string;
+  tagline: string;
+  description: string;
+  tech_stack: string[];
+  features: string[];
+  team_name: string;
+  team_subtitle: string;
+  team_purpose: string;
+  team_achievements: string[];
+}
+
+interface RawLeaderRow {
+  id: number;
+  name: string;
+  role: string;
+  bio: string;
+  image_url: string | null;
+  social_links: { website?: string; customButtons?: CustomButtonSpec[] } | null;
+}
+
+interface RawContactRow {
+  id: number;
+  name: string;
+  email: string;
+  phone: string | null;
+  subject: string | null;
+  message: string;
+  status: string;
+  created_at: string;
+}
+
+async function readFileAsDataUrl(file: File): Promise<string> {
+  if (file.size > 1_500_000) {
+    throw new Error('File must be under 1.5 MB for serverless storage.');
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Failed to read file.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
+  const { refresh, themeDefaults } = useSiteData();
+
+  const [portalDark, setPortalDark] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [checkingAuth, setCheckingAuth] = useState(true);
+  const [user, setUser] = useState<AdminUser | null>(null);
+
+  // Login form state
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [activateMode, setActivateMode] = useState(false);
+  const [referenceCode, setReferenceCode] = useState('');
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [loggingIn, setLoggingIn] = useState(false);
+  const [biometricSupported, setBiometricSupported] = useState(false);
+  const [biometricLoggingIn, setBiometricLoggingIn] = useState(false);
+
+  // Admin workspace state
+  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [loadingData, setLoadingData] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  // DB Entities
+  const [projects, setProjects] = useState<RawProjectRow[]>([]);
+  const [selectedProjectId, setSelectedProjectId] = useState<number | 'new'>('new');
+  const [projForm, setProjForm] = useState({
+    title: '',
+    client_name: '',
+    category: 'Software',
+    challenge_desc: '',
+    solution_desc: '',
+    impact_desc: '',
+    approach_desc: '',
+    image_url: '',
+    liveUrl: '',
+    docsUrl: '',
+    repoUrl: '',
+    architectureFileUrl: '',
+    architectureFileName: '',
+    customButtons: [] as CustomButtonSpec[],
+  });
+
+  const [clientsProfiles, setClientsProfiles] = useState<
+    Record<
+      string,
+      {
+        location?: string;
+        engagementType?: string;
+        companyOverview?: string;
+        whatWeBuilt?: string;
+        logoUrl?: string;
+        websiteUrl?: string;
+        customButtons?: CustomButtonSpec[];
+      }
+    >
+  >({});
+  const [selectedClientKey, setSelectedClientKey] = useState<string>('');
+
+  const [wings, setWings] = useState<RawWingRow[]>([]);
+  const [wingsResources, setWingsResources] = useState<
+    Record<
+      string,
+      {
+        websiteUrl?: string;
+        docsUrl?: string;
+        fileUrl?: string;
+        fileName?: string;
+        customButtons?: CustomButtonSpec[];
+      }
+    >
+  >({});
+  const [selectedWingId, setSelectedWingId] = useState<number | 'new'>(0);
+  const [newWingForm, setNewWingForm] = useState({
+    team_name: '',
+    team_subtitle: '',
+    team_purpose: '',
+    tech_stack: 'TypeScript, Node.js',
+    features: 'Custom Engineering, R&D',
+  });
+
+  const [leadership, setLeadership] = useState<RawLeaderRow[]>([]);
+  const [contacts, setContacts] = useState<RawContactRow[]>([]);
+  const [contactSearch, setContactSearch] = useState('');
+  const [contactFilter, setContactFilter] = useState<'All' | 'New' | 'Reviewed' | 'Archived'>('All');
+  const [selectedContactId, setSelectedContactId] = useState<number | null>(null);
+  const [dbCounts, setDbCounts] = useState({
+    partners_count: 6,
+    industries_count: 8,
+    users_count: 4,
+  });
+  const [heroForm, setHeroForm] = useState<{
+    tagline: string;
+    description: string;
+    customButtons: CustomButtonSpec[];
+  }>({ tagline: '', description: '', customButtons: [] });
+
+  const [themeForm, setThemeForm] = useState<{
+    presetId: string;
+    bg: string;
+    accent: string;
+    cornerStyle: ThemeCornerStyle;
+    defaultHeroMode: 0 | 1 | 2;
+    topBarBg: string;
+    topBarText: string;
+  }>({
+    presetId: themeDefaults.presetId,
+    bg: themeDefaults.bg,
+    accent: themeDefaults.accent,
+    cornerStyle: themeDefaults.cornerStyle,
+    defaultHeroMode: themeDefaults.defaultHeroMode,
+    topBarBg: themeDefaults.topBarBg || '#0B1220',
+    topBarText: themeDefaults.topBarText || '#F8FAFC',
+  });
+
+  useEffect(() => {
+    setThemeForm({
+      presetId: themeDefaults.presetId,
+      bg: themeDefaults.bg,
+      accent: themeDefaults.accent,
+      cornerStyle: themeDefaults.cornerStyle,
+      defaultHeroMode: themeDefaults.defaultHeroMode,
+      topBarBg: themeDefaults.topBarBg || '#0B1220',
+      topBarText: themeDefaults.topBarText || '#F8FAFC',
+    });
+  }, [themeDefaults]);
+
+  const notify = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast((curr) => (curr === msg ? null : curr)), 2600);
+  };
+
+  const selectProjectForEdit = (p: RawProjectRow) => {
+    const m = (p.results_metrics || {}) as Record<string, unknown>;
+    setSelectedProjectId(p.id);
+    setProjForm({
+      title: p.title || '',
+      client_name: p.client_name || '',
+      category: p.category || 'Software',
+      challenge_desc: p.challenge_desc || '',
+      solution_desc: p.solution_desc || '',
+      impact_desc: p.impact_desc || '',
+      approach_desc: p.approach_desc || '',
+      image_url: p.image_url || '',
+      liveUrl: String(m.liveUrl || m.live || ''),
+      docsUrl: String(m.docsUrl || m.docs || ''),
+      repoUrl: String(m.repoUrl || m.githubUrl || ''),
+      architectureFileUrl: String(m.architectureFileUrl || ''),
+      architectureFileName: String(m.architectureFileName || ''),
+      customButtons: Array.isArray(m.customButtons) ? (m.customButtons as CustomButtonSpec[]) : [],
+    });
+  };
+
+  const resetProjectNew = () => {
+    setSelectedProjectId('new');
+    setProjForm({
+      title: '',
+      client_name: '',
+      category: 'Software',
+      challenge_desc: '',
+      solution_desc: '',
+      impact_desc: '',
+      approach_desc: '',
+      image_url: '',
+      liveUrl: '',
+      docsUrl: '',
+      repoUrl: '',
+      architectureFileUrl: '',
+      architectureFileName: '',
+      customButtons: [],
+    });
+  };
+
+  const loadAdminOverview = async () => {
+    setLoadingData(true);
+    try {
+      const res = await fetch('/api/admin/overview', { credentials: 'include' });
+      const json = await res.json();
+      if (!res.ok || !json.ok) return;
+      const d = json.data;
+      setProjects(d.projects || []);
+      if (d.projects?.length > 0) {
+        selectProjectForEdit(d.projects[0]);
+      }
+      setClientsProfiles(d.clientsProfiles || {});
+      if (d.projects?.length > 0) {
+        setSelectedClientKey(String(d.projects[0].client_name || '').toLowerCase());
+      }
+      setWings(d.wings || []);
+      setWingsResources(d.wingsResources || {});
+      if (d.wings?.length > 0) {
+        setSelectedWingId(d.wings[0].id);
+      }
+      setLeadership(d.leadership || []);
+      setContacts(d.contacts || []);
+      if (d.contacts?.length > 0) {
+        setSelectedContactId(d.contacts[0].id);
+      }
+      if (d.counts) {
+        setDbCounts(d.counts);
+      }
+      setHeroForm({
+        tagline: d.hero?.tagline || '',
+        description: d.hero?.description || '',
+        customButtons: Array.isArray(d.hero?.customButtons) ? d.hero.customButtons : [],
+      });
+    } finally {
+      setLoadingData(false);
+    }
+  };
+
+  useEffect(() => {
+    isBiometricSupported().then(setBiometricSupported);
+    (async () => {
+      try {
+        const res = await fetch('/api/auth/me', { credentials: 'include' });
+        const json = await res.json();
+        if (json.authenticated && json.user) {
+          setUser(json.user);
+          await loadAdminOverview();
+        }
+      } catch {
+        // Not authenticated
+      } finally {
+        setCheckingAuth(false);
+      }
+    })();
+  }, []);
+
+  const refreshContacts = async (silent = false) => {
+    try {
+      const res = await fetch('/api/admin/contacts', { credentials: 'include' });
+      const json = await res.json();
+      if (res.ok && json.ok) {
+        setContacts(json.contacts || []);
+        if (!silent) notify('Inquiries refreshed');
+      }
+    } catch {
+      // Ignore transient poll error
+    }
+  };
+
+  useEffect(() => {
+    if (!user || (activeTab !== 'contacts' && activeTab !== 'overview')) return;
+    const id = window.setInterval(() => refreshContacts(true), 15000);
+    return () => window.clearInterval(id);
+  }, [user, activeTab]);
+
+  const handleLogin = async (e: FormEvent) => {
+    e.preventDefault();
+    setLoginError(null);
+    setLoggingIn(true);
+    try {
+      const endpoint = activateMode ? '/api/auth/intern-activate' : '/api/auth/login';
+      const payload = activateMode
+        ? { email, referenceCode, password }
+        : { email, password };
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(payload),
+      });
+      const rawText = await res.text();
+      let json: { ok?: boolean; error?: string; user?: AdminUser } | null = null;
+      try {
+        json = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        json = null;
+      }
+      if (!res.ok || !json?.ok || !json.user) {
+        setLoginError(
+          json?.error ||
+            `Authentication server returned HTTP ${res.status}. Check Vercel environment variables (DATABASE_URL / AUTH_SECRET) and function logs.`,
+        );
+        return;
+      }
+      setUser(json.user);
+      setPassword('');
+      if (json.user?.role !== 'intern') {
+        await loadAdminOverview();
+      }
+    } catch {
+      setLoginError('Unable to reach authentication server.');
+    } finally {
+      setLoggingIn(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+    setUser(null);
+  };
+
+  const handleSaveProject = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const isNew = selectedProjectId === 'new';
+      const url = isNew ? '/api/admin/projects' : `/api/admin/projects/${selectedProjectId}`;
+      const method = isNew ? 'POST' : 'PUT';
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(projForm),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        notify(json.error || 'Failed to save project');
+        return;
+      }
+      notify(isNew ? 'Project added to Neon DB' : 'Project updated');
+      await loadAdminOverview();
+      await refresh();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteProject = async () => {
+    if (selectedProjectId === 'new') return;
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/admin/projects/${selectedProjectId}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      if (res.ok) {
+        notify('Project deleted');
+        resetProjectNew();
+        await loadAdminOverview();
+        await refresh();
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleProjectFileUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      setProjForm((prev) => ({
+        ...prev,
+        architectureFileUrl: dataUrl,
+        architectureFileName: file.name,
+      }));
+      notify(`Attached ${file.name}`);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'File upload error');
+    }
+  };
+
+  const handleSaveClients = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch('/api/admin/clients', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ profiles: clientsProfiles }),
+      });
+      if (res.ok) {
+        notify('Client profile saved');
+        await refresh();
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveWing = async (wing: RawWingRow) => {
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/admin/wings/${wing.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          ...wing,
+          resources: wingsResources[wing.slug] || {},
+          customButtons: wingsResources[wing.slug]?.customButtons || [],
+        }),
+      });
+      if (res.ok) {
+        notify(`${wing.team_name || wing.name} updated`);
+        await refresh();
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCreateWing = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await fetch('/api/admin/wings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          team_name: newWingForm.team_name,
+          team_subtitle: newWingForm.team_subtitle,
+          team_purpose: newWingForm.team_purpose,
+          tech_stack: newWingForm.tech_stack
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean),
+          features: newWingForm.features
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean),
+        }),
+      });
+      const json = await res.json();
+      if (res.ok && json.ok) {
+        notify(`Created wing ${newWingForm.team_name}`);
+        setNewWingForm({
+          team_name: '',
+          team_subtitle: '',
+          team_purpose: '',
+          tech_stack: 'TypeScript, Node.js',
+          features: 'Custom Engineering, R&D',
+        });
+        await loadAdminOverview();
+        await refresh();
+      } else {
+        notify(json.error || 'Failed to create wing');
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteWing = async (id: number) => {
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/admin/wings/${id}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      if (res.ok) {
+        notify('Wing deleted');
+        await loadAdminOverview();
+        await refresh();
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveLeader = async (member: RawLeaderRow) => {
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/admin/leadership/${member.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          name: member.name,
+          role: member.role,
+          bio: member.bio,
+          image_url: member.image_url || '',
+          website: member.social_links?.website || '',
+          customButtons: member.social_links?.customButtons || [],
+        }),
+      });
+      if (res.ok) {
+        notify(`${member.name} updated`);
+        await refresh();
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveHero = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch('/api/admin/settings/hero', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(heroForm),
+      });
+      if (res.ok) {
+        notify('Hero settings updated');
+        await refresh();
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveThemeDefaults = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch('/api/admin/settings/theme', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(themeForm),
+      });
+      if (res.ok) {
+        notify('Primary theme & hero mode defaults saved');
+        await refresh();
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleUpdateContactStatus = async (id: number, status: 'New' | 'Reviewed' | 'Archived') => {
+    const res = await fetch(`/api/admin/contacts/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ status }),
+    });
+    const json = await res.json();
+    if (res.ok && json.ok) {
+      setContacts((prev) => prev.map((c) => (c.id === id ? json.contact : c)));
+      notify(`Marked as ${status}`);
+    }
+  };
+
+  const handleDeleteContact = async (id: number) => {
+    const res = await fetch(`/api/admin/contacts/${id}`, {
+      method: 'DELETE',
+      credentials: 'include',
+    });
+    if (res.ok) {
+      setContacts((prev) => prev.filter((c) => c.id !== id));
+      if (selectedContactId === id) setSelectedContactId(null);
+      notify('Submission deleted');
+    }
+  };
+
+  const handleBiometricLogin = async () => {
+    setLoginError(null);
+    setBiometricLoggingIn(true);
+    try {
+      const res = await loginWithBiometricFingerprint(email);
+      if (!res.ok || !res.user) {
+        setLoginError(res.error || 'Fingerprint authentication failed.');
+        return;
+      }
+      setUser(res.user);
+      if (res.user.role === 'admin') {
+        await loadAdminOverview();
+      }
+    } finally {
+      setBiometricLoggingIn(false);
+    }
+  };
+
+  // ─── LOGIN PORTAL SCREEN ───────────────────────────────────────────────────
+  if (checkingAuth) {
+    return (
+      <TectonicInlineLoader
+        fullScreen
+        isDark={portalDark}
+        label="Verifying Portal Session"
+      />
+    );
+  }
+
+  if (!user) {
+    return (
+      <div
+        className={`relative flex min-h-screen flex-col items-center justify-center px-4 py-12 transition-colors duration-300 ${
+          portalDark
+            ? 'bg-[radial-gradient(circle_at_25%_20%,#0a1828_0%,#060911_65%)] text-white'
+            : 'bg-[radial-gradient(circle_at_70%_25%,#f4f8fb_0%,#f8fafc_60%)] text-[#0F172A]'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => setPortalDark((d) => !d)}
+          aria-label={portalDark ? 'Switch portal to light mode' : 'Switch portal to dark mode'}
+          className={`fixed top-5 right-5 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border transition-colors ${
+            portalDark
+              ? 'border-white/15 bg-white/5 text-amber-300 hover:bg-white/10'
+              : 'border-slate-200 bg-white text-amber-500 shadow-xs hover:bg-slate-50'
+          }`}
+        >
+          {portalDark ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+        </button>
+
+        <div className="w-full max-w-[390px]">
+          <button
+            type="button"
+            onClick={onNavigateHome}
+            className={`mb-4 inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium transition-colors ${
+              portalDark
+                ? 'text-slate-400 hover:text-white'
+                : 'text-slate-500 hover:text-slate-900'
+            }`}
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Back to Home</span>
+          </button>
+
+          <div
+            className={`rounded-2xl border p-7 transition-all sm:p-8 ${
+              portalDark
+                ? 'border-white/10 bg-[#0D1017]/95 shadow-[0_24px_60px_rgba(0,0,0,0.65)]'
+                : 'border-slate-200/80 bg-white shadow-[0_20px_50px_rgba(15,23,42,0.08)]'
+            }`}
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h1 className="text-2xl font-bold tracking-tight">Portal</h1>
+                <div className="mt-1.5 h-[2px] w-10 rounded-full bg-teal-400" />
+              </div>
+              <TectonicBrandLogo variant="compact" inverted={portalDark} />
+            </div>
+
+            <p className={`mt-4 text-xs ${portalDark ? 'text-slate-400' : 'text-slate-500'}`}>
+              Secure authentication required
+            </p>
+
+            <form onSubmit={handleLogin} className="mt-6 space-y-4">
+              <div>
+                <label
+                  htmlFor="portal-email"
+                  className={`block font-mono text-[10px] font-semibold tracking-[0.08em] uppercase ${
+                    portalDark ? 'text-slate-400' : 'text-slate-500'
+                  }`}
+                >
+                  Email
+                </label>
+                <div
+                  className={`mt-1.5 flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 ${
+                    portalDark
+                      ? 'border-white/10 bg-white/[0.04] focus-within:border-teal-400/60'
+                      : 'border-slate-200 bg-slate-50/70 focus-within:border-slate-400 focus-within:bg-white'
+                  }`}
+                >
+                  <User className="h-4 w-4 shrink-0 opacity-45" aria-hidden="true" />
+                  <input
+                    id="portal-email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    placeholder="you@company.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full bg-transparent text-sm focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {activateMode && (
+                <div>
+                  <label
+                    htmlFor="portal-ref"
+                    className={`block font-mono text-[10px] font-semibold tracking-[0.08em] uppercase ${
+                      portalDark ? 'text-slate-400' : 'text-slate-500'
+                    }`}
+                  >
+                    Admission Reference Code
+                  </label>
+                  <div
+                    className={`mt-1.5 flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 ${
+                      portalDark
+                        ? 'border-white/10 bg-white/[0.04] focus-within:border-teal-400/60'
+                        : 'border-slate-200 bg-slate-50/70 focus-within:border-slate-400 focus-within:bg-white'
+                    }`}
+                  >
+                    <GraduationCap className="h-4 w-4 shrink-0 opacity-45" aria-hidden="true" />
+                    <input
+                      id="portal-ref"
+                      type="text"
+                      required
+                      placeholder="INT-2026-1234"
+                      value={referenceCode}
+                      onChange={(e) => setReferenceCode(e.target.value)}
+                      className="w-full bg-transparent font-mono text-sm uppercase focus:outline-none"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor="portal-password"
+                  className={`block font-mono text-[10px] font-semibold tracking-[0.08em] uppercase ${
+                    portalDark ? 'text-slate-400' : 'text-slate-500'
+                  }`}
+                >
+                  {activateMode ? 'Create Your Password' : 'Password'}
+                </label>
+                <div
+                  className={`mt-1.5 flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 ${
+                    portalDark
+                      ? 'border-white/10 bg-white/[0.04] focus-within:border-teal-400/60'
+                      : 'border-slate-200 bg-slate-50/70 focus-within:border-slate-400 focus-within:bg-white'
+                  }`}
+                >
+                  <Lock className="h-4 w-4 shrink-0 opacity-45" aria-hidden="true" />
+                  <input
+                    id="portal-password"
+                    type="password"
+                    required
+                    autoComplete="current-password"
+                    placeholder="Enter your password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full bg-transparent text-sm focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {loginError && (
+                <p role="alert" className="text-xs font-medium text-rose-500">
+                  {loginError}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={loggingIn || checkingAuth}
+                className={`mt-2 flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold text-white transition-all disabled:opacity-60 ${
+                  portalDark
+                    ? 'border border-white/10 bg-[#151B26] shadow-[0_8px_24px_rgba(45,212,191,0.16)] hover:bg-[#1B2332]'
+                    : 'bg-[#0B1220] hover:bg-[#162136]'
+                }`}
+              >
+                <span>
+                  {checkingAuth
+                    ? 'Checking Session...'
+                    : loggingIn
+                      ? 'Authenticating...'
+                      : activateMode
+                        ? 'Activate & Enter Portal'
+                        : 'Authenticate'}
+                </span>
+                <ArrowRight className="h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
+              </button>
+
+              {biometricSupported && !activateMode && (
+                <button
+                  type="button"
+                  onClick={handleBiometricLogin}
+                  disabled={biometricLoggingIn || loggingIn}
+                  className={`flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition-all disabled:opacity-60 ${
+                    portalDark
+                      ? 'border-teal-500/35 bg-teal-500/10 text-teal-300 hover:bg-teal-500/20'
+                      : 'border-teal-600/25 bg-[#E6F7F5] text-[#0F766E] hover:bg-[#D5F3EF]'
+                  }`}
+                >
+                  <Fingerprint className="h-4 w-4" aria-hidden="true" />
+                  <span>
+                    {biometricLoggingIn ? 'Waiting for Fingerprint...' : 'Sign in with Fingerprint'}
+                  </span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setActivateMode((m) => !m);
+                  setLoginError(null);
+                }}
+                className={`w-full cursor-pointer pt-1 text-center font-mono text-[10.5px] transition-colors ${
+                  portalDark
+                    ? 'text-teal-400/85 hover:text-teal-300'
+                    : 'text-slate-500 hover:text-[#0F766E]'
+                }`}
+              >
+                {activateMode
+                  ? 'Already have credentials? Sign In'
+                  : 'Approved Intern? Set / Generate Password'}
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ─── INTERN / TEAM MEMBER PORTAL ───────────────────────────────────────────
+  if (user.role === 'intern') {
+    return (
+      <InternWorkspace
+        onNavigateHome={onNavigateHome}
+        onLogout={handleLogout}
+        portalDark={portalDark}
+        onToggleDark={() => setPortalDark((d) => !d)}
+      />
+    );
+  }
+
+  // ─── DERIVED ADMIN STATE & DESIGN TOKENS ───────────────────────────────────
+  const activeWing = wings.find((w) => w.id === selectedWingId) || wings[0];
+  const uniqueClients = Array.from(
+    new Set(projects.map((p) => (p.client_name || '').trim()).filter(Boolean)),
+  );
+  const currentClientProfile = clientsProfiles[selectedClientKey.toLowerCase()] || {};
+
+  const newContactsCount = contacts.filter((c) => (c.status || 'New') === 'New').length;
+  const filteredContacts = contacts.filter((c) => {
+    const statusOk = contactFilter === 'All' || (c.status || 'New') === contactFilter;
+    const q = contactSearch.trim().toLowerCase();
+    const searchOk =
+      !q ||
+      c.name.toLowerCase().includes(q) ||
+      c.email.toLowerCase().includes(q) ||
+      (c.subject || '').toLowerCase().includes(q) ||
+      c.message.toLowerCase().includes(q);
+    return statusOk && searchOk;
+  });
+  const activeContact =
+    filteredContacts.find((c) => c.id === selectedContactId) || filteredContacts[0] || null;
+
+  const totalManagedEntities =
+    projects.length +
+    wings.length +
+    leadership.length +
+    dbCounts.partners_count +
+    dbCounts.industries_count;
+
+  const pageBg = portalDark
+    ? 'bg-[#070B12] text-slate-100'
+    : 'bg-[#F5F7FA] text-[#0F172A]';
+  const cardSurface = portalDark
+    ? 'border-white/10 bg-[#0E131D] text-slate-100 shadow-[0_18px_40px_rgba(0,0,0,0.45)]'
+    : 'border-slate-200/85 bg-white text-[#0F172A] shadow-[0_12px_34px_rgba(15,23,42,0.05)]';
+  const subSurface = portalDark
+    ? 'border-white/10 bg-white/[0.03]'
+    : 'border-slate-200/80 bg-[#F8FAFC]';
+  const inputSurface = portalDark
+    ? 'border-white/12 bg-[#141A26] text-white placeholder:text-slate-500'
+    : 'border-slate-200 bg-white text-[#0F172A] placeholder:text-slate-400';
+
+  const navGroups: {
+    group: string;
+    dotColor: string;
+    items: { id: AdminTab; label: string; icon: typeof LayoutGrid; badgeDot?: boolean }[];
+  }[] = [
+    {
+      group: 'CORE',
+      dotColor: 'bg-teal-400',
+      items: [
+        { id: 'overview', label: 'Overview', icon: LayoutGrid },
+        { id: 'contacts', label: 'Inquiries', icon: Mail, badgeDot: newContactsCount > 0 },
+      ],
+    },
+    {
+      group: 'PORTFOLIO',
+      dotColor: 'bg-sky-400',
+      items: [
+        { id: 'projects', label: 'Projects', icon: Briefcase },
+        { id: 'clients', label: 'Clients', icon: Building2 },
+        { id: 'wings', label: 'Wings', icon: Layers },
+      ],
+    },
+    {
+      group: 'PEOPLE & PROGRAMS',
+      dotColor: 'bg-violet-400',
+      items: [
+        { id: 'internships', label: 'Internships', icon: GraduationCap },
+        { id: 'leadership', label: 'Operatives', icon: Users },
+        { id: 'account-management', label: 'Account Management', icon: Shield },
+      ],
+    },
+    {
+      group: 'SITE & COPY',
+      dotColor: 'bg-emerald-400',
+      items: [
+        { id: 'settings', label: 'Hero & Copy', icon: Sparkles },
+        { id: 'theme', label: 'Theme & Defaults', icon: Palette },
+      ],
+    },
+    {
+      group: 'ACCOUNT',
+      dotColor: 'bg-violet-400',
+      items: [{ id: 'accounts', label: 'Accounts', icon: Fingerprint }],
+    },
+  ];
+
+  const tabMeta: Record<AdminTab, { title: string; icon: typeof LayoutGrid }> = {
+    overview: { title: 'Overview', icon: LayoutGrid },
+    projects: { title: 'Projects', icon: Briefcase },
+    clients: { title: 'Clients', icon: Building2 },
+    contacts: { title: 'Inquiries', icon: Mail },
+    internships: { title: 'Internships & Cohorts', icon: GraduationCap },
+    wings: { title: 'Wings', icon: Layers },
+    leadership: { title: 'Operatives', icon: Users },
+    'account-management': { title: 'Account Management', icon: Shield },
+    settings: { title: 'Hero & Copy', icon: Sparkles },
+    theme: { title: 'Primary Theme & Defaults', icon: Palette },
+    accounts: { title: 'My Account & Biometrics', icon: Fingerprint },
+  };
+
+  const ActiveHeaderIcon = tabMeta[activeTab].icon;
+
+  const selectTab = (tab: AdminTab) => {
+    setActiveTab(tab);
+    setMobileDrawerOpen(false);
+  };
+
+  const SidebarContent = (collapsed: boolean) => (
+    <div className="flex h-full min-h-0 flex-col p-3.5">
+      {/* Brand Header */}
+      <div
+        className={`relative flex shrink-0 items-center justify-center border-b pb-3.5 ${
+          portalDark ? 'border-white/10' : 'border-slate-200/70'
+        }`}
+      >
+        {collapsed ? (
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F172A] font-mono text-xs font-bold text-white">
+            T°
+          </div>
+        ) : (
+          <TectonicBrandLogo variant="compact" inverted={portalDark} />
+        )}
+        {!collapsed && (
+          <button
+            type="button"
+            onClick={() => setMobileDrawerOpen(false)}
+            aria-label="Close navigation drawer"
+            className="absolute right-0 inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 lg:hidden"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+
+      {/* Scrollable Segmented Nav */}
+      <nav
+        aria-label="Admin sidebar"
+        className="mt-3 flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {navGroups.map((grp) => (
+          <div
+            key={grp.group}
+            className={`rounded-xl border p-1.5 ${
+              collapsed
+                ? 'border-transparent p-0'
+                : portalDark
+                  ? 'border-white/[0.06] bg-white/[0.02]'
+                  : 'border-slate-200/70 bg-slate-50/70'
+            }`}
+          >
+            {!collapsed && (
+              <div className="mb-1 flex items-center gap-1.5 px-2 pt-0.5 font-mono text-[9.5px] font-semibold tracking-[0.12em] text-slate-400 uppercase">
+                <span className={`h-1.5 w-1.5 rounded-full ${grp.dotColor}`} />
+                <span className="truncate">{grp.group}</span>
+              </div>
+            )}
+
+            <div className="space-y-0.5">
+              {grp.items.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => selectTab(item.id)}
+                    title={collapsed ? item.label : undefined}
+                    className={`flex min-h-[36px] w-full cursor-pointer items-center ${
+                      collapsed ? 'justify-center px-0' : 'justify-between px-2.5'
+                    } rounded-lg text-[13px] font-medium whitespace-nowrap transition-colors ${
+                      isActive
+                        ? portalDark
+                          ? 'bg-teal-500/20 font-semibold text-teal-300'
+                          : 'bg-[#E6F7F5] font-semibold text-[#0F766E] shadow-xs'
+                        : portalDark
+                          ? 'text-slate-300 hover:bg-white/[0.05] hover:text-white'
+                          : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      {!collapsed && <span className="truncate">{item.label}</span>}
+                    </span>
+                    {!collapsed && item.badgeDot && (
+                      <span
+                        aria-label={`${newContactsCount} unread inquiries`}
+                        className="h-2 w-2 shrink-0 rounded-full bg-rose-500"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+
+        {/* Public Live Site Segment */}
+        <div
+          className={`rounded-xl border p-1.5 ${
+            collapsed
+              ? 'border-transparent p-0'
+              : portalDark
+                ? 'border-amber-500/20 bg-amber-500/[0.04]'
+                : 'border-amber-200/70 bg-amber-50/50'
+          }`}
+        >
+          {!collapsed && (
+            <div className="mb-1 flex items-center gap-1.5 px-2 pt-0.5 font-mono text-[9.5px] font-semibold tracking-[0.12em] text-amber-500 uppercase">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+              <span>PUBLIC</span>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={onNavigateHome}
+            title={collapsed ? 'View Live Site' : undefined}
+            className={`flex min-h-[36px] w-full cursor-pointer items-center ${
+              collapsed ? 'justify-center px-0' : 'justify-between px-2.5'
+            } rounded-lg text-[13px] font-medium whitespace-nowrap transition-colors ${
+              portalDark
+                ? 'text-slate-300 hover:bg-white/[0.05] hover:text-white'
+                : 'text-slate-700 hover:bg-white hover:text-slate-900'
+            }`}
+          >
+            <span className="flex items-center gap-2.5">
+              <Compass className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {!collapsed && <span>View Live Site</span>}
+            </span>
+            {!collapsed && <ArrowUpRight className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden="true" />}
+          </button>
+        </div>
+      </nav>
+
+      {/* Bottom Controls */}
+      <div
+        className={`mt-3 shrink-0 space-y-2 border-t pt-3 ${
+          portalDark ? 'border-white/10' : 'border-slate-200/70'
+        }`}
+      >
+        <div className={`flex items-center ${collapsed ? 'flex-col gap-2' : 'justify-between gap-2'}`}>
+          <button
+            type="button"
+            onClick={() => setPortalDark((d) => !d)}
+            aria-label={portalDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border transition-colors ${
+              portalDark
+                ? 'border-white/12 bg-white/[0.05] text-amber-300'
+                : 'border-slate-200 bg-slate-50 text-amber-500'
+            }`}
+          >
+            {portalDark ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            title="Sign Out"
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium transition-colors ${
+              portalDark
+                ? 'text-slate-400 hover:text-rose-400'
+                : 'text-slate-500 hover:text-rose-600'
+            }`}
+          >
+            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+            {!collapsed && <span>Sign Out</span>}
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setSidebarCollapsed((c) => !c)}
+          className={`hidden w-full cursor-pointer items-center justify-center gap-1 rounded-lg py-1 font-mono text-[10.5px] transition-colors lg:flex ${
+            portalDark ? 'text-slate-500 hover:text-slate-300' : 'text-slate-400 hover:text-slate-700'
+          }`}
+        >
+          {collapsed ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
+          {!collapsed && <span>Collapse</span>}
+        </button>
+
+        {!collapsed && (
+          <div className="truncate text-center font-mono text-[10px] text-slate-400">
+            v1.0.0 · {user.name}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  // ─── AUTHENTICATED ADMIN DASHBOARD SHELL ───────────────────────────────────
+  return (
+    <div className={`min-h-screen transition-colors duration-200 ${pageBg}`}>
+      {/* Mobile Top Bar (< lg) */}
+      <header
+        className={`sticky top-0 z-30 flex items-center justify-between border-b px-4 py-3 backdrop-blur-md lg:hidden ${
+          portalDark ? 'border-white/10 bg-[#070B12]/90' : 'border-slate-200/80 bg-white/90'
+        }`}
+      >
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setMobileDrawerOpen(true)}
+            aria-label="Open admin menu"
+            className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border ${
+              portalDark ? 'border-white/12 bg-white/5' : 'border-slate-200 bg-slate-50'
+            }`}
+          >
+            <Menu className="h-4 w-4" />
+          </button>
+          <TectonicBrandLogo variant="compact" inverted={portalDark} />
+        </div>
+
+        <div className="flex items-center gap-2">
+          {newContactsCount > 0 && (
+            <button
+              type="button"
+              onClick={() => selectTab('contacts')}
+              className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/15 px-2.5 py-1 font-mono text-[10px] font-semibold text-rose-500"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+              <span>{newContactsCount} New</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setPortalDark((d) => !d)}
+            aria-label="Toggle dark mode"
+            className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border ${
+              portalDark ? 'border-white/12 bg-white/5 text-amber-300' : 'border-slate-200 bg-slate-50 text-amber-500'
+            }`}
+          >
+            {portalDark ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+          </button>
+        </div>
+      </header>
+
+      {/* Mobile Slide-Over Drawer */}
+      {mobileDrawerOpen && (
+        <div
+          onClick={() => setMobileDrawerOpen(false)}
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] lg:hidden"
+        >
+          <aside
+            onClick={(e) => e.stopPropagation()}
+            className={`h-full w-[260px] border-r shadow-2xl ${
+              portalDark ? 'border-white/10 bg-[#0E131D]' : 'border-slate-200 bg-white'
+            }`}
+          >
+            {SidebarContent(false)}
+          </aside>
+        </div>
+      )}
+
+      {/* Main PC + Mobile Layout */}
+      <div className="mx-auto flex max-w-[1440px] gap-5 p-3 sm:p-5 lg:p-6">
+        {/* Desktop Floating Sidebar */}
+        <aside
+          className={`sticky top-6 hidden h-[calc(100vh-48px)] shrink-0 overflow-hidden rounded-2xl border transition-[width] duration-200 lg:block ${
+            sidebarCollapsed ? 'w-[76px]' : 'w-[244px]'
+          } ${cardSurface}`}
+        >
+          {SidebarContent(sidebarCollapsed)}
+        </aside>
+
+        {/* Right Workspace */}
+        <main className="min-w-0 flex-1 space-y-5">
+          {/* Page Title Header */}
+          <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+            <div className="flex items-center gap-3">
+              <div
+                className={`flex h-9 w-9 items-center justify-center rounded-xl ${
+                  portalDark ? 'bg-teal-500/15 text-teal-300' : 'bg-[#E6F7F5] text-[#0F766E]'
+                }`}
+              >
+                <ActiveHeaderIcon className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <div>
+                <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
+                  {tabMeta[activeTab].title}
+                </h1>
+                <div className="mt-0.5 h-[2px] w-7 rounded-full bg-teal-400" />
+              </div>
+            </div>
+
+            {activeTab !== 'overview' && (
+              <button
+                type="button"
+                onClick={() => selectTab('overview')}
+                className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1 font-mono text-[11px] font-semibold ${subSurface}`}
+              >
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Overview</span>
+              </button>
+            )}
+          </div>
+
+          {/* Main Elevated Container */}
+          <div className={`rounded-2xl border p-4 sm:p-6 ${cardSurface}`}>
+            {loadingData ? (
+              <TectonicInlineLoader isDark={portalDark} label="Syncing Workspace" />
+            ) : (
+              <motion.div
+                key={activeTab}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.16, ease: 'easeOut' }}
+              >
+                {/* ─── 1. OVERVIEW DASHBOARD (Matches Screenshot) ─────────── */}
+                {activeTab === 'overview' && (
+                  <div className="space-y-5">
+                    {/* 8 KPI Cards (2-col mobile, 4-col desktop) */}
+                    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+                      {[
+                        {
+                          label: 'WINGS',
+                          value: wings.length,
+                          icon: Layers,
+                          tint: 'bg-cyan-500/12 text-cyan-600',
+                          onClick: () => selectTab('wings'),
+                        },
+                        {
+                          label: 'PROJECTS',
+                          value: projects.length,
+                          icon: Briefcase,
+                          tint: 'bg-purple-500/12 text-purple-600',
+                          onClick: () => selectTab('projects'),
+                        },
+                        {
+                          label: 'TEAM MEMBERS',
+                          value: leadership.length,
+                          icon: Users,
+                          tint: 'bg-emerald-500/12 text-emerald-600',
+                          onClick: () => selectTab('leadership'),
+                        },
+                        {
+                          label: 'PARTNERS',
+                          value: dbCounts.partners_count,
+                          icon: Globe,
+                          tint: 'bg-amber-500/12 text-amber-600',
+                          onClick: () => selectTab('clients'),
+                        },
+                        {
+                          label: 'CLIENTS',
+                          value: uniqueClients.length,
+                          icon: Building2,
+                          tint: 'bg-cyan-500/12 text-cyan-600',
+                          onClick: () => selectTab('clients'),
+                        },
+                        {
+                          label: 'INDUSTRIES',
+                          value: dbCounts.industries_count,
+                          icon: Activity,
+                          tint: 'bg-purple-500/12 text-purple-600',
+                          onClick: () => selectTab('clients'),
+                        },
+                        {
+                          label: 'INQUIRIES',
+                          value: contacts.length,
+                          icon: Mail,
+                          tint: 'bg-emerald-500/12 text-emerald-600',
+                          onClick: () => selectTab('contacts'),
+                        },
+                        {
+                          label: 'ADMIN USERS',
+                          value: dbCounts.users_count,
+                          icon: Shield,
+                          tint: 'bg-amber-500/12 text-amber-600',
+                          onClick: () => selectTab('leadership'),
+                        },
+                      ].map((kpi) => {
+                        const KpiIcon = kpi.icon;
+                        return (
+                          <button
+                            key={kpi.label}
+                            type="button"
+                            onClick={kpi.onClick}
+                            className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-4 text-left transition-transform hover:-translate-y-0.5 ${subSurface}`}
+                          >
+                            <div className="min-w-0">
+                              <div className="truncate font-mono text-[10px] font-semibold tracking-[0.06em] text-slate-400 uppercase">
+                                {kpi.label}
+                              </div>
+                              <div className="mt-1.5 text-2xl font-bold tracking-tight tabular-nums">
+                                {kpi.value}
+                              </div>
+                            </div>
+                            <div
+                              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${kpi.tint}`}
+                            >
+                              <KpiIcon className="h-4 w-4" aria-hidden="true" />
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Alert Notification Banner */}
+                    <button
+                      type="button"
+                      onClick={() => selectTab('contacts')}
+                      className={`flex w-full cursor-pointer items-center gap-2.5 rounded-xl border px-4 py-3 text-left text-xs font-medium transition-colors ${
+                        portalDark
+                          ? 'border-teal-500/25 bg-teal-500/10 text-teal-200 hover:bg-teal-500/15'
+                          : 'border-teal-200 bg-[#ECFAF8] text-[#0F766E] hover:bg-[#DFF6F3]'
+                      }`}
+                    >
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-teal-500" />
+                      <span>
+                        {newContactsCount > 0
+                          ? `You have ${newContactsCount} new inquiries awaiting review in the Inquiries tab.`
+                          : `All ${contacts.length} contact inquiries are reviewed. Click to open Inquiries.`}
+                      </span>
+                    </button>
+
+                    {/* Bottom 2-Column Split: Recent Inquiries + System Status */}
+                    <div className="grid gap-4 lg:grid-cols-12">
+                      <div className={`rounded-xl border p-5 lg:col-span-7 ${subSurface}`}>
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2 font-mono text-[11px] font-bold tracking-[0.06em] uppercase">
+                            <Activity className="h-3.5 w-3.5 text-teal-500" aria-hidden="true" />
+                            <span>Recent Inquiries</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => selectTab('contacts')}
+                            className="cursor-pointer font-mono text-[10.5px] font-semibold text-teal-600 hover:underline dark:text-teal-400"
+                          >
+                            Open Inbox →
+                          </button>
+                        </div>
+
+                        {contacts.length === 0 ? (
+                          <div className="py-16 text-center text-xs text-slate-400">
+                            No inquiries yet. Submissions from the Contact form appear here.
+                          </div>
+                        ) : (
+                          <div className="mt-4 space-y-2">
+                            {contacts.slice(0, 5).map((c) => (
+                              <button
+                                key={c.id}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedContactId(c.id);
+                                  selectTab('contacts');
+                                }}
+                                className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors ${
+                                  portalDark
+                                    ? 'border-white/10 bg-[#0E131D] hover:border-teal-400/40'
+                                    : 'border-slate-200/80 bg-white hover:border-teal-500/40'
+                                }`}
+                              >
+                                <div className="min-w-0">
+                                  <div className="truncate text-xs font-bold">{c.name}</div>
+                                  <div className="truncate font-mono text-[10.5px] text-slate-400">
+                                    {c.subject || 'General Inquiry'} · {c.email}
+                                  </div>
+                                </div>
+                                <span
+                                  className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase ${
+                                    (c.status || 'New') === 'New'
+                                      ? 'bg-rose-500/15 text-rose-500'
+                                      : 'bg-emerald-500/15 text-emerald-600'
+                                  }`}
+                                >
+                                  {c.status || 'New'}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className={`rounded-xl border p-5 lg:col-span-5 ${subSurface}`}>
+                        <div className="flex items-center gap-2 font-mono text-[11px] font-bold tracking-[0.06em] uppercase">
+                          <Shield className="h-3.5 w-3.5 text-purple-500" aria-hidden="true" />
+                          <span>System Status</span>
+                        </div>
+
+                        <div className="mt-4 space-y-2.5">
+                          {[
+                            {
+                              title: 'System Online',
+                              sub: 'All services operational',
+                              dot: 'bg-emerald-500',
+                            },
+                            {
+                              title: 'Database Connected',
+                              sub: 'Neon PostgreSQL — responsive',
+                              dot: 'bg-teal-500',
+                            },
+                            {
+                              title: 'Vercel Serverless Ready',
+                              sub: 'API gateway & auth active',
+                              dot: 'bg-sky-500',
+                            },
+                            {
+                              title: 'Inquiries Pipeline',
+                              sub: `${contacts.length} total · ${newContactsCount} new`,
+                              dot: 'bg-indigo-500',
+                            },
+                            {
+                              title: 'Content Synced',
+                              sub: `${totalManagedEntities} entities managed`,
+                              dot: 'bg-amber-500',
+                            },
+                          ].map((row) => (
+                            <div
+                              key={row.title}
+                              className={`flex items-center gap-3 rounded-xl border px-3.5 py-2.5 ${
+                                portalDark
+                                  ? 'border-white/8 bg-[#0E131D]'
+                                  : 'border-slate-200/80 bg-white'
+                              }`}
+                            >
+                              <span className={`h-2 w-2 shrink-0 rounded-full ${row.dot}`} />
+                              <div className="min-w-0">
+                                <div className="text-xs font-semibold">{row.title}</div>
+                                <div className="font-mono text-[10px] text-slate-400">
+                                  {row.sub}
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* ─── 2. PROJECTS TAB ────────────────────────────────────── */}
+                {activeTab === 'projects' && (
+                  <div className="grid gap-5 lg:grid-cols-12">
+                    <div className="space-y-2 lg:col-span-4">
+                      <button
+                        type="button"
+                        onClick={resetProjectNew}
+                        className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-3 text-xs font-semibold transition-colors ${
+                          portalDark
+                            ? 'border-white/25 hover:border-teal-400'
+                            : 'border-slate-300 hover:border-teal-600'
+                        }`}
+                      >
+                        <Plus className="h-4 w-4" aria-hidden="true" />
+                        <span>Add New Project</span>
+                      </button>
+
+                      {projects.map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => selectProjectForEdit(p)}
+                          className={`flex w-full cursor-pointer items-center justify-between rounded-xl border px-4 py-3 text-left transition-colors ${
+                            selectedProjectId === p.id
+                              ? 'border-teal-500 bg-teal-500/12 font-semibold'
+                              : `${subSurface} hover:border-slate-400`
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate text-sm font-bold">{p.title}</div>
+                            <div className="truncate font-mono text-[10.5px] text-slate-400">
+                              {p.client_name} · {p.category}
+                            </div>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+
+                    <form
+                      onSubmit={handleSaveProject}
+                      className={`space-y-4 rounded-xl border p-4 sm:p-5 lg:col-span-8 ${subSurface}`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-3 dark:border-white/10">
+                        <h2 className="font-mono text-xs font-bold uppercase">
+                          {selectedProjectId === 'new'
+                            ? 'Create Project'
+                            : `Edit Project #${selectedProjectId}`}
+                        </h2>
+                        {selectedProjectId !== 'new' && (
+                          <button
+                            type="button"
+                            onClick={handleDeleteProject}
+                            disabled={saving}
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-3 py-1 font-mono text-[11px] font-semibold text-rose-500 hover:bg-rose-500/20"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Delete</span>
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <label className="block text-xs font-semibold">
+                          Project Title *
+                          <input
+                            required
+                            value={projForm.title}
+                            onChange={(e) => setProjForm({ ...projForm, title: e.target.value })}
+                            className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                          />
+                        </label>
+                        <label className="block text-xs font-semibold">
+                          Client Name *
+                          <input
+                            required
+                            value={projForm.client_name}
+                            onChange={(e) =>
+                              setProjForm({ ...projForm, client_name: e.target.value })
+                            }
+                            className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                          />
+                        </label>
+                      </div>
+
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <label className="block text-xs font-semibold">
+                          Category
+                          <input
+                            value={projForm.category}
+                            onChange={(e) => setProjForm({ ...projForm, category: e.target.value })}
+                            className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                          />
+                        </label>
+                        <label className="block text-xs font-semibold">
+                          Cover Image URL
+                          <input
+                            value={projForm.image_url}
+                            onChange={(e) =>
+                              setProjForm({ ...projForm, image_url: e.target.value })
+                            }
+                            placeholder="https://..."
+                            className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                          />
+                        </label>
+                      </div>
+
+                      <label className="block text-xs font-semibold">
+                        Challenge / Overview
+                        <textarea
+                          rows={2}
+                          value={projForm.challenge_desc}
+                          onChange={(e) =>
+                            setProjForm({ ...projForm, challenge_desc: e.target.value })
+                          }
+                          className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                        />
+                      </label>
+
+                      <label className="block text-xs font-semibold">
+                        Solution / Architecture
+                        <textarea
+                          rows={2}
+                          value={projForm.solution_desc}
+                          onChange={(e) =>
+                            setProjForm({ ...projForm, solution_desc: e.target.value })
+                          }
+                          className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                        />
+                      </label>
+
+                      <label className="block text-xs font-semibold">
+                        Impact / Outcomes
+                        <textarea
+                          rows={2}
+                          value={projForm.impact_desc}
+                          onChange={(e) =>
+                            setProjForm({ ...projForm, impact_desc: e.target.value })
+                          }
+                          className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                        />
+                      </label>
+
+                      <div className="grid gap-3 border-t border-slate-200/70 pt-3 sm:grid-cols-3 dark:border-white/10">
+                        <label className="block text-xs font-semibold">
+                          Live URL
+                          <input
+                            value={projForm.liveUrl}
+                            onChange={(e) => setProjForm({ ...projForm, liveUrl: e.target.value })}
+                            placeholder="https://..."
+                            className={`mt-1 w-full rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`}
+                          />
+                        </label>
+                        <label className="block text-xs font-semibold">
+                          Docs URL
+                          <input
+                            value={projForm.docsUrl}
+                            onChange={(e) => setProjForm({ ...projForm, docsUrl: e.target.value })}
+                            placeholder="https://..."
+                            className={`mt-1 w-full rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`}
+                          />
+                        </label>
+                        <label className="block text-xs font-semibold">
+                          GitHub Repo URL
+                          <input
+                            value={projForm.repoUrl}
+                            onChange={(e) => setProjForm({ ...projForm, repoUrl: e.target.value })}
+                            placeholder="https://github.com/..."
+                            className={`mt-1 w-full rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`}
+                          />
+                        </label>
+                      </div>
+
+                      <div className={`rounded-xl border p-3.5 ${inputSurface}`}>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-1.5 text-xs font-semibold">
+                              <FileText className="h-3.5 w-3.5 text-teal-500" aria-hidden="true" />
+                              <span>Architecture / Spec File (Vercel Safe)</span>
+                            </div>
+                            <div className="font-mono text-[10.5px] text-slate-400">
+                              {projForm.architectureFileName ||
+                                'No file attached (PDF, PNG, SVG, MD <= 1.5MB)'}
+                            </div>
+                          </div>
+                          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-300 px-3.5 py-1.5 font-mono text-[11px] font-semibold dark:border-white/15">
+                            <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Upload File</span>
+                            <input
+                              type="file"
+                              accept=".pdf,.png,.jpg,.jpeg,.svg,.md,.txt"
+                              onChange={handleProjectFileUpload}
+                              className="hidden"
+                            />
+                          </label>
+                        </div>
+                      </div>
+
+                      <CustomButtonBuilder
+                        title="Project Custom Buttons"
+                        buttons={projForm.customButtons}
+                        onChange={(next) => setProjForm({ ...projForm, customButtons: next })}
+                      />
+
+                      <button
+                        type="submit"
+                        disabled={saving}
+                        className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl bg-[#0B1220] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                      >
+                        <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{saving ? 'Saving...' : 'Save Project'}</span>
+                      </button>
+                    </form>
+                  </div>
+                )}
+
+                {/* ─── 3. CLIENTS TAB ─────────────────────────────────────── */}
+                {activeTab === 'clients' && (
+                  <div className="grid gap-5 lg:grid-cols-12">
+                    <div className="space-y-2 lg:col-span-4">
+                      {uniqueClients.map((name) => {
+                        const key = name.toLowerCase();
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => setSelectedClientKey(key)}
+                            className={`flex w-full cursor-pointer items-center justify-between rounded-xl border px-4 py-3 text-left text-sm font-bold ${
+                              selectedClientKey === key
+                                ? 'border-teal-500 bg-teal-500/12'
+                                : subSurface
+                            }`}
+                          >
+                            <span>{name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className={`space-y-4 rounded-xl border p-4 sm:p-5 lg:col-span-8 ${subSurface}`}>
+                      <h2 className="font-mono text-xs font-bold uppercase">
+                        Client Profile · {selectedClientKey}
+                      </h2>
+
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <label className="block text-xs font-semibold">
+                          Location
+                          <input
+                            value={currentClientProfile.location || ''}
+                            onChange={(e) =>
+                              setClientsProfiles((prev) => ({
+                                ...prev,
+                                [selectedClientKey]: {
+                                  ...currentClientProfile,
+                                  location: e.target.value,
+                                },
+                              }))
+                            }
+                            placeholder="e.g. Dhaka, Bangladesh"
+                            className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                          />
+                        </label>
+                        <label className="block text-xs font-semibold">
+                          Client Logo URL
+                          <input
+                            value={currentClientProfile.logoUrl || ''}
+                            onChange={(e) =>
+                              setClientsProfiles((prev) => ({
+                                ...prev,
+                                [selectedClientKey]: {
+                                  ...currentClientProfile,
+                                  logoUrl: e.target.value,
+                                },
+                              }))
+                            }
+                            placeholder="https://..."
+                            className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                          />
+                        </label>
+                      </div>
+
+                      <label className="block text-xs font-semibold">
+                        What This Company Does
+                        <textarea
+                          rows={3}
+                          value={currentClientProfile.companyOverview || ''}
+                          onChange={(e) =>
+                            setClientsProfiles((prev) => ({
+                              ...prev,
+                              [selectedClientKey]: {
+                                ...currentClientProfile,
+                                companyOverview: e.target.value,
+                              },
+                            }))
+                          }
+                          className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                        />
+                      </label>
+
+                      <label className="block text-xs font-semibold">
+                        What We Built Together
+                        <textarea
+                          rows={3}
+                          value={currentClientProfile.whatWeBuilt || ''}
+                          onChange={(e) =>
+                            setClientsProfiles((prev) => ({
+                              ...prev,
+                              [selectedClientKey]: {
+                                ...currentClientProfile,
+                                whatWeBuilt: e.target.value,
+                              },
+                            }))
+                          }
+                          className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                        />
+                      </label>
+
+                      <CustomButtonBuilder
+                        title="Client Profile Custom Buttons"
+                        buttons={currentClientProfile.customButtons || []}
+                        onChange={(next) =>
+                          setClientsProfiles((prev) => ({
+                            ...prev,
+                            [selectedClientKey]: {
+                              ...currentClientProfile,
+                              customButtons: next,
+                            },
+                          }))
+                        }
+                      />
+
+                      <button
+                        type="button"
+                        onClick={handleSaveClients}
+                        disabled={saving}
+                        className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl bg-[#0B1220] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                      >
+                        <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{saving ? 'Saving...' : 'Save Client Profile'}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* ─── 4. INQUIRIES (DEDICATED CONTACTS INBOX) ───────────── */}
+                {activeTab === 'contacts' && (
+                  <div className="space-y-4">
+                    <div
+                      className={`flex flex-col gap-3 rounded-xl border p-3.5 sm:flex-row sm:items-center sm:justify-between ${subSurface}`}
+                    >
+                      <div
+                        className={`flex flex-1 items-center gap-2 rounded-xl border px-3 py-2 ${inputSurface}`}
+                      >
+                        <Search className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                        <input
+                          type="search"
+                          value={contactSearch}
+                          onChange={(e) => setContactSearch(e.target.value)}
+                          placeholder="Search sender, email, wing, or message..."
+                          className="w-full bg-transparent text-xs focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {(['All', 'New', 'Reviewed', 'Archived'] as const).map((status) => (
+                          <button
+                            key={status}
+                            type="button"
+                            onClick={() => setContactFilter(status)}
+                            className={`min-h-[34px] cursor-pointer rounded-full border px-3 py-1 font-mono text-[10.5px] font-semibold transition-colors ${
+                              contactFilter === status
+                                ? 'border-teal-500 bg-teal-500/15 text-teal-600 dark:text-teal-300'
+                                : 'border-slate-200 text-slate-500 dark:border-white/10'
+                            }`}
+                          >
+                            {status}
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => refreshContacts(false)}
+                          className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1 font-mono text-[10.5px] font-semibold dark:border-white/10"
+                        >
+                          <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                          <span>Refresh</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {filteredContacts.length === 0 ? (
+                      <div className={`rounded-xl border p-10 text-center ${subSurface}`}>
+                        <Inbox className="mx-auto h-7 w-7 text-slate-400" aria-hidden="true" />
+                        <div className="mt-2 text-sm font-semibold">No matching inquiries</div>
+                        <p className="mt-1 text-xs text-slate-400">
+                          New submissions from the Contact page automatically appear here.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="grid gap-4 lg:grid-cols-12">
+                        <div className="space-y-2 lg:col-span-5">
+                          {filteredContacts.map((c) => {
+                            const isSelected = activeContact?.id === c.id;
+                            const status = c.status || 'New';
+                            return (
+                              <button
+                                key={c.id}
+                                type="button"
+                                onClick={() => setSelectedContactId(c.id)}
+                                className={`flex w-full cursor-pointer flex-col gap-1 rounded-xl border p-3.5 text-left transition-colors ${
+                                  isSelected
+                                    ? 'border-teal-500 bg-teal-500/12'
+                                    : `${subSurface} hover:border-slate-400`
+                                }`}
+                              >
+                                <div className="flex w-full items-center justify-between gap-2">
+                                  <span className="truncate text-xs font-bold">{c.name}</span>
+                                  <span
+                                    className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase ${
+                                      status === 'New'
+                                        ? 'bg-rose-500 text-white'
+                                        : 'bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-slate-300'
+                                    }`}
+                                  >
+                                    {status}
+                                  </span>
+                                </div>
+                                <div className="truncate font-mono text-[10.5px] text-slate-400">
+                                  {c.subject || 'General Inquiry'} · {c.email}
+                                </div>
+                                <div className="line-clamp-1 text-[11.5px] opacity-80">
+                                  {c.message}
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {activeContact && (
+                          <div
+                            className={`flex flex-col justify-between rounded-xl border p-5 lg:col-span-7 ${subSurface}`}
+                          >
+                            <div>
+                              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200/70 pb-4 dark:border-white/10">
+                                <div>
+                                  <div className="font-mono text-[10.5px] font-semibold text-teal-600 uppercase dark:text-teal-400">
+                                    Ref TEC-{String(activeContact.id).padStart(4, '0')} ·{' '}
+                                    {activeContact.subject || 'General Inquiry'}
+                                  </div>
+                                  <h3 className="mt-1 text-lg font-bold">{activeContact.name}</h3>
+                                  <div className="mt-1 flex flex-wrap items-center gap-3 font-mono text-xs text-slate-400">
+                                    <span>{activeContact.email}</span>
+                                    {activeContact.phone && <span>· {activeContact.phone}</span>}
+                                  </div>
+                                </div>
+
+                                <span className="font-mono text-[10.5px] text-slate-400 tabular-nums">
+                                  {new Date(activeContact.created_at).toLocaleString()}
+                                </span>
+                              </div>
+
+                              <div
+                                className={`mt-4 rounded-xl border p-4 text-sm leading-relaxed whitespace-pre-wrap ${inputSurface}`}
+                              >
+                                {activeContact.message}
+                              </div>
+                            </div>
+
+                            <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-slate-200/70 pt-4 dark:border-white/10">
+                              <a
+                                href={`mailto:${activeContact.email}?subject=${encodeURIComponent(
+                                  `Re: ${activeContact.subject || 'Tect0nic Inquiry'}`,
+                                )}`}
+                                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#0B1220] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                              >
+                                <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Reply via Email</span>
+                              </a>
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleUpdateContactStatus(activeContact.id, 'Reviewed')
+                                }
+                                className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 px-4 py-1.5 text-xs font-semibold dark:border-white/15"
+                              >
+                                <Check className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
+                                <span>Mark Reviewed</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleUpdateContactStatus(activeContact.id, 'Archived')
+                                }
+                                className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 px-4 py-1.5 text-xs font-semibold dark:border-white/15"
+                              >
+                                <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Archive</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteContact(activeContact.id)}
+                                className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-4 py-1.5 text-xs font-semibold text-rose-500 hover:bg-rose-500/20"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Delete</span>
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* ─── 4B. INTERNSHIPS & TEAM TAB ─────────────────────────── */}
+                {activeTab === 'internships' && (
+                  <AdminInternshipsTab
+                    wingNames={wings.map((w) => w.team_name || w.name)}
+                    portalDark={portalDark}
+                    onNotify={notify}
+                  />
+                )}
+
+                {/* ─── 5. WINGS TAB (Add / Edit / Delete Wings) ───────────── */}
+                {activeTab === 'wings' && (
+                  <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap gap-2">
+                        {wings.map((w) => (
+                          <button
+                            key={w.id}
+                            type="button"
+                            onClick={() => setSelectedWingId(w.id)}
+                            className={`cursor-pointer rounded-full border px-4 py-1.5 font-mono text-xs font-semibold ${
+                              selectedWingId === w.id
+                                ? 'border-teal-500 bg-teal-500/15 text-teal-600 dark:text-teal-300'
+                                : 'border-slate-200 dark:border-white/10'
+                            }`}
+                          >
+                            {w.team_name || w.name}
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => setSelectedWingId('new')}
+                          className={`inline-flex cursor-pointer items-center gap-1 rounded-full border border-dashed px-4 py-1.5 font-mono text-xs font-semibold ${
+                            selectedWingId === 'new'
+                              ? 'border-teal-500 bg-teal-500/15 text-teal-600 dark:text-teal-300'
+                              : 'border-slate-300 dark:border-white/20'
+                          }`}
+                        >
+                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Add New Wing</span>
+                        </button>
+                      </div>
+
+                      {selectedWingId !== 'new' && activeWing && wings.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteWing(activeWing.id)}
+                          disabled={saving}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-3 py-1 font-mono text-[11px] font-semibold text-rose-500 hover:bg-rose-500/20"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Delete Wing</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {selectedWingId === 'new' ? (
+                      <form onSubmit={handleCreateWing} className="space-y-3 pt-2">
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <label className="block text-xs font-semibold">
+                            New Wing Name *
+                            <input
+                              required
+                              value={newWingForm.team_name}
+                              onChange={(e) =>
+                                setNewWingForm({ ...newWingForm, team_name: e.target.value })
+                              }
+                              placeholder="e.g. Cyber Sentinel"
+                              className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                            />
+                          </label>
+                          <label className="block text-xs font-semibold">
+                            Subtitle / Tagline
+                            <input
+                              value={newWingForm.team_subtitle}
+                              onChange={(e) =>
+                                setNewWingForm({ ...newWingForm, team_subtitle: e.target.value })
+                              }
+                              placeholder="e.g. Security & Red Team"
+                              className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                            />
+                          </label>
+                        </div>
+                        <label className="block text-xs font-semibold">
+                          Mission / Purpose
+                          <textarea
+                            rows={3}
+                            value={newWingForm.team_purpose}
+                            onChange={(e) =>
+                              setNewWingForm({ ...newWingForm, team_purpose: e.target.value })
+                            }
+                            placeholder="Describe what this new wing builds..."
+                            className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                          />
+                        </label>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <label className="block text-xs font-semibold">
+                            Tech Stack (comma separated)
+                            <input
+                              value={newWingForm.tech_stack}
+                              onChange={(e) =>
+                                setNewWingForm({ ...newWingForm, tech_stack: e.target.value })
+                              }
+                              className={`mt-1 w-full rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`}
+                            />
+                          </label>
+                          <label className="block text-xs font-semibold">
+                            Capabilities (comma separated)
+                            <input
+                              value={newWingForm.features}
+                              onChange={(e) =>
+                                setNewWingForm({ ...newWingForm, features: e.target.value })
+                              }
+                              className={`mt-1 w-full rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`}
+                            />
+                          </label>
+                        </div>
+                        <button
+                          type="submit"
+                          disabled={saving}
+                          className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl bg-[#0B1220] px-6 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                        >
+                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{saving ? 'Creating...' : 'Create Wing'}</span>
+                        </button>
+                      </form>
+                    ) : (
+                      activeWing && (
+                        <>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <label className="block text-xs font-semibold">
+                        Team Name
+                        <input
+                          value={activeWing.team_name || ''}
+                          onChange={(e) =>
+                            setWings((prev) =>
+                              prev.map((w) =>
+                                w.id === activeWing.id ? { ...w, team_name: e.target.value } : w,
+                              ),
+                            )
+                          }
+                          className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                        />
+                      </label>
+                      <label className="block text-xs font-semibold">
+                        Subtitle / Tagline
+                        <input
+                          value={activeWing.team_subtitle || ''}
+                          onChange={(e) =>
+                            setWings((prev) =>
+                              prev.map((w) =>
+                                w.id === activeWing.id
+                                  ? { ...w, team_subtitle: e.target.value }
+                                  : w,
+                              ),
+                            )
+                          }
+                          className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                        />
+                      </label>
+                    </div>
+
+                    <label className="block text-xs font-semibold">
+                      Wing Mission / Purpose
+                      <textarea
+                        rows={3}
+                        value={activeWing.team_purpose || ''}
+                        onChange={(e) =>
+                          setWings((prev) =>
+                            prev.map((w) =>
+                              w.id === activeWing.id ? { ...w, team_purpose: e.target.value } : w,
+                            ),
+                          )
+                        }
+                        className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                      />
+                    </label>
+
+                    <div className="grid gap-3 border-t border-slate-200/70 pt-3 sm:grid-cols-2 dark:border-white/10">
+                      <label className="block text-xs font-semibold">
+                        Wing Portal / Website URL
+                        <input
+                          value={wingsResources[activeWing.slug]?.websiteUrl || ''}
+                          onChange={(e) =>
+                            setWingsResources((prev) => ({
+                              ...prev,
+                              [activeWing.slug]: {
+                                ...prev[activeWing.slug],
+                                websiteUrl: e.target.value,
+                              },
+                            }))
+                          }
+                          placeholder="https://..."
+                          className={`mt-1 w-full rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`}
+                        />
+                      </label>
+                      <label className="block text-xs font-semibold">
+                        Wing Docs URL
+                        <input
+                          value={wingsResources[activeWing.slug]?.docsUrl || ''}
+                          onChange={(e) =>
+                            setWingsResources((prev) => ({
+                              ...prev,
+                              [activeWing.slug]: {
+                                ...prev[activeWing.slug],
+                                docsUrl: e.target.value,
+                              },
+                            }))
+                          }
+                          placeholder="https://..."
+                          className={`mt-1 w-full rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`}
+                        />
+                      </label>
+                    </div>
+
+                    <div
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 ${inputSurface}`}
+                    >
+                      <span className="font-mono text-xs text-slate-400">
+                        Attached Wing File: {wingsResources[activeWing.slug]?.fileName || 'None'}
+                      </span>
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-300 px-3 py-1.5 font-mono text-[11px] font-semibold dark:border-white/15">
+                        <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Upload Wing File</span>
+                        <input
+                          type="file"
+                          accept=".pdf,.png,.jpg,.svg,.md,.txt"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            if (!f) return;
+                            try {
+                              const dataUrl = await readFileAsDataUrl(f);
+                              setWingsResources((prev) => ({
+                                ...prev,
+                                [activeWing.slug]: {
+                                  ...prev[activeWing.slug],
+                                  fileUrl: dataUrl,
+                                  fileName: f.name,
+                                },
+                              }));
+                              notify(`Attached ${f.name}`);
+                            } catch (err) {
+                              notify(err instanceof Error ? err.message : 'Upload failed');
+                            }
+                          }}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+
+                    <CustomButtonBuilder
+                      title="Wing Custom Buttons"
+                      buttons={wingsResources[activeWing.slug]?.customButtons || []}
+                      onChange={(next) =>
+                        setWingsResources((prev) => ({
+                          ...prev,
+                          [activeWing.slug]: {
+                            ...prev[activeWing.slug],
+                            customButtons: next,
+                          },
+                        }))
+                      }
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => handleSaveWing(activeWing)}
+                      disabled={saving}
+                      className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl bg-[#0B1220] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                    >
+                      <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{saving ? 'Saving...' : 'Save Wing'}</span>
+                    </button>
+                        </>
+                      )
+                    )}
+                  </div>
+                )}
+
+                {/* ─── 6. LEADERSHIP / OPERATIVES TAB ────────────────────── */}
+                {activeTab === 'leadership' && (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {leadership.map((member) => (
+                      <div key={member.id} className={`space-y-3 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
+                        <div className={`flex items-center gap-3.5 rounded-xl border p-3 ${inputSurface}`}>
+                          <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-[#14161B] dark:border-white/10">
+                            {member.image_url &&
+                            (member.image_url.startsWith('data:') ||
+                              member.image_url.startsWith('http')) ? (
+                              <img
+                                src={member.image_url}
+                                alt={member.name}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-full w-full items-center justify-center font-mono text-xs font-bold text-white/60">
+                                {member.name
+                                  .split(' ')
+                                  .map((w) => w[0])
+                                  .slice(0, 2)
+                                  .join('')}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="min-w-0 flex-1 space-y-1.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-xs font-semibold">Profile Image</span>
+                              <label className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-slate-300 px-2.5 py-1 font-mono text-[10px] font-semibold dark:border-white/15">
+                                <Upload className="h-3 w-3" aria-hidden="true" />
+                                <span>Upload Photo</span>
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  className="hidden"
+                                  onChange={async (e) => {
+                                    const f = e.target.files?.[0];
+                                    if (!f) return;
+                                    try {
+                                      const dataUrl = await readFileAsDataUrl(f);
+                                      setLeadership((prev) =>
+                                        prev.map((m) =>
+                                          m.id === member.id ? { ...m, image_url: dataUrl } : m,
+                                        ),
+                                      );
+                                      notify(`Selected photo for ${member.name}`);
+                                    } catch (err) {
+                                      notify(
+                                        err instanceof Error ? err.message : 'Image upload failed',
+                                      );
+                                    }
+                                  }}
+                                />
+                              </label>
+                            </div>
+                            <input
+                              value={member.image_url || ''}
+                              onChange={(e) =>
+                                setLeadership((prev) =>
+                                  prev.map((m) =>
+                                    m.id === member.id ? { ...m, image_url: e.target.value } : m,
+                                  ),
+                                )
+                              }
+                              placeholder="https://... or upload photo"
+                              aria-label={`Profile image URL for ${member.name}`}
+                              className={`w-full rounded-lg border px-2.5 py-1 font-mono text-[11px] ${inputSurface}`}
+                            />
+                          </div>
+                        </div>
+
+                        <label className="block text-xs font-semibold">
+                          Name
+                          <input
+                            value={member.name}
+                            onChange={(e) =>
+                              setLeadership((prev) =>
+                                prev.map((m) =>
+                                  m.id === member.id ? { ...m, name: e.target.value } : m,
+                                ),
+                              )
+                            }
+                            className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                          />
+                        </label>
+                        <label className="block text-xs font-semibold">
+                          Role
+                          <input
+                            value={member.role}
+                            onChange={(e) =>
+                              setLeadership((prev) =>
+                                prev.map((m) =>
+                                  m.id === member.id ? { ...m, role: e.target.value } : m,
+                                ),
+                              )
+                            }
+                            className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                          />
+                        </label>
+                        <label className="block text-xs font-semibold">
+                          Bio / Quote
+                          <textarea
+                            rows={2}
+                            value={member.bio || ''}
+                            onChange={(e) =>
+                              setLeadership((prev) =>
+                                prev.map((m) =>
+                                  m.id === member.id ? { ...m, bio: e.target.value } : m,
+                                ),
+                              )
+                            }
+                            className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                          />
+                        </label>
+                        <label className="block text-xs font-semibold">
+                          Portfolio / Bio Link
+                          <input
+                            value={member.social_links?.website || ''}
+                            onChange={(e) =>
+                              setLeadership((prev) =>
+                                prev.map((m) =>
+                                  m.id === member.id
+                                    ? {
+                                        ...m,
+                                        social_links: {
+                                          ...m.social_links,
+                                          website: e.target.value,
+                                        },
+                                      }
+                                    : m,
+                                ),
+                              )
+                            }
+                            placeholder="https://..."
+                            className={`mt-1 w-full rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`}
+                          />
+                        </label>
+                        <CustomButtonBuilder
+                          title="Member Custom Buttons"
+                          buttons={member.social_links?.customButtons || []}
+                          onChange={(next) =>
+                            setLeadership((prev) =>
+                              prev.map((m) =>
+                                m.id === member.id
+                                  ? {
+                                      ...m,
+                                      social_links: { ...m.social_links, customButtons: next },
+                                    }
+                                  : m,
+                              ),
+                            )
+                          }
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleSaveLeader(member)}
+                          disabled={saving}
+                          className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                        >
+                          <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Save Member</span>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* ─── 7. HERO & COPY TAB ─────────────────────────────────── */}
+                {activeTab === 'settings' && (
+                  <div className="space-y-5">
+                    <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
+                      <h2 className="font-mono text-xs font-bold uppercase">
+                        Hero Copy &amp; Custom Buttons
+                      </h2>
+                      <label className="block text-xs font-semibold">
+                        Tagline
+                        <input
+                          value={heroForm.tagline}
+                          onChange={(e) => setHeroForm({ ...heroForm, tagline: e.target.value })}
+                          className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                        />
+                      </label>
+                      <label className="block text-xs font-semibold">
+                        Hero Description
+                        <textarea
+                          rows={2}
+                          value={heroForm.description}
+                          onChange={(e) => setHeroForm({ ...heroForm, description: e.target.value })}
+                          className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                        />
+                      </label>
+                      <CustomButtonBuilder
+                        title="Hero Custom Buttons"
+                        buttons={heroForm.customButtons}
+                        onChange={(next) => setHeroForm({ ...heroForm, customButtons: next })}
+                      />
+                      <button
+                        type="button"
+                        onClick={handleSaveHero}
+                        disabled={saving}
+                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                      >
+                        <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Save Hero</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* ─── 9. MY ACCOUNT & BIOMETRICS (ACCOUNTS SECTION) ──── */}
+                {activeTab === 'accounts' && user && (
+                  <AdminAccountCenter
+                    mode="my-account"
+                    portalDark={portalDark}
+                    user={{
+                      uid: user.id,
+                      email: user.email,
+                      name: user.name,
+                      role: user.role,
+                    }}
+                    onUserUpdated={(next) =>
+                      setUser({
+                        id: next.uid,
+                        email: next.email,
+                        name: next.name,
+                        role: next.role,
+                      })
+                    }
+                    onNotify={notify}
+                  />
+                )}
+
+                {/* ─── 10. ACCOUNT MANAGEMENT (PEOPLE & PROGRAMS) ────────── */}
+                {activeTab === 'account-management' && user && (
+                  <AdminAccountCenter
+                    mode="management"
+                    portalDark={portalDark}
+                    user={{
+                      uid: user.id,
+                      email: user.email,
+                      name: user.name,
+                      role: user.role,
+                    }}
+                    onUserUpdated={(next) =>
+                      setUser({
+                        id: next.uid,
+                        email: next.email,
+                        name: next.name,
+                        role: next.role,
+                      })
+                    }
+                    onNotify={notify}
+                  />
+                )}
+
+                {/* ─── 8. PRIMARY THEME & HERO MODE DEFAULTS TAB ──────────── */}
+                {activeTab === 'theme' && (
+                  <div className="space-y-5">
+                    {/* Primary Color Theme */}
+                    <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
+                      <div>
+                        <h2 className="font-mono text-xs font-bold uppercase">
+                          1. Primary Site Color Theme (First-Time Visitor Default)
+                        </h2>
+                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                          First-time visitors will load with this primary theme. Users can still
+                          customize their own theme anytime from the top Theme dropdown.
+                        </p>
+                      </div>
+
+                      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                        {THEME_PRESETS.map((preset) => {
+                          const isSelected = themeForm.presetId === preset.id;
+                          return (
+                            <button
+                              key={preset.id}
+                              type="button"
+                              onClick={() =>
+                                setThemeForm((prev) => ({
+                                  ...prev,
+                                  presetId: preset.id,
+                                  bg: preset.bg,
+                                  accent: preset.accent,
+                                  cornerStyle: preset.cornerStyle,
+                                }))
+                              }
+                              className={`flex cursor-pointer flex-col items-start gap-2 rounded-xl border p-3 text-left transition-all ${
+                                isSelected
+                                  ? 'border-teal-500 ring-2 ring-teal-500/30'
+                                  : 'border-slate-200 hover:border-slate-400 dark:border-white/10'
+                              } ${inputSurface}`}
+                            >
+                              <div className="flex w-full items-center justify-between">
+                                <div className="flex items-center gap-1.5">
+                                  <span
+                                    className="h-5 w-5 rounded-full border border-black/15"
+                                    style={{ backgroundColor: preset.bg }}
+                                  />
+                                  <span
+                                    className="h-5 w-5 rounded-full border border-black/15"
+                                    style={{ backgroundColor: preset.accent }}
+                                  />
+                                </div>
+                                {isSelected && (
+                                  <span className="rounded-full bg-teal-500/15 px-2 py-0.5 font-mono text-[9px] font-bold text-teal-600 dark:text-teal-300">
+                                    PRIMARY
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-xs font-bold">{preset.name}</div>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="grid gap-3 pt-1 sm:grid-cols-3">
+                        <label className="text-xs font-semibold">
+                          Primary Background Hex
+                          <div className="mt-1 flex items-center gap-2">
+                            <input
+                              type="color"
+                              value={themeForm.bg}
+                              onChange={(e) =>
+                                setThemeForm({ ...themeForm, presetId: 'custom', bg: e.target.value })
+                              }
+                              className="h-9 w-10 cursor-pointer rounded-lg border border-slate-200 bg-transparent p-0.5"
+                            />
+                            <input
+                              value={themeForm.bg}
+                              onChange={(e) =>
+                                setThemeForm({ ...themeForm, presetId: 'custom', bg: e.target.value })
+                              }
+                              className={`w-full rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`}
+                            />
+                          </div>
+                        </label>
+
+                        <label className="text-xs font-semibold">
+                          Primary Accent Hex
+                          <div className="mt-1 flex items-center gap-2">
+                            <input
+                              type="color"
+                              value={themeForm.accent}
+                              onChange={(e) =>
+                                setThemeForm({
+                                  ...themeForm,
+                                  presetId: 'custom',
+                                  accent: e.target.value,
+                                })
+                              }
+                              className="h-9 w-10 cursor-pointer rounded-lg border border-slate-200 bg-transparent p-0.5"
+                            />
+                            <input
+                              value={themeForm.accent}
+                              onChange={(e) =>
+                                setThemeForm({
+                                  ...themeForm,
+                                  presetId: 'custom',
+                                  accent: e.target.value,
+                                })
+                              }
+                              className={`w-full rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`}
+                            />
+                          </div>
+                        </label>
+
+                        <label className="text-xs font-semibold">
+                          Corner Radius Style
+                          <select
+                            value={themeForm.cornerStyle}
+                            onChange={(e) =>
+                              setThemeForm({
+                                ...themeForm,
+                                cornerStyle: e.target.value as ThemeCornerStyle,
+                              })
+                            }
+                            className={`mt-1 w-full rounded-xl border px-3 py-2 text-xs ${inputSurface}`}
+                          >
+                            <option value="sharp">Sharp (8px)</option>
+                            <option value="editorial">Editorial (16px)</option>
+                            <option value="soft">Soft (24px)</option>
+                          </select>
+                        </label>
+                      </div>
+                    </div>
+
+                    {/* Primary Hero Surface Mode (01 Ink hover / 02 Smoke inside / 03 Lifted letters) */}
+                    <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
+                      <div>
+                        <h2 className="font-mono text-xs font-bold uppercase">
+                          2. Primary Hero Surface Mode (Bottom-Right 3 Cards)
+                        </h2>
+                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                          Choose which of the 3 hero interaction modes loads first by default.
+                        </p>
+                      </div>
+
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        {(
+                          [
+                            {
+                              id: 0 as const,
+                              num: '01',
+                              title: 'Ink hover',
+                              desc: 'Light editorial card with ink hover spread',
+                              cardStyle: 'bg-white text-[#111111] border-slate-200',
+                            },
+                            {
+                              id: 1 as const,
+                              num: '02',
+                              title: 'Smoke inside',
+                              desc: 'Dark noir card with smoke inside typography',
+                              cardStyle: 'bg-[#111111] text-white border-[#111111]',
+                            },
+                            {
+                              id: 2 as const,
+                              num: '03',
+                              title: 'Lifted letters',
+                              desc: 'Accent surface with 3D lifted letter physics',
+                              cardStyle: 'bg-[#0F766E] text-white border-[#0F766E]',
+                            },
+                          ] as const
+                        ).map((m) => {
+                          const isSelected = themeForm.defaultHeroMode === m.id;
+                          return (
+                            <button
+                              key={m.id}
+                              type="button"
+                              onClick={() => setThemeForm({ ...themeForm, defaultHeroMode: m.id })}
+                              className={`flex cursor-pointer flex-col justify-between rounded-2xl border p-4 text-left transition-all ${m.cardStyle} ${
+                                isSelected ? 'ring-4 ring-teal-400/50 -translate-y-0.5' : 'opacity-75 hover:opacity-100'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="font-mono text-xs opacity-70">{m.num}</span>
+                                {isSelected && (
+                                  <span className="rounded-full bg-white/20 px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase backdrop-blur-xs">
+                                    PRIMARY
+                                  </span>
+                                )}
+                              </div>
+                              <div className="mt-4">
+                                <div className="text-sm font-bold">{m.title}</div>
+                                <div className="mt-0.5 text-[11px] opacity-75">{m.desc}</div>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleSaveThemeDefaults}
+                        disabled={saving}
+                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                      >
+                        <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{saving ? 'Saving...' : 'Save Primary Theme & Mode'}</span>
+                      </button>
+                    </div>
+
+                    {/* 3. Secondary Top Contact Bar Colors */}
+                    <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
+                      <div>
+                        <h2 className="font-mono text-xs font-bold uppercase">
+                          3. Secondary Top Contact Bar Colors (Phone &amp; Email Bar)
+                        </h2>
+                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                          Customize the top utility bar background and text color so it stands out
+                          clearly above the main header.
+                        </p>
+                      </div>
+
+                      <div
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-2 font-mono text-xs"
+                        style={{
+                          backgroundColor: themeForm.topBarBg,
+                          color: themeForm.topBarText,
+                        }}
+                      >
+                        <span className="rounded-full border border-white/25 bg-white/15 px-3 py-1 font-bold backdrop-blur-md">
+                          +880 1833 324902
+                        </span>
+                        <span className="rounded-full border border-white/25 bg-white/15 px-3 py-1 font-bold backdrop-blur-md">
+                          support@tect0nic.com
+                        </span>
+                      </div>
+
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <label className="text-xs font-semibold">
+                          Top Bar Background Hex
+                          <div className="mt-1 flex items-center gap-2">
+                            <input
+                              type="color"
+                              value={themeForm.topBarBg}
+                              onChange={(e) =>
+                                setThemeForm({ ...themeForm, topBarBg: e.target.value })
+                              }
+                              className="h-9 w-10 cursor-pointer rounded-lg border border-slate-200 bg-transparent p-0.5"
+                            />
+                            <input
+                              value={themeForm.topBarBg}
+                              onChange={(e) =>
+                                setThemeForm({ ...themeForm, topBarBg: e.target.value })
+                              }
+                              className={`w-full rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`}
+                            />
+                          </div>
+                        </label>
+
+                        <label className="text-xs font-semibold">
+                          Top Bar Text Hex
+                          <div className="mt-1 flex items-center gap-2">
+                            <input
+                              type="color"
+                              value={themeForm.topBarText}
+                              onChange={(e) =>
+                                setThemeForm({ ...themeForm, topBarText: e.target.value })
+                              }
+                              className="h-9 w-10 cursor-pointer rounded-lg border border-slate-200 bg-transparent p-0.5"
+                            />
+                            <input
+                              value={themeForm.topBarText}
+                              onChange={(e) =>
+                                setThemeForm({ ...themeForm, topBarText: e.target.value })
+                              }
+                              className={`w-full rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`}
+                            />
+                          </div>
+                        </label>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleSaveThemeDefaults}
+                        disabled={saving}
+                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                      >
+                        <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{saving ? 'Saving...' : 'Save Top Bar Colors'}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </motion.div>
+            )}
+          </div>
+        </main>
+      </div>
+
+      {toast && (
+        <div
+          role="status"
+          className="fixed right-5 bottom-5 z-50 rounded-full bg-[#0B1220] px-4 py-2 text-xs font-semibold text-white shadow-xl"
+        >
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}

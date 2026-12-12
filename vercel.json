@@ -1,0 +1,53 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/robots.txt",
+      "destination": "/api/index.ts"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/index.ts"
+    },
+    {
+      "source": "/llms.txt",
+      "destination": "/api/index.ts"
+    },
+    {
+      "source": "/llms-full.txt",
+      "destination": "/api/index.ts"
+    },
+    {
+      "source": "/(projects|clients|wings|company|internship|contact)?",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-Web|anthropic-ai|PerplexityBot|Perplexity-User|Google-Extended|Googlebot|Bingbot|Applebot|DuckAssistBot|Meta-ExternalAgent|YouBot|cohere-ai|CCBot|Bytespider|Amazonbot|facebookexternalhit|LinkedInBot|Twitterbot|Slackbot).*"
+        }
+      ],
+      "destination": "/api/index.ts?__ai_render=1"
+    },
+    {
+      "source": "/(projects|clients|wings|company|internship|contact)?",
+      "has": [
+        {
+          "type": "header",
+          "key": "accept",
+          "value": ".*text/markdown.*"
+        }
+      ],
+      "destination": "/api/index.ts?__ai_render=1"
+    },
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index.ts"
+    },
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+import 'dotenv/config';
+import express from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
+import { checkDbHealth } from './db.js';
+import { getCachedBootstrap, warmBootstrapCache } from './bootstrapCache.js';
+import { insertContactSubmission } from './queries.js';
+import { adminRouter } from './adminRoutes.js';
+import { internRouter } from './internRoutes.js';
+import { passkeyRouter } from './passkeyRoutes.js';
+import { aiCrawlerPageMiddleware, aiSeoRouter } from './aiSeoRoutes.js';
+import {
+  apiRateLimiter,
+  contactRateLimiter,
+  corsMiddleware,
+  errorHandler,
+  securityHeaders,
+  validateAndSanitizeContactBody,
+} from './security.js';
+
+export const app = express();
+
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
+
+app.use(securityHeaders);
+app.use(corsMiddleware);
+app.use(express.json({ limit: '2mb' }));
+app.use('/api', apiRateLimiter);
+
+app.get('/api/health', async (_req, res, next) => {
+  try {
+    const dbOk = await checkDbHealth();
+    res.json({ ok: true, db: dbOk ? 'connected' : 'degraded' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Pre-warm bootstrap cache on startup
+warmBootstrapCache();
+
+app.get('/api/bootstrap', async (req, res, next) => {
+  try {
+    const cached = await getCachedBootstrap();
+    res.setHeader('ETag', cached.etag);
+    res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+    res.setHeader('Vary', 'Accept-Encoding');
+
+    if (req.headers['if-none-match'] === cached.etag) {
+      res.status(304).end();
+      return;
+    }
+
+    const acceptEncoding = String(req.headers['accept-encoding'] || '');
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    if (acceptEncoding.includes('gzip')) {
+      res.setHeader('Content-Encoding', 'gzip');
+      res.send(cached.gzipBuffer);
+      return;
+    }
+
+    res.send(cached.jsonBuffer);
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/contact', contactRateLimiter, async (req, res, next) => {
+  try {
+    const parsed = validateAndSanitizeContactBody(
+      (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>,
+    );
+    if (!parsed.ok) {
+      res.status(400).json({ ok: false, error: parsed.error });
+      return;
+    }
+
+    const result = await insertContactSubmission(parsed.data);
+    res.status(201).json({
+      ok: true,
+      referenceId: result.referenceId,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.use('/api', adminRouter);
+app.use('/api', internRouter);
+app.use('/api', passkeyRouter);
+app.use(aiSeoRouter);
+app.use(aiCrawlerPageMiddleware);
+
+// Serve built frontend in non-Vercel Node production when dist/ exists
+if (!process.env.VERCEL && process.env.NODE_ENV === 'production') {
+  const distDir = path.resolve(import.meta.dirname, '..', 'dist');
+  if (fs.existsSync(distDir)) {
+    app.use(express.static(distDir));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
+}
+
+app.use(errorHandler);
