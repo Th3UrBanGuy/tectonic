@@ -24,6 +24,7 @@ import {
 } from '../utils/contactForm';
 import { useSiteData } from '../context/SiteDataContext';
 import { TectonicBrandLogo } from './TectonicBrandLogo';
+import { FooterWordmark } from './FooterWordmark';
 
 type HomeAnchor = '#top' | '#projects' | '#wings';
 
@@ -682,7 +683,8 @@ export function ContactPage({ onNavigateHome, onNavigateCompany }: ContactPagePr
               <span className="whitespace-nowrap opacity-70">© 2026</span>
             </div>
           </div>
-        </footer>
+          <FooterWordmark />
+      </footer>
       </section>
 
       {/* Bottom Toast Confirmation */}

@@ -17,7 +17,12 @@ import {
 import { CONTACT_HQ } from '../utils/contactForm';
 import type { CustomButtonSpec } from '../types/customButton';
 import type { SpotlightPost } from '../types/spotlight';
+import type { HangingTilesConfig, NavbarConfig, SiteProduct } from '../types/siteContent';
 import { DEFAULT_SPOTLIGHT_POSTS } from '../data/spotlightData';
+import {
+  DEFAULT_HANGING_TILES_CONFIG,
+  DEFAULT_NAVBAR_CONFIG,
+} from '../data/siteContentData';
 
 export interface RoadmapItem {
   id: string;
@@ -64,6 +69,9 @@ export interface SiteDataState {
     topBarText?: string;
   };
   spotlight: SpotlightPost[];
+  products: SiteProduct[];
+  navbar: NavbarConfig;
+  hangingTiles: HangingTilesConfig;
   source: 'fallback' | 'database';
   refresh: () => Promise<void>;
 }
@@ -97,6 +105,9 @@ const INITIAL_SITE_DATA: SiteDataState = {
     topBarText: '#F8FAFC',
   },
   spotlight: DEFAULT_SPOTLIGHT_POSTS,
+  products: [],
+  navbar: DEFAULT_NAVBAR_CONFIG,
+  hangingTiles: DEFAULT_HANGING_TILES_CONFIG,
   source: 'fallback',
   refresh: async () => {},
 };
@@ -126,6 +137,15 @@ function mergeBootstrap(prev: SiteDataState, data: BootstrapPayload): SiteDataSt
     hero: data.hero || prev.hero,
     themeDefaults: data.themeDefaults || prev.themeDefaults,
     spotlight: Array.isArray(data.spotlight) ? data.spotlight : prev.spotlight,
+    products: Array.isArray(data.products) ? data.products : prev.products,
+    navbar: data.navbar && Array.isArray(data.navbar.links) ? data.navbar : prev.navbar,
+    hangingTiles:
+      data.hangingTiles && typeof data.hangingTiles === 'object'
+        ? {
+            enabled: data.hangingTiles.enabled !== false,
+            icons: { ...prev.hangingTiles.icons, ...(data.hangingTiles.icons || {}) },
+          }
+        : prev.hangingTiles,
     source: 'database',
   };
 }

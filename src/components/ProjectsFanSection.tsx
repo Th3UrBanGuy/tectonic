@@ -31,7 +31,11 @@ function padTwo(value: number): string {
   return String(value).padStart(2, '0');
 }
 
-export function ProjectsFanSection() {
+export function ProjectsFanSection({
+  onOpenAllProjects,
+}: {
+  onOpenAllProjects?: () => void;
+} = {}) {
   const { projects: TECTONIC_PROJECTS } = useSiteData();
   const sectionRef = useRef<HTMLElement | null>(null);
   const swipeOriginRef = useRef<{ x: number; y: number } | null>(null);
@@ -500,13 +504,27 @@ export function ProjectsFanSection() {
                     : 'Tap any card to pick & peek, swipe left or right to spiral load the next 5 projects.'
                   : `${TECTONIC_PROJECTS.length} production systems shown 5 at a time. Hover cards to pick, spiral to load the next set, or click to inspect.`}
               </p>
-              <button
-                type="button"
-                onClick={() => openProjectSheet(previewEntry.globalIndex)}
-                className="mt-4 inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border border-[var(--tc-border)] bg-[var(--tc-card)] px-6 py-2.5 text-xs font-semibold text-[var(--tc-ink)] transition-colors hover:border-[var(--tc-ink)] hover:bg-[var(--tc-ink)] hover:text-[var(--tc-bg)] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tc-accent)]"
-              >
-                Inspect {displayProject.client}
-              </button>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => openProjectSheet(previewEntry.globalIndex)}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border border-[var(--tc-border)] bg-[var(--tc-card)] px-6 py-2.5 text-xs font-semibold text-[var(--tc-ink)] transition-colors hover:border-[var(--tc-ink)] hover:bg-[var(--tc-ink)] hover:text-[var(--tc-bg)] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tc-accent)]"
+                >
+                  Inspect {displayProject.client}
+                </button>
+                {onOpenAllProjects && (
+                  <a
+                    href="/portfolio"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      onOpenAllProjects();
+                    }}
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-[var(--tc-ink)] px-6 py-2.5 text-xs font-semibold text-[var(--tc-bg)] transition-colors hover:bg-[var(--tc-accent)] hover:text-white whitespace-nowrap shrink-0"
+                  >
+                    View all projects as cards
+                  </a>
+                )}
+              </div>
             </div>
           </div>
         </div>

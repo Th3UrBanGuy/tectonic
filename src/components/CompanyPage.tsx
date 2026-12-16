@@ -8,6 +8,7 @@ import {
 } from '../data/companyData';
 import { useSiteData } from '../context/SiteDataContext';
 import { TectonicBrandLogo } from './TectonicBrandLogo';
+import { FooterWordmark } from './FooterWordmark';
 import { CustomButtonsBar } from './CustomButtonsBar';
 
 interface CompanyPageProps {
@@ -357,7 +358,8 @@ export function CompanyPage({ onNavigateHome, onNavigateContact }: CompanyPagePr
               <span className="whitespace-nowrap opacity-70">© 2026</span>
             </div>
           </div>
-        </footer>
+          <FooterWordmark />
+      </footer>
       </section>
     </div>
   );

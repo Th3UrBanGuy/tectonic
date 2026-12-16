@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { TechStackSpiral } from './TechStackSpiral';
+import { HangingTiles } from './HangingTiles';
 import { useSiteData } from '../context/SiteDataContext';
 import { CustomButtonsBar } from './CustomButtonsBar';
 import {
@@ -519,7 +520,7 @@ export function TectonicCanvasStage({
     <section
       ref={stageRef}
       id="top"
-      className="relative h-[calc(100svh-108px)] min-h-[540px] w-full overflow-hidden border-b border-[var(--tc-border)] bg-[var(--tc-bg)] sm:h-[calc(100svh-112px)]"
+      className="relative h-[100svh] min-h-[580px] w-full overflow-hidden border-b border-[var(--tc-border)] bg-[var(--tc-bg)]"
     >
       <h1 className="sr-only">
         Tect0nic — Distributed systems, real-time data pipelines, and resilient software engineering
@@ -539,6 +540,8 @@ export function TectonicCanvasStage({
         aria-hidden="true"
         className="absolute inset-0 z-[1] h-full w-full block cursor-crosshair"
       />
+
+      <HangingTiles avoidBounds={bounds} />
 
       <TechStackSpiral
         bounds={bounds}

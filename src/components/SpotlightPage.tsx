@@ -15,6 +15,7 @@ import {
 import { motion } from 'motion/react';
 import { useSiteData } from '../context/SiteDataContext';
 import { TectonicBrandLogo } from './TectonicBrandLogo';
+import { FooterWordmark } from './FooterWordmark';
 import { SpotlightReaderModal } from './SpotlightSection';
 import type { SpotlightCategory, SpotlightPost } from '../types/spotlight';
 
@@ -378,6 +379,7 @@ export function SpotlightPage({
             <span className="whitespace-nowrap opacity-70">© 2026</span>
           </div>
         </div>
+        <FooterWordmark />
       </footer>
 
       <SpotlightReaderModal post={activePost} onClose={() => setActivePost(null)} />

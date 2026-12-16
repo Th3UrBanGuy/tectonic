@@ -15,7 +15,21 @@ import {
 } from './auth.js';
 import { sanitizePlainText } from './security.js';
 import { invalidateBootstrapCache, warmBootstrapCache } from './bootstrapCache.js';
-import { ensureSpotlightTable, mapSpotlightRow } from './queries.js';
+import {
+  PRODUCT_SELECT_COLUMNS,
+  ensureSpotlightTable,
+  fetchNavbarConfig,
+  mapProductRow,
+  mapSpotlightRow,
+} from './queries.js';
+import {
+  DEFAULT_HANGING_TILES_CONFIG,
+  DEFAULT_NAVBAR_CONFIG,
+  TILE_ICON_OPTIONS,
+  TILE_SLOTS,
+  isKnownNavHref,
+} from '../src/data/siteContentData.js';
+import type { HangingTilesConfig, NavbarConfig, SiteProduct } from '../src/types/siteContent.js';
 
 export const adminRouter = Router();
 
@@ -90,6 +104,102 @@ function sanitizeCustomButtons(input: unknown): Record<string, unknown>[] {
   return out;
 }
 
+interface ProductInput {
+  id: number;
+  slug: string;
+  name: string;
+  tagline: string;
+  description: string;
+  category: string;
+  accessModel: string;
+  status: string;
+  liveUrl: string;
+  pricingLabel: string;
+  highlights: string[];
+  accentColor: string;
+  featured: boolean;
+}
+
+function slugify(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+function sanitizeProductInput(input: unknown): ProductInput | null {
+  if (!input || typeof input !== 'object') return null;
+  const obj = input as Record<string, unknown>;
+  const name = sanitizePlainText(obj.name, 80);
+  if (!name) return null;
+  const rawId = Number(obj.id);
+  const highlights = Array.isArray(obj.highlights)
+    ? obj.highlights
+        .map((entry) => sanitizePlainText(entry, 160))
+        .filter(Boolean)
+        .slice(0, 8)
+    : [];
+  return {
+    id: Number.isInteger(rawId) && rawId > 0 ? rawId : 0,
+    slug: slugify(sanitizePlainText(obj.slug, 60)) || slugify(name) || `product-${Date.now()}`,
+    name,
+    tagline: sanitizePlainText(obj.tagline, 200),
+    description: sanitizePlainText(obj.description, 800),
+    category: sanitizePlainText(obj.category, 60) || 'Public Product',
+    accessModel: sanitizePlainText(obj.accessModel, 40) || 'Subscription',
+    status: sanitizePlainText(obj.status, 30) || 'Live',
+    liveUrl: safeUrl(obj.liveUrl) || '',
+    pricingLabel: sanitizePlainText(obj.pricingLabel, 80),
+    highlights,
+    accentColor: /^#[0-9a-fA-F]{3,8}$/.test(String(obj.accentColor || '').trim())
+      ? String(obj.accentColor).trim()
+      : '#0F766E',
+    featured: obj.featured !== false,
+  };
+}
+
+function sanitizeNavbarConfig(input: unknown): NavbarConfig {
+  const obj = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  const links: NavbarConfig['links'] = [];
+  if (Array.isArray(obj.links)) {
+    for (const item of obj.links.slice(0, 10)) {
+      if (!item || typeof item !== 'object') continue;
+      const entry = item as Record<string, unknown>;
+      const label = sanitizePlainText(entry.label, 24);
+      const rawHref = typeof entry.href === 'string' ? entry.href.trim() : '';
+      const href = isKnownNavHref(rawHref) ? rawHref : safeUrl(rawHref) || '';
+      if (!label || !href) continue;
+      const rawId = sanitizePlainText(entry.id, 40)
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, '-');
+      links.push({
+        id: rawId || `nav-${links.length + 1}`,
+        label,
+        href,
+        mobileOnly: entry.mobileOnly === true,
+      });
+    }
+  }
+  return {
+    brandName: sanitizePlainText(obj.brandName, 40) || 'Tectonic',
+    ctaLabel: sanitizePlainText(obj.ctaLabel, 24) || 'Contact',
+    links: links.length > 0 ? links : DEFAULT_NAVBAR_CONFIG.links,
+  };
+}
+
+function sanitizeHangingTilesConfig(input: unknown): HangingTilesConfig {
+  const obj = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  const rawIcons =
+    obj.icons && typeof obj.icons === 'object' ? (obj.icons as Record<string, unknown>) : {};
+  const allowed = new Set(TILE_ICON_OPTIONS.map((option) => option.key));
+  const icons: Record<string, string> = {};
+  for (const slot of TILE_SLOTS) {
+    const value = rawIcons[slot.id];
+    icons[slot.id] = typeof value === 'string' && allowed.has(value) ? value : slot.defaultIcon;
+  }
+  return { enabled: obj.enabled !== false, icons };
+}
+
 async function upsertSiteSetting(key: string, value: string, type = 'json', description = ''): Promise<void> {
   const existing = await pool.query(`SELECT id FROM public.site_settings WHERE key = $1 LIMIT 1`, [key]);
   if (existing.rows.length > 0) {
@@ -150,7 +260,8 @@ adminRouter.post('/auth/logout', (_req, res) => {
 
 adminRouter.get('/admin/overview', requireAdminAuth, async (_req, res, next) => {
   try {
-    const [projects, wings, leadership, settings, contacts, countsRes] = await Promise.all([
+    const [projects, wings, leadership, settings, contacts, countsRes, productsRes, navbarConfig] =
+      await Promise.all([
       pool.query(
         `SELECT id, title, slug, category, client_name, challenge_desc, solution_desc, impact_desc, approach_desc, image_url, featured, results_metrics
          FROM public.projects
@@ -179,6 +290,12 @@ adminRouter.get('/admin/overview', requireAdminAuth, async (_req, res, next) => 
            (SELECT COUNT(*)::int FROM public.industries) AS industries_count,
            (SELECT COUNT(*)::int FROM public.users WHERE COALESCE(is_active, true) = true) AS users_count`,
       ),
+      pool.query(
+        `SELECT ${PRODUCT_SELECT_COLUMNS}
+         FROM public.products
+         ORDER BY order_index ASC, id ASC`,
+      ),
+      fetchNavbarConfig(),
     ]);
 
     const settingsMap: Record<string, string> = {};
@@ -207,6 +324,26 @@ adminRouter.get('/admin/overview', requireAdminAuth, async (_req, res, next) => 
       homeContent = {};
     }
 
+    const products: SiteProduct[] = productsRes.rows.map((row) =>
+      mapProductRow(row as Record<string, unknown>),
+    );
+    const navbar: NavbarConfig = navbarConfig || DEFAULT_NAVBAR_CONFIG;
+
+    let hangingTiles: HangingTilesConfig = DEFAULT_HANGING_TILES_CONFIG;
+    try {
+      if (settingsMap.hanging_tiles_config) {
+        const parsed = JSON.parse(settingsMap.hanging_tiles_config);
+        if (parsed && typeof parsed === 'object') {
+          hangingTiles = {
+            enabled: parsed.enabled !== false,
+            icons: { ...DEFAULT_HANGING_TILES_CONFIG.icons, ...(parsed.icons || {}) },
+          };
+        }
+      }
+    } catch {
+      hangingTiles = DEFAULT_HANGING_TILES_CONFIG;
+    }
+
     res.json({
       ok: true,
       data: {
@@ -224,8 +361,12 @@ adminRouter.get('/admin/overview', requireAdminAuth, async (_req, res, next) => 
           customButtons:
             ((homeContent.hero as Record<string, unknown> | undefined)?.customButtons as unknown[]) || [],
         },
+        products,
+        navbar,
+        hangingTiles,
       },
     });
+    // products/navbar come from public.products and menus/menu_items
   } catch (err) {
     next(err);
   }
@@ -616,6 +757,183 @@ adminRouter.put('/admin/settings/theme', requireAdminAuth, async (req, res, next
       'Admin-configured primary default theme & hero surface mode',
     );
     res.json({ ok: true, themeDefaults: payload });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Syncs the admin product form with public.products (inserts, updates, removes omitted).
+adminRouter.put('/admin/products', requireAdminAuth, async (req, res, next) => {
+  try {
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const list = Array.isArray(b.products) ? b.products.slice(0, 50) : [];
+    const existingRes = await pool.query<{ id: number; slug: string }>(
+      `SELECT id, slug FROM public.products`,
+    );
+    const existingIds = new Set(existingRes.rows.map((row) => Number(row.id)));
+    const takenSlugs = new Set(existingRes.rows.map((row) => String(row.slug)));
+    const keptIds: number[] = [];
+
+    for (const raw of list) {
+      const item = sanitizeProductInput(raw);
+      if (!item) continue;
+      const own = existingRes.rows.find((row) => Number(row.id) === item.id);
+      if (own) takenSlugs.delete(String(own.slug));
+      let slug = item.slug;
+      let suffix = 2;
+      while (takenSlugs.has(slug)) {
+        slug = `${item.slug}-${suffix}`;
+        suffix += 1;
+      }
+      takenSlugs.add(slug);
+
+      const values = [
+        slug,
+        item.name,
+        item.tagline,
+        item.description,
+        item.category,
+        item.accessModel,
+        item.status,
+        item.liveUrl || null,
+        item.pricingLabel,
+        JSON.stringify(item.highlights),
+        item.accentColor,
+        item.featured,
+        keptIds.length,
+      ];
+
+      let savedRow: Record<string, unknown> | undefined;
+      if (item.id > 0 && existingIds.has(item.id)) {
+        const updated = await pool.query(
+          `UPDATE public.products
+           SET slug=$2, name=$3, tagline=$4, description=$5, category=$6, access_model=$7,
+               status=$8, live_url=$9, pricing_label=$10, highlights=$11::jsonb,
+               accent_color=$12, featured=$13, order_index=$14, updated_at=NOW()
+           WHERE id=$1
+           RETURNING ${PRODUCT_SELECT_COLUMNS}`,
+          [item.id, ...values],
+        );
+        savedRow = updated.rows[0];
+      } else {
+        const inserted = await pool.query(
+          `INSERT INTO public.products
+            (slug, name, tagline, description, category, access_model, status, live_url,
+             pricing_label, highlights, accent_color, featured, order_index)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13)
+           RETURNING ${PRODUCT_SELECT_COLUMNS}`,
+          values,
+        );
+        savedRow = inserted.rows[0];
+      }
+      if (savedRow) keptIds.push(Number(savedRow.id));
+    }
+
+    if (keptIds.length > 0) {
+      await pool.query(`DELETE FROM public.products WHERE NOT (id = ANY($1::int[]))`, [keptIds]);
+    } else {
+      await pool.query(`DELETE FROM public.products`);
+    }
+
+    const products: SiteProduct[] = keptIds.length
+      ? (
+          await pool.query(
+            `SELECT ${PRODUCT_SELECT_COLUMNS} FROM public.products ORDER BY order_index ASC, id ASC`,
+          )
+        ).rows.map((row) => mapProductRow(row as Record<string, unknown>))
+      : [];
+    res.json({ ok: true, products });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Syncs brand/CTA (site_settings.navbar_config) and nav links (menus/menu_items, navbar_main).
+adminRouter.put('/admin/settings/navbar', requireAdminAuth, async (req, res, next) => {
+  try {
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const navbar = sanitizeNavbarConfig(b);
+
+    const menuRes = await pool.query<{ id: number }>(
+      `SELECT id FROM public.menus WHERE location_slug = 'navbar_main' LIMIT 1`,
+    );
+    let menuId = Number(menuRes.rows[0]?.id || 0);
+    if (!menuId) {
+      const created = await pool.query<{ id: number }>(
+        `INSERT INTO public.menus (location_slug, name, description)
+         VALUES ('navbar_main', 'Main Navbar', 'Primary site navigation') RETURNING id`,
+      );
+      menuId = Number(created.rows[0].id);
+    }
+
+    const itemsRes = await pool.query<{ id: number }>(
+      `SELECT id FROM public.menu_items WHERE menu_id = $1`,
+      [menuId],
+    );
+    const existingIds = new Set(itemsRes.rows.map((row) => Number(row.id)));
+    const keptIds: number[] = [];
+
+    for (let index = 0; index < navbar.links.length; index += 1) {
+      const link = navbar.links[index];
+      const numericId = Number(link.id);
+      const isExternal = /^https?:\/\//i.test(link.href);
+      const iconName = link.mobileOnly ? 'mobile-only' : null;
+      let savedRow: { id: number } | undefined;
+      if (Number.isInteger(numericId) && existingIds.has(numericId)) {
+        const updated = await pool.query<{ id: number }>(
+          `UPDATE public.menu_items
+           SET label=$2, path=$3, icon_name=$4, is_external=$5, order_index=$6,
+               updated_at=CURRENT_TIMESTAMP
+           WHERE id=$1
+           RETURNING id`,
+          [numericId, link.label, link.href, iconName, isExternal, index + 1],
+        );
+        savedRow = updated.rows[0];
+      } else {
+        const inserted = await pool.query<{ id: number }>(
+          `INSERT INTO public.menu_items (menu_id, label, path, icon_name, is_external, order_index)
+           VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
+          [menuId, link.label, link.href, iconName, isExternal, index + 1],
+        );
+        savedRow = inserted.rows[0];
+      }
+      if (savedRow) keptIds.push(Number(savedRow.id));
+    }
+
+    if (keptIds.length > 0) {
+      await pool.query(
+        `DELETE FROM public.menu_items WHERE menu_id = $1 AND NOT (id = ANY($2::int[]))`,
+        [menuId, keptIds],
+      );
+    } else {
+      await pool.query(`DELETE FROM public.menu_items WHERE menu_id = $1`, [menuId]);
+    }
+
+    await upsertSiteSetting(
+      'navbar_config',
+      JSON.stringify({ brandName: navbar.brandName, ctaLabel: navbar.ctaLabel }),
+      'json',
+      'Navbar brand name and contact button label',
+    );
+
+    const fresh = await fetchNavbarConfig();
+    res.json({ ok: true, navbar: fresh || navbar });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/admin/settings/hanging-tiles', requireAdminAuth, async (req, res, next) => {
+  try {
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const hangingTiles = sanitizeHangingTilesConfig(b);
+    await upsertSiteSetting(
+      'hanging_tiles_config',
+      JSON.stringify(hangingTiles),
+      'json',
+      'Hero hanging tiles on/off switch and per-tile icon choice',
+    );
+    res.json({ ok: true, hangingTiles });
   } catch (err) {
     next(err);
   }

@@ -1,0 +1,122 @@
+import type { HangingTilesConfig, NavbarConfig } from '../types/siteContent';
+
+export const NAV_HREF_OPTIONS: { value: string; label: string }[] = [
+  { value: '/', label: 'Home (top)' },
+  { value: '/projects', label: 'Home · Projects section' },
+  { value: '/clients', label: 'Home · Clients section' },
+  { value: '/wings', label: 'Home · Wings section' },
+  { value: '/products', label: 'Home · Products section' },
+  { value: '/spotlight', label: 'Spotlight page' },
+  { value: '/company', label: 'Company page' },
+  { value: '/contact', label: 'Contact page' },
+  { value: '/internship', label: 'Internship page' },
+  { value: '/portfolio', label: 'Portfolio page (all projects)' },
+  { value: '/admin', label: 'Portal (admin) page' },
+];
+
+export const DEFAULT_NAVBAR_CONFIG: NavbarConfig = {
+  brandName: 'Tectonic',
+  ctaLabel: 'Contact',
+  links: [
+    { id: 'overview', label: 'Overview', href: '/', mobileOnly: false },
+    { id: 'projects', label: 'Projects', href: '/projects', mobileOnly: false },
+    { id: 'clients', label: 'Clients', href: '/clients', mobileOnly: false },
+    { id: 'wings', label: 'Wings', href: '/wings', mobileOnly: false },
+    { id: 'spotlight', label: 'Spotlight', href: '/spotlight', mobileOnly: false },
+    { id: 'company', label: 'Company', href: '/company', mobileOnly: false },
+    { id: 'internship', label: 'Internship', href: '/internship', mobileOnly: true },
+    { id: 'portal', label: 'Portal', href: '/admin', mobileOnly: true },
+  ],
+};
+
+export interface TileSlot {
+  id: string;
+  defaultIcon: string;
+  accent: string;
+  framed: boolean;
+  wide: boolean;
+  scale: number;
+  /** Desktop / tablet position [x fraction, y fraction] */
+  d: [number, number];
+  /** Mobile position [x fraction, y fraction]; omit to hide on mobile */
+  m?: [number, number];
+  ms?: number;
+}
+
+export const TILE_SLOTS: TileSlot[] = [
+  { id: 'radar', defaultIcon: 'radar', accent: '#0F766E', framed: true, wide: false, scale: 1, d: [0.08, 0.17], m: [0.12, 0.09], ms: 0.86 },
+  { id: 'cpu', defaultIcon: 'cpu', accent: '#F0287A', framed: false, wide: false, scale: 1, d: [0.23, 0.12] },
+  { id: 'brain', defaultIcon: 'brain-circuit', accent: '#7C3AED', framed: false, wide: false, scale: 1, d: [0.16, 0.27], m: [0.36, 0.13] },
+  { id: 'chart', defaultIcon: 'chart-line', accent: '#2563EB', framed: false, wide: false, scale: 1, d: [0.05, 0.32], m: [0.58, 0.09], ms: 0.86 },
+  { id: 'code', defaultIcon: 'code', accent: '#111418', framed: true, wide: true, scale: 1, d: [0.37, 0.13], m: [0.8, 0.14] },
+  { id: 'bot', defaultIcon: 'bot', accent: '#F0287A', framed: true, wide: false, scale: 1, d: [0.63, 0.13] },
+  { id: 'layers', defaultIcon: 'layers', accent: '#0F766E', framed: true, wide: false, scale: 1, d: [0.78, 0.18], m: [0.5, 0.24], ms: 0.86 },
+  { id: 'clock', defaultIcon: 'clock', accent: '#D97706', framed: false, wide: false, scale: 1, d: [0.93, 0.24] },
+  { id: 'rocket', defaultIcon: 'rocket', accent: '#2563EB', framed: true, wide: true, scale: 1, d: [0.57, 0.3] },
+  { id: 'activity', defaultIcon: 'activity', accent: '#16A34A', framed: false, wide: false, scale: 1, d: [0.88, 0.13], m: [0.2, 0.23], ms: 0.86 },
+];
+
+export const TILE_ICON_OPTIONS: { key: string; label: string }[] = [
+  { key: 'radar', label: 'Radar' },
+  { key: 'cpu', label: 'CPU / Chip' },
+  { key: 'brain-circuit', label: 'Brain Circuit' },
+  { key: 'chart-line', label: 'Line Chart' },
+  { key: 'code', label: 'Code' },
+  { key: 'bot', label: 'Robot' },
+  { key: 'layers', label: 'Layers' },
+  { key: 'clock', label: 'Clock' },
+  { key: 'rocket', label: 'Rocket' },
+  { key: 'activity', label: 'Activity Pulse' },
+  { key: 'smartphone', label: 'Smartphone' },
+  { key: 'phone', label: 'Phone' },
+  { key: 'video', label: 'Video Camera' },
+  { key: 'calendar', label: 'Calendar' },
+  { key: 'headphones', label: 'Headphones' },
+  { key: 'message-circle', label: 'Chat Bubble' },
+  { key: 'shield', label: 'Shield' },
+  { key: 'database', label: 'Database' },
+  { key: 'cloud', label: 'Cloud' },
+  { key: 'globe', label: 'Globe' },
+  { key: 'wifi', label: 'Wi-Fi' },
+  { key: 'zap', label: 'Lightning' },
+  { key: 'users', label: 'Users' },
+  { key: 'mic', label: 'Microphone' },
+  { key: 'camera', label: 'Camera' },
+  { key: 'music', label: 'Music Note' },
+  { key: 'mail', label: 'Mail' },
+  { key: 'credit-card', label: 'Card' },
+  { key: 'star', label: 'Star' },
+  { key: 'settings', label: 'Gear' },
+  { key: 'search', label: 'Search' },
+  { key: 'lock', label: 'Lock' },
+  { key: 'sparkles', label: 'Sparkles' },
+  { key: 'monitor', label: 'Monitor' },
+  { key: 'wallet', label: 'Wallet' },
+  { key: 'bell', label: 'Bell' },
+  { key: 'map-pin', label: 'Map Pin' },
+  { key: 'compass', label: 'Compass' },
+  { key: 'box', label: 'Box' },
+  { key: 'gift', label: 'Gift' },
+  { key: 'heart', label: 'Heart' },
+  { key: 'book-open', label: 'Book' },
+  { key: 'briefcase', label: 'Briefcase' },
+  { key: 'terminal', label: 'Terminal' },
+  { key: 'gauge', label: 'Gauge' },
+  { key: 'pie-chart', label: 'Pie Chart' },
+  { key: 'network', label: 'Network' },
+  { key: 'server', label: 'Server' },
+];
+
+export const DEFAULT_HANGING_TILES_CONFIG: HangingTilesConfig = {
+  enabled: true,
+  icons: Object.fromEntries(TILE_SLOTS.map((slot) => [slot.id, slot.defaultIcon])),
+};
+
+export function isKnownIconKey(key: string): boolean {
+  return TILE_ICON_OPTIONS.some((option) => option.key === key);
+}
+
+export function isKnownNavHref(href: string): boolean {
+  return NAV_HREF_OPTIONS.some((option) => option.value === href);
+}
+

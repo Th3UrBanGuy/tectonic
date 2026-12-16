@@ -9,8 +9,10 @@ import {
   Briefcase,
   Building2,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Compass,
   FileText,
   Fingerprint,
@@ -31,6 +33,7 @@ import {
   Save,
   Search,
   Shield,
+  ShoppingBag,
   Sparkles,
   Sun,
   Trash2,
@@ -48,6 +51,15 @@ import { InternWorkspace } from './InternWorkspace';
 import { AdminAccountCenter } from './AdminAccountCenter';
 import { useSiteData } from '../context/SiteDataContext';
 import type { CustomButtonSpec } from '../types/customButton';
+import type { HangingTilesConfig, NavbarConfig, SiteNavLink, SiteProduct } from '../types/siteContent';
+import {
+  DEFAULT_HANGING_TILES_CONFIG,
+  DEFAULT_NAVBAR_CONFIG,
+  NAV_HREF_OPTIONS,
+  TILE_ICON_OPTIONS,
+  TILE_SLOTS,
+} from '../data/siteContentData';
+import { TILE_ICONS } from './HangingTiles';
 import { THEME_PRESETS, type ThemeCornerStyle } from '../utils/themeSystem';
 import {
   isBiometricSupported,
@@ -68,6 +80,8 @@ type AdminTab =
   | 'wings'
   | 'leadership'
   | 'settings'
+  | 'products'
+  | 'sitechrome'
   | 'theme'
   | 'accounts'
   | 'account-management';
@@ -238,6 +252,10 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
     customButtons: CustomButtonSpec[];
   }>({ tagline: '', description: '', customButtons: [] });
 
+  const [productsForm, setProductsForm] = useState<SiteProduct[]>([]);
+  const [navbarForm, setNavbarForm] = useState<NavbarConfig>(DEFAULT_NAVBAR_CONFIG);
+  const [tilesForm, setTilesForm] = useState<HangingTilesConfig>(DEFAULT_HANGING_TILES_CONFIG);
+
   const [themeForm, setThemeForm] = useState<{
     presetId: string;
     bg: string;
@@ -347,6 +365,23 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
         description: d.hero?.description || '',
         customButtons: Array.isArray(d.hero?.customButtons) ? d.hero.customButtons : [],
       });
+      setProductsForm(Array.isArray(d.products) ? (d.products as SiteProduct[]) : []);
+      setNavbarForm(
+        d.navbar && Array.isArray(d.navbar.links)
+          ? (d.navbar as NavbarConfig)
+          : DEFAULT_NAVBAR_CONFIG,
+      );
+      setTilesForm(
+        d.hangingTiles && typeof d.hangingTiles === 'object'
+          ? {
+              enabled: d.hangingTiles.enabled !== false,
+              icons: {
+                ...DEFAULT_HANGING_TILES_CONFIG.icons,
+                ...(d.hangingTiles.icons || {}),
+              },
+            }
+          : DEFAULT_HANGING_TILES_CONFIG,
+      );
     } finally {
       setLoadingData(false);
     }
@@ -650,6 +685,72 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
       if (res.ok) {
         notify('Primary theme & hero mode defaults saved');
         await refresh();
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveProducts = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch('/api/admin/products', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ products: productsForm }),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.ok) {
+        setProductsForm(Array.isArray(json.products) ? json.products : productsForm);
+        notify('Products saved');
+        await refresh();
+      } else {
+        notify('Could not save products');
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveNavbar = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch('/api/admin/settings/navbar', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(navbarForm),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.ok) {
+        if (json.navbar) setNavbarForm(json.navbar as NavbarConfig);
+        notify('Navbar saved');
+        await refresh();
+      } else {
+        notify('Could not save navbar');
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveHangingTiles = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch('/api/admin/settings/hanging-tiles', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(tilesForm),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.ok) {
+        if (json.hangingTiles) setTilesForm(json.hangingTiles as HangingTilesConfig);
+        notify('Hero tiles saved');
+        await refresh();
+      } else {
+        notify('Could not save hero tiles');
       }
     } finally {
       setSaving(false);
@@ -997,6 +1098,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
       group: 'PORTFOLIO',
       dotColor: 'bg-sky-400',
       items: [
+        { id: 'products', label: 'Products', icon: ShoppingBag },
         { id: 'projects', label: 'Projects', icon: Briefcase },
         { id: 'clients', label: 'Clients', icon: Building2 },
         { id: 'wings', label: 'Wings', icon: Layers },
@@ -1017,6 +1119,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
       dotColor: 'bg-emerald-400',
       items: [
         { id: 'settings', label: 'Hero & Copy', icon: Sparkles },
+        { id: 'sitechrome', label: 'Navbar & Hero Tiles', icon: Menu },
         { id: 'theme', label: 'Theme & Defaults', icon: Palette },
       ],
     },
@@ -1038,6 +1141,8 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
     leadership: { title: 'Operatives', icon: Users },
     'account-management': { title: 'Account Management', icon: Shield },
     settings: { title: 'Hero & Copy', icon: Sparkles },
+    products: { title: 'Products', icon: ShoppingBag },
+    sitechrome: { title: 'Navbar & Hero Tiles', icon: Menu },
     theme: { title: 'Primary Theme & Defaults', icon: Palette },
     accounts: { title: 'My Account & Biometrics', icon: Fingerprint },
   };
@@ -2539,6 +2644,497 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                         </button>
                       </div>
                     ))}
+                  </div>
+                )}
+
+                {/* ─── 7A. PRODUCTS TAB ───────────────────────────────────── */}
+                {activeTab === 'products' && (
+                  <div className="space-y-5">
+                    <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <h2 className="font-mono text-xs font-bold uppercase">
+                            Public Products · Subscription
+                          </h2>
+                          <p className={`mt-1 max-w-xl text-xs ${portalDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                            Saved to the database products table. Featured products appear in the
+                            home page Products section. Add a live URL so visitors can open the
+                            product directly.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setProductsForm((prev) => [
+                              ...prev,
+                              {
+                                id: 0,
+                                slug: '',
+                                name: '',
+                                tagline: '',
+                                description: '',
+                                category: 'Public Product',
+                                accessModel: 'Subscription',
+                                status: 'Live',
+                                liveUrl: '',
+                                pricingLabel: '',
+                                highlights: [],
+                                accentColor: '#0F766E',
+                                featured: true,
+                                orderIndex: prev.length,
+                              },
+                            ])
+                          }
+                          className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl border border-teal-500/40 bg-teal-500/10 px-3.5 py-1.5 text-xs font-semibold text-teal-700 dark:text-teal-300"
+                        >
+                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Add Product</span>
+                        </button>
+                      </div>
+
+                      {productsForm.length === 0 && (
+                        <p className={`rounded-xl border border-dashed p-5 text-center text-xs ${inputSurface}`}>
+                          No products yet. Add a product to show it on the site.
+                        </p>
+                      )}
+
+                      {productsForm.map((product, index) => {
+                        const patch = (partial: Partial<SiteProduct>) =>
+                          setProductsForm((prev) =>
+                            prev.map((p, i) => (i === index ? { ...p, ...partial } : p)),
+                          );
+                        const move = (delta: -1 | 1) =>
+                          setProductsForm((prev) => {
+                            const target = index + delta;
+                            if (target < 0 || target >= prev.length) return prev;
+                            const next = [...prev];
+                            [next[index], next[target]] = [next[target], next[index]];
+                            return next;
+                          });
+                        return (
+                          <div
+                            key={`${product.id}-${index}`}
+                            className={`space-y-3 rounded-xl border p-3.5 sm:p-4 ${inputSurface}`}
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-mono text-[10px] font-semibold tracking-[0.1em] uppercase opacity-60">
+                                Product {String(index + 1).padStart(2, '0')}
+                                {product.id > 0 ? ` · ID ${product.id}` : ' · New'}
+                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <label className="mr-1 inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold">
+                                  <input
+                                    type="checkbox"
+                                    checked={product.featured}
+                                    onChange={(e) => patch({ featured: e.target.checked })}
+                                  />
+                                  Show on home
+                                </label>
+                                <button
+                                  type="button"
+                                  onClick={() => move(-1)}
+                                  disabled={index === 0}
+                                  aria-label="Move product up"
+                                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-slate-300/60 disabled:opacity-30 dark:border-white/15"
+                                >
+                                  <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => move(1)}
+                                  disabled={index === productsForm.length - 1}
+                                  aria-label="Move product down"
+                                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-slate-300/60 disabled:opacity-30 dark:border-white/15"
+                                >
+                                  <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setProductsForm((prev) => prev.filter((_, i) => i !== index))
+                                  }
+                                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-red-500/30 px-2.5 text-[11px] font-semibold text-red-500"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>Remove</span>
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="grid gap-3 sm:grid-cols-2">
+                              <label className="block text-xs font-semibold">
+                                Name
+                                <input
+                                  value={product.name}
+                                  onChange={(e) => patch({ name: e.target.value })}
+                                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                                />
+                              </label>
+                              <label className="block text-xs font-semibold">
+                                Status
+                                <input
+                                  value={product.status}
+                                  onChange={(e) => patch({ status: e.target.value })}
+                                  placeholder="Live / Coming Soon"
+                                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                                />
+                              </label>
+                              <label className="block text-xs font-semibold">
+                                Category
+                                <input
+                                  value={product.category}
+                                  onChange={(e) => patch({ category: e.target.value })}
+                                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                                />
+                              </label>
+                              <label className="block text-xs font-semibold">
+                                Access model
+                                <input
+                                  value={product.accessModel}
+                                  onChange={(e) => patch({ accessModel: e.target.value })}
+                                  placeholder="Subscription"
+                                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                                />
+                              </label>
+                              <label className="block text-xs font-semibold sm:col-span-2">
+                                Tagline
+                                <input
+                                  value={product.tagline}
+                                  onChange={(e) => patch({ tagline: e.target.value })}
+                                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                                />
+                              </label>
+                              <label className="block text-xs font-semibold sm:col-span-2">
+                                Description
+                                <textarea
+                                  rows={3}
+                                  value={product.description}
+                                  onChange={(e) => patch({ description: e.target.value })}
+                                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                                />
+                              </label>
+                              <label className="block text-xs font-semibold">
+                                Live URL (product site / app link)
+                                <input
+                                  value={product.liveUrl}
+                                  onChange={(e) => patch({ liveUrl: e.target.value })}
+                                  placeholder="https://your-product-site.com"
+                                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                                />
+                              </label>
+                              <label className="block text-xs font-semibold">
+                                Pricing label
+                                <input
+                                  value={product.pricingLabel}
+                                  onChange={(e) => patch({ pricingLabel: e.target.value })}
+                                  placeholder="Subscription plans available"
+                                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                                />
+                              </label>
+                              <label className="block text-xs font-semibold sm:col-span-2">
+                                Highlights (one per line)
+                                <textarea
+                                  rows={3}
+                                  value={product.highlights.join('\n')}
+                                  onChange={(e) =>
+                                    patch({ highlights: e.target.value.split('\n') })
+                                  }
+                                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                                />
+                              </label>
+                              <label className="block text-xs font-semibold">
+                                Slug (optional)
+                                <input
+                                  value={product.slug}
+                                  onChange={(e) => patch({ slug: e.target.value })}
+                                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                                />
+                              </label>
+                              <label className="block text-xs font-semibold">
+                                Accent color
+                                <div className="mt-1 flex items-center gap-2">
+                                  <input
+                                    type="color"
+                                    value={
+                                      /^#[0-9a-fA-F]{6}$/.test(product.accentColor)
+                                        ? product.accentColor
+                                        : '#0F766E'
+                                    }
+                                    onChange={(e) => patch({ accentColor: e.target.value })}
+                                    className="h-9 w-12 cursor-pointer rounded-lg border border-transparent bg-transparent"
+                                  />
+                                  <input
+                                    value={product.accentColor}
+                                    onChange={(e) => patch({ accentColor: e.target.value })}
+                                    className={`w-full rounded-xl border px-3 py-2 font-mono text-sm ${inputSurface}`}
+                                  />
+                                </div>
+                              </label>
+                            </div>
+                          </div>
+                        );
+                      })}
+
+                      <button
+                        type="button"
+                        onClick={handleSaveProducts}
+                        disabled={saving}
+                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                      >
+                        <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{saving ? 'Saving...' : 'Save Products'}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* ─── 7B. NAVBAR & HERO TILES TAB ────────────────────────── */}
+                {activeTab === 'sitechrome' && (
+                  <div className="space-y-5">
+                    <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
+                      <div>
+                        <h2 className="font-mono text-xs font-bold uppercase">
+                          Navbar · Brand, Links &amp; Contact Button
+                        </h2>
+                        <p className={`mt-1 text-xs ${portalDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                          Links are stored in the navbar menu (database). Desktop shows all
+                          links; tick “Mobile only” to keep a link inside the phone menu only.
+                        </p>
+                      </div>
+
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <label className="block text-xs font-semibold">
+                          Brand name
+                          <input
+                            value={navbarForm.brandName}
+                            onChange={(e) =>
+                              setNavbarForm({ ...navbarForm, brandName: e.target.value })
+                            }
+                            className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                          />
+                        </label>
+                        <label className="block text-xs font-semibold">
+                          Contact button label
+                          <input
+                            value={navbarForm.ctaLabel}
+                            onChange={(e) =>
+                              setNavbarForm({ ...navbarForm, ctaLabel: e.target.value })
+                            }
+                            className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                          />
+                        </label>
+                      </div>
+
+                      <div className="space-y-2.5">
+                        <div className="font-mono text-[10px] font-semibold tracking-[0.1em] uppercase opacity-60">
+                          Navigation links
+                        </div>
+                        {navbarForm.links.map((link, index) => {
+                          const known = NAV_HREF_OPTIONS.some((option) => option.value === link.href);
+                          const patch = (partial: Partial<SiteNavLink>) =>
+                            setNavbarForm((prev) => ({
+                              ...prev,
+                              links: prev.links.map((item, i) =>
+                                i === index ? { ...item, ...partial } : item,
+                              ),
+                            }));
+                          const move = (delta: -1 | 1) =>
+                            setNavbarForm((prev) => {
+                              const target = index + delta;
+                              if (target < 0 || target >= prev.links.length) return prev;
+                              const next = [...prev.links];
+                              [next[index], next[target]] = [next[target], next[index]];
+                              return { ...prev, links: next };
+                            });
+                          return (
+                            <div
+                              key={`${link.id}-${index}`}
+                              className={`grid gap-2 rounded-xl border p-2.5 sm:grid-cols-12 sm:items-center ${inputSurface}`}
+                            >
+                              <input
+                                aria-label="Link label"
+                                value={link.label}
+                                onChange={(e) => patch({ label: e.target.value })}
+                                placeholder="Label"
+                                className={`rounded-lg border px-2.5 py-1.5 text-xs sm:col-span-3 ${inputSurface}`}
+                              />
+                              <select
+                                aria-label="Link destination"
+                                value={known ? link.href : 'custom'}
+                                onChange={(e) =>
+                                  patch({
+                                    href: e.target.value === 'custom' ? '' : e.target.value,
+                                  })
+                                }
+                                className={`rounded-lg border px-2 py-1.5 text-xs sm:col-span-4 ${inputSurface}`}
+                              >
+                                {NAV_HREF_OPTIONS.map((option) => (
+                                  <option key={option.value} value={option.value}>
+                                    {option.label}
+                                  </option>
+                                ))}
+                                <option value="custom">Custom external URL…</option>
+                              </select>
+                              {!known && (
+                                <input
+                                  aria-label="Custom URL"
+                                  value={link.href}
+                                  onChange={(e) => patch({ href: e.target.value })}
+                                  placeholder="https://example.com"
+                                  className={`rounded-lg border px-2.5 py-1.5 text-xs sm:col-span-5 ${inputSurface}`}
+                                />
+                              )}
+                              <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold sm:col-span-2">
+                                <input
+                                  type="checkbox"
+                                  checked={link.mobileOnly}
+                                  onChange={(e) => patch({ mobileOnly: e.target.checked })}
+                                />
+                                Mobile only
+                              </label>
+                              <div className="flex items-center gap-1 sm:col-span-3 sm:justify-end">
+                                <button
+                                  type="button"
+                                  onClick={() => move(-1)}
+                                  disabled={index === 0}
+                                  aria-label="Move link up"
+                                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-slate-300/60 disabled:opacity-30 dark:border-white/15"
+                                >
+                                  <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => move(1)}
+                                  disabled={index === navbarForm.links.length - 1}
+                                  aria-label="Move link down"
+                                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-slate-300/60 disabled:opacity-30 dark:border-white/15"
+                                >
+                                  <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setNavbarForm((prev) => ({
+                                      ...prev,
+                                      links: prev.links.filter((_, i) => i !== index),
+                                    }))
+                                  }
+                                  aria-label="Remove link"
+                                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-red-500/30 text-red-500"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setNavbarForm((prev) => ({
+                              ...prev,
+                              links: [
+                                ...prev.links,
+                                {
+                                  id: `new-${Date.now().toString(36)}`,
+                                  label: 'New Link',
+                                  href: '/',
+                                  mobileOnly: false,
+                                },
+                              ],
+                            }))
+                          }
+                          className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border border-teal-500/40 bg-teal-500/10 px-3 py-1.5 text-xs font-semibold text-teal-700 dark:text-teal-300"
+                        >
+                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Add Link</span>
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleSaveNavbar}
+                        disabled={saving}
+                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                      >
+                        <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{saving ? 'Saving...' : 'Save Navbar'}</span>
+                      </button>
+                    </div>
+
+                    <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
+                      <div>
+                        <h2 className="font-mono text-xs font-bold uppercase">
+                          Hero Hanging Tiles
+                        </h2>
+                        <p className={`mt-1 text-xs ${portalDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                          Turn the rope tiles on or off, and pick the icon for each tile.
+                        </p>
+                      </div>
+
+                      <label className={`flex cursor-pointer items-center gap-2 rounded-xl border p-3 text-xs font-semibold ${inputSurface}`}>
+                        <input
+                          type="checkbox"
+                          checked={tilesForm.enabled}
+                          onChange={(e) =>
+                            setTilesForm({ ...tilesForm, enabled: e.target.checked })
+                          }
+                        />
+                        Show hanging tiles in the hero
+                      </label>
+
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                        {TILE_SLOTS.map((slot, index) => {
+                          const iconKey = tilesForm.icons[slot.id] || slot.defaultIcon;
+                          const Icon = TILE_ICONS[iconKey] || TILE_ICONS[slot.defaultIcon];
+                          return (
+                            <div
+                              key={slot.id}
+                              className={`flex items-center gap-3 rounded-xl border p-2.5 ${inputSurface}`}
+                            >
+                              <span
+                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-300/60 bg-white/60 dark:border-white/15 dark:bg-white/5"
+                                style={{ color: slot.accent }}
+                              >
+                                {Icon ? <Icon className="h-4 w-4" aria-hidden="true" /> : null}
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <div className="font-mono text-[10px] tracking-[0.08em] uppercase opacity-60">
+                                  Tile {String(index + 1).padStart(2, '0')} · {slot.id}
+                                </div>
+                                <select
+                                  aria-label={`Icon for tile ${index + 1}`}
+                                  value={iconKey}
+                                  onChange={(e) =>
+                                    setTilesForm({
+                                      ...tilesForm,
+                                      icons: { ...tilesForm.icons, [slot.id]: e.target.value },
+                                    })
+                                  }
+                                  className={`mt-1 w-full rounded-lg border px-2 py-1.5 text-xs ${inputSurface}`}
+                                >
+                                  {TILE_ICON_OPTIONS.map((option) => (
+                                    <option key={option.key} value={option.key}>
+                                      {option.label}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleSaveHangingTiles}
+                        disabled={saving}
+                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                      >
+                        <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{saving ? 'Saving...' : 'Save Hero Tiles'}</span>
+                      </button>
+                    </div>
                   </div>
                 )}
 

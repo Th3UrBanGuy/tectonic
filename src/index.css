@@ -158,3 +158,482 @@ iframe.goog-te-banner-frame,
 body {
   top: 0 !important;
 }
+
+/* ─────────────────────────────────────────────────────────────────────────
+   Floating "notch" navbar (style adapted from alphenex.com)
+   ───────────────────────────────────────────────────────────────────────── */
+:root {
+  --notch-ink: #080809;
+}
+
+.notch-lockup {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  color: #f5f5f7;
+  text-decoration: none;
+}
+.notch-lockup > img {
+  display: block;
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  border-radius: 7px;
+  filter: invert(1) contrast(1.1);
+}
+.notch-lockup > span {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: -0.025em;
+}
+
+.notch-shell {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 80;
+  display: flex;
+  justify-content: center;
+  padding: 0 24px;
+  pointer-events: none;
+}
+.notch-header {
+  position: relative;
+  isolation: isolate;
+  width: min(920px, calc(100vw - 80px));
+  color: #f5f5f7;
+  pointer-events: auto;
+}
+.notch-surface {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: -1;
+  border-radius: 0 0 26px 26px;
+  background: var(--notch-ink);
+  box-shadow: 0 10px 28px -16px #05050970, inset 0 -1px #ffffff12;
+}
+.notch-surface::before,
+.notch-surface::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+}
+.notch-surface::before {
+  left: -22px;
+  background: radial-gradient(circle at 0 100%, transparent 22px, var(--notch-ink) 22.5px);
+}
+.notch-surface::after {
+  right: -22px;
+  background: radial-gradient(circle at 100% 100%, transparent 22px, var(--notch-ink) 22.5px);
+}
+.notch-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  height: 52px;
+  padding: 0 20px;
+  overflow: hidden;
+}
+.notch-brand {
+  position: absolute;
+  top: 50%;
+  left: 20px;
+  z-index: 2;
+  transform: translateY(-50%);
+  border-radius: 8px;
+}
+.notch-primary {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 118px;
+  max-width: 600px;
+}
+.notch-nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 16px;
+}
+.notch-nav-item > a {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 12px;
+  color: #b5b5bc;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.notch-nav-item > a[aria-current='page'],
+.notch-nav-item:hover > a,
+.notch-nav-item:focus-within > a {
+  color: #fff;
+}
+.notch-nav-highlight {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 999px;
+  background: #242427;
+  box-shadow: inset 0 1px #ffffff09;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+  pointer-events: none;
+}
+.notch-nav-item:hover .notch-nav-highlight,
+.notch-nav-item:focus-within .notch-nav-highlight {
+  opacity: 1;
+}
+.notch-header svg {
+  flex: none;
+}
+.notch-book {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid #ffffffd9;
+  border-radius: 999px;
+  background: #f5f5f7;
+  color: #111114;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.notch-book--desktop {
+  max-width: 180px;
+}
+.notch-toggle {
+  display: none;
+}
+.notch-desktop-panel,
+.notch-mobile-panel {
+  overflow: hidden;
+}
+.notch-mobile-panel,
+.notch-scrim {
+  display: none;
+}
+.notch-header :is(a, button):focus-visible {
+  outline: 2px solid #63c9f1;
+  outline-offset: 3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .notch-nav-item > a {
+    transition: color 0.18s;
+  }
+  .notch-book {
+    transition: background 0.2s, box-shadow 0.2s;
+  }
+  .notch-book:hover {
+    background: #fff;
+    box-shadow: 0 0 0 4px #ffffff0c;
+  }
+}
+@media (max-width: 1023px) {
+  .notch-shell {
+    top: 0;
+    padding: 0 16px;
+  }
+  .notch-header {
+    width: 210px;
+    transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .notch-shell.is-open .notch-header {
+    width: min(400px, calc(100vw - 32px));
+  }
+  .notch-surface {
+    border-radius: 0 0 22px 22px;
+  }
+  .notch-surface::before,
+  .notch-surface::after {
+    width: 16px;
+    height: 16px;
+  }
+  .notch-surface::before {
+    left: -16px;
+    background: radial-gradient(circle at 0 100%, transparent 16px, var(--notch-ink) 16.5px);
+  }
+  .notch-surface::after {
+    right: -16px;
+    background: radial-gradient(circle at 100% 100%, transparent 16px, var(--notch-ink) 16.5px);
+  }
+  .notch-bar {
+    height: 48px;
+    padding: 0 6px 0 18px;
+    gap: 8px;
+  }
+  .notch-header :is(a, button):focus-visible {
+    outline-offset: -2px;
+  }
+  .notch-brand {
+    position: static;
+    transform: none;
+    margin-right: auto;
+  }
+  .notch-primary,
+  .notch-book--desktop {
+    display: none;
+  }
+  .notch-toggle {
+    display: flex;
+    position: relative;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 14px;
+    background: none;
+    color: #fff;
+    cursor: pointer;
+  }
+  .notch-toggle > span {
+    display: block;
+    flex: none;
+    width: 20px;
+    height: 2px;
+    border-radius: 1px;
+    background: currentColor;
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .notch-shell.is-open .notch-toggle > span:first-child {
+    transform: translateY(4px) rotate(45deg);
+  }
+  .notch-shell.is-open .notch-toggle > span:last-child {
+    transform: translateY(-4px) rotate(-45deg);
+  }
+  .notch-toggle:active {
+    background: #ffffff12;
+  }
+  .notch-mobile-panel {
+    display: flex;
+    justify-content: center;
+  }
+  .notch-shell.is-open .notch-surface {
+    border-radius: 0 0 26px 26px;
+  }
+  .notch-mobile-panel__scroll {
+    flex: none;
+    width: min(400px, calc(100vw - 32px));
+    max-height: calc(100dvh - 76px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 9px 16px 19px;
+    scrollbar-width: thin;
+    scrollbar-color: #3f3f46 transparent;
+  }
+  .notch-mobile-links {
+    padding-top: 2px;
+  }
+  .notch-mobile-links > div > a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 49px;
+    width: 100%;
+    padding: 12px 13px;
+    border: 0;
+    border-radius: 12px;
+    color: #b5b5bd;
+    background: none;
+    text-decoration: none;
+    text-align: left;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .notch-mobile-links > div > a > svg {
+    color: #5f5f6c;
+  }
+  .notch-mobile-links > div > a[aria-current='page'] {
+    color: #fff;
+    background: #202024;
+  }
+  .notch-mobile-links > div > a:active {
+    color: #fff;
+    background: #29292e;
+  }
+  .notch-book--mobile {
+    display: flex;
+    min-height: 45px;
+    margin: 16px 7px 2px;
+    border-radius: 13px;
+    font-size: 13px;
+  }
+  .notch-mobile-caption {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 16px;
+    color: #666671;
+    font-size: 9px;
+    letter-spacing: 0.06em;
+  }
+  .notch-mobile-caption i {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: #279ac8;
+  }
+  .notch-scrim {
+    position: fixed;
+    display: block;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 100dvh;
+    border: 0;
+    background: #0b142b26;
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+    pointer-events: auto;
+    cursor: default;
+    z-index: -2;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notch-header,
+  .notch-toggle > span {
+    transition: none !important;
+  }
+}
+@media (max-width: 374px) {
+  .notch-mobile-links > div > a {
+    min-height: 46px;
+    font-size: 13px;
+  }
+  .notch-mobile-panel__scroll {
+    padding-inline: 12px;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────
+   Hanging tiles on ropes (adapted from alphenex.com)
+   ───────────────────────────────────────────────────────────────────────── */
+.tc-hang {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+.tc-hang__ropes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.tc-hang__ropes path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--tc-ink) 32%, transparent);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.tc-hang__tile {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  cursor: grab;
+  pointer-events: auto;
+  transform-origin: 50% 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  will-change: transform;
+}
+.tc-hang__tile:active {
+  cursor: grabbing;
+}
+.tc-hang__tile.is-held {
+  z-index: 5;
+}
+.tc-hang__tile > svg {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 12px 14px rgba(17, 20, 24, 0.22));
+  transition: filter 0.35s ease;
+}
+.tc-hang__tile.is-held > svg {
+  filter: drop-shadow(0 26px 22px rgba(17, 20, 24, 0.3));
+}
+.tc-hang__tile--framed {
+  border-radius: 28%;
+  background: linear-gradient(160deg, #fff, #f1f2f4);
+  box-shadow: inset 0 2px 3px #fff, inset 0 -5px 10px rgba(17, 20, 24, 0.07),
+    0 16px 28px -14px rgba(17, 20, 24, 0.35);
+}
+.tc-hang__tile--framed > svg {
+  width: 54%;
+  height: 54%;
+  filter: none;
+}
+.tc-hang__tile--framed:hover > svg {
+  filter: brightness(1.08) saturate(1.1);
+}
+.tc-hang__tile--framed.tc-hang__tile--wide > svg {
+  width: 72%;
+  height: 72%;
+}
+.tc-hang__tile--framed.is-held > svg {
+  filter: none;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────
+   Faded bottom brand wordmark (style adapted from alphenex.com)
+   ───────────────────────────────────────────────────────────────────────── */
+.tc-footer-wordmark {
+  margin-top: clamp(24px, 4vw, 48px);
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: clamp(4.2rem, 21.5vw, 19rem);
+  line-height: 0.82;
+  letter-spacing: -0.055em;
+  text-align: center;
+  white-space: nowrap;
+  user-select: none;
+  pointer-events: none;
+  color: transparent;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--tc-ink) 22%, transparent) 8%,
+    color-mix(in srgb, var(--tc-ink) 4%, transparent) 92%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+}

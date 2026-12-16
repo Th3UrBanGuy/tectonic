@@ -11,6 +11,8 @@ import type { CompanyMember, CompanyPillar } from '../src/data/companyData.js';
 import type { CustomButtonSpec } from '../src/types/customButton.js';
 import type { SpotlightCategory, SpotlightEmbed, SpotlightPost } from '../src/types/spotlight.js';
 import { DEFAULT_SPOTLIGHT_POSTS } from '../src/data/spotlightData.js';
+import type { HangingTilesConfig, NavbarConfig, SiteProduct } from '../src/types/siteContent.js';
+import { DEFAULT_HANGING_TILES_CONFIG } from '../src/data/siteContentData.js';
 
 const PROJECT_PALETTES: {
   sheetBg: string;
@@ -188,6 +190,45 @@ export interface DbBootstrapPayload {
     topBarText: string;
   };
   spotlight: SpotlightPost[];
+  products: SiteProduct[];
+  navbar?: NavbarConfig;
+  hangingTiles?: HangingTilesConfig;
+}
+
+let siteContentSeeded: Promise<void> | null = null;
+
+/**
+ * Make sure the admin-editable home content (products, navbar, hanging tiles)
+ * exists in site_settings. Existing rows are never overwritten.
+ */
+async function ensureSiteContentSeeded(): Promise<void> {
+  if (siteContentSeeded) return siteContentSeeded;
+  siteContentSeeded = (async () => {
+    const defaults: [string, string, string][] = [
+      [
+        'navbar_config',
+        JSON.stringify({ brandName: 'Tectonic', ctaLabel: 'Contact' }),
+        'Navbar brand name and contact button label (links live in menus/menu_items)',
+      ],
+      [
+        'hanging_tiles_config',
+        JSON.stringify(DEFAULT_HANGING_TILES_CONFIG),
+        'Hero hanging tiles on/off switch and per-tile icon choice',
+      ],
+    ];
+    for (const [key, value, description] of defaults) {
+      await pool.query(
+        `INSERT INTO public.site_settings (key, value, type, description)
+         SELECT $1, $2, 'json', $3
+         WHERE NOT EXISTS (SELECT 1 FROM public.site_settings WHERE key = $1)`,
+        [key, value, description],
+      );
+    }
+  })().catch((err) => {
+    siteContentSeeded = null;
+    throw err;
+  });
+  return siteContentSeeded;
 }
 
 let spotlightTableReady: Promise<void> | null = null;
@@ -267,8 +308,60 @@ export function mapSpotlightRow(row: Record<string, unknown>): SpotlightPost {
   };
 }
 
+export function mapProductRow(row: Record<string, unknown>): SiteProduct {
+  const rawHighlights = Array.isArray(row.highlights) ? (row.highlights as unknown[]) : [];
+  return {
+    id: Number(row.id || 0),
+    slug: String(row.slug || ''),
+    name: String(row.name || ''),
+    tagline: String(row.tagline || ''),
+    description: String(row.description || ''),
+    category: String(row.category || ''),
+    accessModel: String(row.access_model || 'Subscription'),
+    status: String(row.status || 'Live'),
+    liveUrl: row.live_url ? String(row.live_url) : '',
+    pricingLabel: String(row.pricing_label || ''),
+    highlights: rawHighlights.map(String).filter(Boolean),
+    accentColor: /^#[0-9a-fA-F]{3,8}$/.test(String(row.accent_color || '')) ? String(row.accent_color) : '#0F766E',
+    featured: row.featured !== false,
+    orderIndex: Number(row.order_index || 0),
+  };
+}
+
+export const PRODUCT_SELECT_COLUMNS =
+  'id, slug, name, tagline, description, category, access_model, status, live_url, pricing_label, highlights, accent_color, featured, order_index';
+
+/** Navbar links come from menus/menu_items (navbar_main); brand and CTA from site_settings.navbar_config. */
+export async function fetchNavbarConfig(): Promise<NavbarConfig | undefined> {
+  const [menuRes, settingRes] = await Promise.all([
+    pool.query(
+      `SELECT mi.id, mi.label, mi.path, mi.icon_name
+       FROM public.menus m
+       JOIN public.menu_items mi ON mi.menu_id = m.id
+       WHERE m.location_slug = 'navbar_main'
+       ORDER BY mi.order_index ASC, mi.id ASC`,
+    ),
+    pool.query(`SELECT value FROM public.site_settings WHERE key = 'navbar_config' LIMIT 1`),
+  ]);
+  const cfg = safeJsonParse<{ brandName?: string; ctaLabel?: string }>(settingRes.rows[0]?.value);
+  const links = menuRes.rows.map((row) => ({
+    id: String(row.id),
+    label: String(row.label || ''),
+    href: String(row.path || ''),
+    mobileOnly: String(row.icon_name || '') === 'mobile-only',
+  }));
+  const validLinks = links.filter((link) => link.label && link.href);
+  if (validLinks.length === 0) return undefined;
+  return {
+    brandName: cfg?.brandName || 'Tectonic',
+    ctaLabel: cfg?.ctaLabel || 'Contact',
+    links: validLinks,
+  };
+}
+
 export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
   await ensureSpotlightTable();
+  await ensureSiteContentSeeded();
   const [
     projectsRes,
     wingsRes,
@@ -280,6 +373,8 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
     industriesRes,
     roadmapRes,
     spotlightRes,
+    productsRes,
+    navbar,
   ] = await Promise.all([
     pool.query(
       `SELECT id, title, slug, category, client_name, challenge_desc, solution_desc, impact_desc, approach_desc, image_url, completion_date, updated_at, results_metrics
@@ -329,6 +424,12 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
        FROM public.spotlight_posts
        ORDER BY featured DESC, published_date DESC, id DESC`,
     ),
+    pool.query(
+      `SELECT ${PRODUCT_SELECT_COLUMNS}
+       FROM public.products
+       ORDER BY order_index ASC, id ASC`,
+    ),
+    fetchNavbarConfig(),
   ]);
 
   const settingsMap = new Map<string, string>();
@@ -357,6 +458,12 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
 
   const clientProfiles =
     safeJsonParse<Record<string, ClientProfileDetail>>(settingsMap.get('clients_profiles')) || {};
+
+  const products: SiteProduct[] = productsRes.rows.map((row) =>
+    mapProductRow(row as Record<string, unknown>),
+  );
+  const hangingTiles =
+    safeJsonParse<HangingTilesConfig>(settingsMap.get('hanging_tiles_config')) || undefined;
 
   // 1. Map projects
   const projects: TectonicProject[] = projectsRes.rows.map((row, idx) => {
@@ -671,6 +778,9 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
       };
     })(),
     spotlight: spotlightRes.rows.map((r) => mapSpotlightRow(r as Record<string, unknown>)),
+    products,
+    navbar,
+    hangingTiles,
   };
 }
 

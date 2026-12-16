@@ -5,19 +5,19 @@
   "rewrites": [
     {
       "source": "/robots.txt",
-      "destination": "/api/index.ts"
+      "destination": "/api"
     },
     {
       "source": "/sitemap.xml",
-      "destination": "/api/index.ts"
+      "destination": "/api"
     },
     {
       "source": "/llms.txt",
-      "destination": "/api/index.ts"
+      "destination": "/api"
     },
     {
       "source": "/llms-full.txt",
-      "destination": "/api/index.ts"
+      "destination": "/api"
     },
     {
       "source": "/(projects|clients|wings|spotlight|company|internship|contact)?",
@@ -28,7 +28,7 @@
           "value": "(?i).*(GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-Web|anthropic-ai|PerplexityBot|Perplexity-User|Google-Extended|Googlebot|Bingbot|Applebot|DuckAssistBot|Meta-ExternalAgent|YouBot|cohere-ai|CCBot|Bytespider|Amazonbot|facebookexternalhit|LinkedInBot|Twitterbot|Slackbot).*"
         }
       ],
-      "destination": "/api/index.ts?__ai_render=1"
+      "destination": "/api?__ai_render=1"
     },
     {
       "source": "/(projects|clients|wings|spotlight|company|internship|contact)?",
@@ -39,11 +39,11 @@
           "value": ".*text/markdown.*"
         }
       ],
-      "destination": "/api/index.ts?__ai_render=1"
+      "destination": "/api?__ai_render=1"
     },
     {
       "source": "/api/(.*)",
-      "destination": "/api/index.ts"
+      "destination": "/api"
     },
     {
       "source": "/((?!api/).*)",
