@@ -11,7 +11,7 @@ import type { CompanyMember, CompanyPillar } from '../src/data/companyData.js';
 import type { CustomButtonSpec } from '../src/types/customButton.js';
 import type { SpotlightCategory, SpotlightEmbed, SpotlightPost } from '../src/types/spotlight.js';
 import { DEFAULT_SPOTLIGHT_POSTS } from '../src/data/spotlightData.js';
-import type { HangingTilesConfig, NavbarConfig, SiteProduct } from '../src/types/siteContent.js';
+import type { CustomScriptConfig, HangingTilesConfig, NavbarConfig, SiteProduct } from '../src/types/siteContent.js';
 import { DEFAULT_HANGING_TILES_CONFIG } from '../src/data/siteContentData.js';
 
 const PROJECT_PALETTES: {
@@ -193,6 +193,7 @@ export interface DbBootstrapPayload {
   products: SiteProduct[];
   navbar?: NavbarConfig;
   hangingTiles?: HangingTilesConfig;
+  customScript?: CustomScriptConfig;
 }
 
 let siteContentSeeded: Promise<void> | null = null;
@@ -464,6 +465,14 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
   );
   const hangingTiles =
     safeJsonParse<HangingTilesConfig>(settingsMap.get('hanging_tiles_config')) || undefined;
+  const rawCustomScript = safeJsonParse<CustomScriptConfig>(
+    settingsMap.get('custom_script_config'),
+  );
+  // Only ship the snippet to visitors while it is switched on.
+  const customScript: CustomScriptConfig =
+    rawCustomScript?.enabled && typeof rawCustomScript.code === 'string' && rawCustomScript.code.trim()
+      ? { enabled: true, code: rawCustomScript.code.slice(0, 20000) }
+      : { enabled: false, code: '' };
 
   // 1. Map projects
   const projects: TectonicProject[] = projectsRes.rows.map((row, idx) => {
@@ -781,6 +790,7 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
     products,
     navbar,
     hangingTiles,
+    customScript,
   };
 }
 

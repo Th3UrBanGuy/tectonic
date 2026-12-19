@@ -51,8 +51,9 @@ import { InternWorkspace } from './InternWorkspace';
 import { AdminAccountCenter } from './AdminAccountCenter';
 import { useSiteData } from '../context/SiteDataContext';
 import type { CustomButtonSpec } from '../types/customButton';
-import type { HangingTilesConfig, NavbarConfig, SiteNavLink, SiteProduct } from '../types/siteContent';
+import type { CustomScriptConfig, HangingTilesConfig, NavbarConfig, SiteNavLink, SiteProduct } from '../types/siteContent';
 import {
+  DEFAULT_CUSTOM_SCRIPT_CONFIG,
   DEFAULT_HANGING_TILES_CONFIG,
   DEFAULT_NAVBAR_CONFIG,
   NAV_HREF_OPTIONS,
@@ -255,6 +256,8 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
   const [productsForm, setProductsForm] = useState<SiteProduct[]>([]);
   const [navbarForm, setNavbarForm] = useState<NavbarConfig>(DEFAULT_NAVBAR_CONFIG);
   const [tilesForm, setTilesForm] = useState<HangingTilesConfig>(DEFAULT_HANGING_TILES_CONFIG);
+  const [customScriptForm, setCustomScriptForm] =
+    useState<CustomScriptConfig>(DEFAULT_CUSTOM_SCRIPT_CONFIG);
 
   const [themeForm, setThemeForm] = useState<{
     presetId: string;
@@ -381,6 +384,14 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
               },
             }
           : DEFAULT_HANGING_TILES_CONFIG,
+      );
+      setCustomScriptForm(
+        d.customScript && typeof d.customScript === 'object'
+          ? {
+              enabled: d.customScript.enabled === true,
+              code: typeof d.customScript.code === 'string' ? d.customScript.code : '',
+            }
+          : DEFAULT_CUSTOM_SCRIPT_CONFIG,
       );
     } finally {
       setLoadingData(false);
@@ -757,6 +768,32 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
     }
   };
 
+  const handleSaveCustomScript = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch('/api/admin/settings/custom-script', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(customScriptForm),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.ok) {
+        if (json.customScript) setCustomScriptForm(json.customScript as CustomScriptConfig);
+        notify(
+          customScriptForm.enabled
+            ? 'Custom script saved and ON'
+            : 'Custom script saved (OFF)',
+        );
+        await refresh();
+      } else {
+        notify('Could not save custom script');
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleUpdateContactStatus = async (id: number, status: 'New' | 'Reviewed' | 'Archived') => {
     const res = await fetch(`/api/admin/contacts/${id}`, {
       method: 'PATCH',
@@ -1119,7 +1156,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
       dotColor: 'bg-emerald-400',
       items: [
         { id: 'settings', label: 'Hero & Copy', icon: Sparkles },
-        { id: 'sitechrome', label: 'Navbar & Hero Tiles', icon: Menu },
+        { id: 'sitechrome', label: 'Navbar, Tiles & Script', icon: Menu },
         { id: 'theme', label: 'Theme & Defaults', icon: Palette },
       ],
     },
@@ -1142,7 +1179,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
     'account-management': { title: 'Account Management', icon: Shield },
     settings: { title: 'Hero & Copy', icon: Sparkles },
     products: { title: 'Products', icon: ShoppingBag },
-    sitechrome: { title: 'Navbar & Hero Tiles', icon: Menu },
+    sitechrome: { title: 'Navbar, Tiles & Script', icon: Menu },
     theme: { title: 'Primary Theme & Defaults', icon: Palette },
     accounts: { title: 'My Account & Biometrics', icon: Fingerprint },
   };
@@ -3133,6 +3170,66 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                       >
                         <Save className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{saving ? 'Saving...' : 'Save Hero Tiles'}</span>
+                      </button>
+                    </div>
+
+                    <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
+                      <div>
+                        <h2 className="font-mono text-xs font-bold uppercase">
+                          Custom Script (Embed)
+                        </h2>
+                        <p className={`mt-1 text-xs ${portalDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                          Paste an embed snippet — for example the Tectobox chat widget
+                          script tag. It loads on every public page only while the
+                          switch below is ON. The admin portal itself never loads it.
+                        </p>
+                      </div>
+
+                      <label className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 text-xs font-semibold ${inputSurface}`}>
+                        <span>
+                          Custom script is{' '}
+                          <span className={customScriptForm.enabled ? 'text-teal-600 dark:text-teal-300' : 'opacity-60'}>
+                            {customScriptForm.enabled ? 'ON — live on the site' : 'OFF'}
+                          </span>
+                        </span>
+                        <input
+                          type="checkbox"
+                          role="switch"
+                          aria-label="Custom script on or off"
+                          checked={customScriptForm.enabled}
+                          onChange={(e) =>
+                            setCustomScriptForm({ ...customScriptForm, enabled: e.target.checked })
+                          }
+                          className="h-5 w-5 shrink-0 cursor-pointer accent-teal-600"
+                        />
+                      </label>
+
+                      <label className="block text-xs font-semibold">
+                        Embed code
+                        <textarea
+                          rows={4}
+                          spellCheck={false}
+                          placeholder={'<script src="https://box.tect0nic.com/widget.js" data-key="wk_..."></script>'}
+                          value={customScriptForm.code}
+                          onChange={(e) =>
+                            setCustomScriptForm({ ...customScriptForm, code: e.target.value })
+                          }
+                          className={`mt-1 w-full rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`}
+                        />
+                      </label>
+                      <p className={`text-[11px] ${portalDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                        Only paste code from services you trust — it runs in every
+                        visitor's browser while ON.
+                      </p>
+
+                      <button
+                        type="button"
+                        onClick={handleSaveCustomScript}
+                        disabled={saving}
+                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                      >
+                        <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{saving ? 'Saving...' : 'Save Custom Script'}</span>
                       </button>
                     </div>
                   </div>

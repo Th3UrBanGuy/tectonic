@@ -1,4 +1,4 @@
-import type { HangingTilesConfig, NavbarConfig } from '../types/siteContent';
+import type { CustomScriptConfig, HangingTilesConfig, NavbarConfig } from '../types/siteContent';
 
 export const NAV_HREF_OPTIONS: { value: string; label: string }[] = [
   { value: '/', label: 'Home (top)' },
@@ -106,6 +106,11 @@ export const TILE_ICON_OPTIONS: { key: string; label: string }[] = [
   { key: 'network', label: 'Network' },
   { key: 'server', label: 'Server' },
 ];
+
+export const DEFAULT_CUSTOM_SCRIPT_CONFIG: CustomScriptConfig = {
+  enabled: false,
+  code: '',
+};
 
 export const DEFAULT_HANGING_TILES_CONFIG: HangingTilesConfig = {
   enabled: true,

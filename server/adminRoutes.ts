@@ -29,7 +29,7 @@ import {
   TILE_SLOTS,
   isKnownNavHref,
 } from '../src/data/siteContentData.js';
-import type { HangingTilesConfig, NavbarConfig, SiteProduct } from '../src/types/siteContent.js';
+import type { CustomScriptConfig, HangingTilesConfig, NavbarConfig, SiteProduct } from '../src/types/siteContent.js';
 
 export const adminRouter = Router();
 
@@ -344,6 +344,21 @@ adminRouter.get('/admin/overview', requireAdminAuth, async (_req, res, next) => 
       hangingTiles = DEFAULT_HANGING_TILES_CONFIG;
     }
 
+    let customScript: CustomScriptConfig = { enabled: false, code: '' };
+    try {
+      if (settingsMap.custom_script_config) {
+        const parsed = JSON.parse(settingsMap.custom_script_config);
+        if (parsed && typeof parsed === 'object') {
+          customScript = {
+            enabled: parsed.enabled === true,
+            code: typeof parsed.code === 'string' ? parsed.code : '',
+          };
+        }
+      }
+    } catch {
+      customScript = { enabled: false, code: '' };
+    }
+
     res.json({
       ok: true,
       data: {
@@ -364,6 +379,7 @@ adminRouter.get('/admin/overview', requireAdminAuth, async (_req, res, next) => 
         products,
         navbar,
         hangingTiles,
+        customScript,
       },
     });
     // products/navbar come from public.products and menus/menu_items
@@ -934,6 +950,26 @@ adminRouter.put('/admin/settings/hanging-tiles', requireAdminAuth, async (req, r
       'Hero hanging tiles on/off switch and per-tile icon choice',
     );
     res.json({ ok: true, hangingTiles });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Admin-only trusted embed snippet (e.g. Tectobox widget). Stored raw by
+// design: only an authenticated admin can set it, and it is only served to
+// visitors while enabled (see fetchBootstrapData).
+adminRouter.put('/admin/settings/custom-script', requireAdminAuth, async (req, res, next) => {
+  try {
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const code = typeof b.code === 'string' ? b.code.slice(0, 20000) : '';
+    const customScript: CustomScriptConfig = { enabled: b.enabled === true, code };
+    await upsertSiteSetting(
+      'custom_script_config',
+      JSON.stringify(customScript),
+      'json',
+      'Admin custom embed script snippet and on/off switch',
+    );
+    res.json({ ok: true, customScript });
   } catch (err) {
     next(err);
   }

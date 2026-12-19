@@ -15,6 +15,7 @@ import {
   useGoogleSiteTranslator,
 } from './components/LanguageTranslator';
 import { PwaInstallPrompt } from './components/PwaInstallPrompt';
+import { CustomScriptInjector } from './components/CustomScriptInjector';
 import { SiteDataProvider, useSiteData } from './context/SiteDataContext';
 
 const ProductsSection = lazy(() =>
@@ -401,6 +402,7 @@ export default function App() {
           onPrepare={translator.ensureGoogleTranslateScript}
         />
         <PwaInstallPrompt />
+        <CustomScriptInjector />
       </div>
     </MotionConfig>
     </SiteDataProvider>

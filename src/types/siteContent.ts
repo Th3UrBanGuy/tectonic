@@ -33,3 +33,9 @@ export interface HangingTilesConfig {
   enabled: boolean;
   icons: Record<string, string>;
 }
+
+/** Admin-managed custom embed snippet (e.g. a chat widget <script> tag). */
+export interface CustomScriptConfig {
+  enabled: boolean;
+  code: string;
+}

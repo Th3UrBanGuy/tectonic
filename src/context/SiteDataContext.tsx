@@ -17,9 +17,10 @@ import {
 import { CONTACT_HQ } from '../utils/contactForm';
 import type { CustomButtonSpec } from '../types/customButton';
 import type { SpotlightPost } from '../types/spotlight';
-import type { HangingTilesConfig, NavbarConfig, SiteProduct } from '../types/siteContent';
+import type { CustomScriptConfig, HangingTilesConfig, NavbarConfig, SiteProduct } from '../types/siteContent';
 import { DEFAULT_SPOTLIGHT_POSTS } from '../data/spotlightData';
 import {
+  DEFAULT_CUSTOM_SCRIPT_CONFIG,
   DEFAULT_HANGING_TILES_CONFIG,
   DEFAULT_NAVBAR_CONFIG,
 } from '../data/siteContentData';
@@ -72,6 +73,7 @@ export interface SiteDataState {
   products: SiteProduct[];
   navbar: NavbarConfig;
   hangingTiles: HangingTilesConfig;
+  customScript: CustomScriptConfig;
   source: 'fallback' | 'database';
   refresh: () => Promise<void>;
 }
@@ -108,6 +110,7 @@ const INITIAL_SITE_DATA: SiteDataState = {
   products: [],
   navbar: DEFAULT_NAVBAR_CONFIG,
   hangingTiles: DEFAULT_HANGING_TILES_CONFIG,
+  customScript: DEFAULT_CUSTOM_SCRIPT_CONFIG,
   source: 'fallback',
   refresh: async () => {},
 };
@@ -146,6 +149,14 @@ function mergeBootstrap(prev: SiteDataState, data: BootstrapPayload): SiteDataSt
             icons: { ...prev.hangingTiles.icons, ...(data.hangingTiles.icons || {}) },
           }
         : prev.hangingTiles,
+    // Always take the server value so switching it OFF removes the snippet.
+    customScript:
+      data.customScript && typeof data.customScript === 'object'
+        ? {
+            enabled: data.customScript.enabled === true,
+            code: typeof data.customScript.code === 'string' ? data.customScript.code : '',
+          }
+        : DEFAULT_CUSTOM_SCRIPT_CONFIG,
     source: 'database',
   };
 }
