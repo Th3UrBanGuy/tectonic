@@ -526,7 +526,7 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
     return {
       id: slugifyId(row.title || `project-${row.id}`),
       index: indexStr,
-      client: String(row.client_name || 'Techtonic Client'),
+      client: String(row.client_name || 'Tectonic Client'),
       title: String(row.title),
       category,
       year: yearStr,
@@ -545,7 +545,7 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
       artwork: {
         kind: row.image_url ? 'photo' : 'vector',
         src: row.image_url || undefined,
-        alt: `${row.title} — ${row.client_name || 'Techtonic'}`,
+        alt: `${row.title} — ${row.client_name || 'Tectonic'}`,
         bgGradient: palette.bgGradient,
         accent: palette.accent,
         glyphLabel: makeInitials(String(row.title)),
@@ -666,7 +666,7 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
       role: String(row.role).toUpperCase(),
       quote: `“${String(row.bio || '')}”`,
       roleColor: memberColors[idx % memberColors.length],
-      wingFocus: idx % 2 === 0 ? 'Executive & Strategy · Techtonic' : 'Engineering & Delivery · Techtonic',
+      wingFocus: idx % 2 === 0 ? 'Executive & Strategy · Tectonic' : 'Engineering & Delivery · Tectonic',
       bio: String(row.bio || ''),
       imageUrl,
       website,
@@ -719,7 +719,7 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
           'Tectonic unifies software, security, and robotics into a singular evolutionary force.',
         story: companySettings?.content?.mission
           ? `${companySettings.content.mission.text1 || ''} ${companySettings.content.mission.highlight || ''} ${companySettings.content.mission.text2 || ''}`.trim()
-          : 'Every Techtonic innovation is designed to be scalable, secure, and sustainable.',
+          : 'Every Tectonic innovation is designed to be scalable, secure, and sustainable.',
         stats: companySettings?.content?.stats || [
           { label: 'Founded', value: '2025' },
           { label: 'Wings', value: String(wings.length) },

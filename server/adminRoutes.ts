@@ -402,7 +402,7 @@ adminRouter.post('/admin/projects', requireAdminAuth, async (req, res, next) => 
     const maxSlugRes = await pool.query(`SELECT COUNT(*)::int AS cnt FROM public.projects`);
     const nextSlug = sanitizePlainText(b.slug, 40) || String((maxSlugRes.rows[0]?.cnt || 0) + 1);
     const category = sanitizePlainText(b.category, 60) || 'Software';
-    const clientName = sanitizePlainText(b.client_name, 120) || 'Techtonic Client';
+    const clientName = sanitizePlainText(b.client_name, 120) || 'Tectonic Client';
     const challenge = sanitizePlainText(b.challenge_desc, 1500);
     const solution = sanitizePlainText(b.solution_desc, 1500);
     const impact = sanitizePlainText(b.impact_desc, 1500);
@@ -459,7 +459,7 @@ adminRouter.put('/admin/projects/:id', requireAdminAuth, async (req, res, next) 
     }
 
     const category = sanitizePlainText(b.category, 60) || 'Software';
-    const clientName = sanitizePlainText(b.client_name, 120) || 'Techtonic Client';
+    const clientName = sanitizePlainText(b.client_name, 120) || 'Tectonic Client';
     const challenge = sanitizePlainText(b.challenge_desc, 1500);
     const solution = sanitizePlainText(b.solution_desc, 1500);
     const impact = sanitizePlainText(b.impact_desc, 1500);

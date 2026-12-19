@@ -51,6 +51,9 @@ const InternshipPage = lazy(() =>
 const ProjectsPage = lazy(() =>
   import('./components/ProjectsPage').then((m) => ({ default: m.ProjectsPage })),
 );
+const NotFoundPage = lazy(() =>
+  import('./components/NotFoundPage').then((m) => ({ default: m.NotFoundPage })),
+);
 
 function prefetchRoute(page: ActivePage) {
   if (page === 'company') void import('./components/CompanyPage');
@@ -80,7 +83,8 @@ type ActivePage =
   | 'admin'
   | 'internship'
   | 'spotlight'
-  | 'portfolio';
+  | 'portfolio'
+  | 'notfound';
 
 const ANCHOR_TO_PATH: Record<NavAnchor, string> = {
   '#top': '/',
@@ -94,7 +98,8 @@ const HOME_SECTION_PATHS = ['/projects', '/clients', '/wings', '/products'];
 
 function resolvePageFromLocation(): ActivePage {
   if (typeof window === 'undefined') return 'home';
-  const path = window.location.pathname.toLowerCase();
+  const rawPath = window.location.pathname.toLowerCase();
+  const path = rawPath.length > 1 ? rawPath.replace(/\/+$/, '') : rawPath;
   const hash = window.location.hash.toLowerCase();
   if (path === '/admin' || path.startsWith('/admin/') || hash === '#admin') return 'admin';
   if (path === '/internship' || path.startsWith('/internship/') || hash.startsWith('#internship')) {
@@ -108,7 +113,89 @@ function resolvePageFromLocation(): ActivePage {
   }
   if (path === '/company' || hash === '#company') return 'company';
   if (path === '/contact' || hash === '#contact') return 'contact';
-  return 'home';
+  if (path === '/' || HOME_SECTION_PATHS.includes(path)) return 'home';
+  return 'notfound';
+}
+
+interface RouteMeta {
+  title: string;
+  description: string;
+}
+
+const HOME_META: RouteMeta = {
+  title: 'TECTONIC — Software, AI, Robotics & IoT Engineering',
+  description:
+    'TECTONIC is a software, AI, robotics, and IoT engineering company building web platforms, smart automation, and enterprise solutions.',
+};
+
+const ROUTE_META: Record<string, RouteMeta> = {
+  '/projects': {
+    title: 'Projects — TECTONIC',
+    description: 'Selected software, AI, robotics, and IoT projects engineered by TECTONIC.',
+  },
+  '/clients': {
+    title: 'Clients — TECTONIC',
+    description: 'Clients and partners who build with TECTONIC.',
+  },
+  '/wings': {
+    title: 'Wings — TECTONIC',
+    description: 'The engineering wings of TECTONIC: software, robotics, and IoT delivery teams.',
+  },
+  '/products': {
+    title: 'Products — TECTONIC',
+    description: 'Products and platforms built by TECTONIC.',
+  },
+  company: {
+    title: 'Company — TECTONIC',
+    description:
+      'About TECTONIC, a software, AI, robotics, and IoT engineering company based in Chattogram, Bangladesh.',
+  },
+  contact: {
+    title: 'Contact — TECTONIC',
+    description: 'Contact TECTONIC to discuss software, AI, robotics, or IoT engineering work.',
+  },
+  spotlight: {
+    title: 'Spotlight — TECTONIC',
+    description: 'Spotlight stories and updates from TECTONIC.',
+  },
+  portfolio: {
+    title: 'Portfolio — TECTONIC',
+    description: 'Every system TECTONIC has built: the full project portfolio.',
+  },
+  internship: {
+    title: 'Internship — TECTONIC',
+    description: 'Internship program at TECTONIC: apply to learn and build with the team.',
+  },
+  admin: {
+    title: 'Portal — TECTONIC',
+    description: 'TECTONIC portal sign-in.',
+  },
+  notfound: {
+    title: 'Page Not Found — TECTONIC',
+    description: 'The page you are looking for does not exist or may have moved.',
+  },
+};
+
+function routeMetaForLocation(page: ActivePage): RouteMeta {
+  if (page === 'home') {
+    const path = window.location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
+    return ROUTE_META[path] ?? HOME_META;
+  }
+  return ROUTE_META[page] ?? HOME_META;
+}
+
+function applyRouteMeta(page: ActivePage) {
+  if (typeof document === 'undefined') return;
+  const meta = routeMetaForLocation(page);
+  document.title = meta.title;
+  const setMeta = (selector: string, value: string) => {
+    document.querySelector<HTMLMetaElement>(selector)?.setAttribute('content', value);
+  };
+  setMeta('meta[name="description"]', meta.description);
+  setMeta('meta[property="og:title"]', meta.title);
+  setMeta('meta[property="og:description"]', meta.description);
+  setMeta('meta[name="twitter:title"]', meta.title);
+  setMeta('meta[name="twitter:description"]', meta.description);
 }
 
 function ThemeDefaultSync({
@@ -149,15 +236,19 @@ export default function App() {
     const syncFromLocation = () => {
       const next = resolvePageFromLocation();
       setActivePage(next);
+      applyRouteMeta(next);
       if (
         next === 'company' ||
         next === 'contact' ||
         next === 'internship' ||
-        next === 'portfolio'
+        next === 'portfolio' ||
+        next === 'notfound'
       ) {
         window.scrollTo({ top: 0, behavior: 'auto' });
       }
     };
+
+    applyRouteMeta(resolvePageFromLocation());
 
     // Support direct clean paths like /projects, /clients, /wings on initial load
     const initialPath = window.location.pathname.toLowerCase();
@@ -190,6 +281,7 @@ export default function App() {
     if (window.location.pathname !== targetPath || window.location.hash) {
       window.history.pushState(null, '', targetPath);
     }
+    applyRouteMeta(page);
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
@@ -200,6 +292,7 @@ export default function App() {
     if (window.location.pathname !== targetPath || window.location.hash) {
       window.history.pushState(null, '', targetPath);
     }
+    applyRouteMeta('home');
 
     // Lazy home sections can mount a few frames after the page switch,
     // so keep retrying until the target section exists in the DOM.
@@ -277,6 +370,11 @@ export default function App() {
               <ContactPage
                 onNavigateHome={navigateToHome}
                 onNavigateCompany={() => navigateToSubPage('company')}
+              />
+            ) : activePage === 'notfound' ? (
+              <NotFoundPage
+                onNavigateHome={() => navigateToHome('#top')}
+                onNavigateContact={() => navigateToSubPage('contact')}
               />
             ) : (
               <>

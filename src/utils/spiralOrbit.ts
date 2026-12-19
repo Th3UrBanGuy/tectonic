@@ -78,9 +78,6 @@ export function computeSpiralNodeState(input: SpiralGeometryInput): SpiralNodeSt
   const inWordX = Math.abs(x - cx) < wordHalfW;
   const inWordY = y > bounds.topY - (mobile ? 28 : 34) && y < bounds.botY + (mobile ? 24 : 28);
 
-  const inPropX = Math.abs(x - cx) < (mobile ? 165 : 240);
-  const inPropY = y > propositionTop - 16 && y < propositionTop + 118;
-
   const inBottomRightControls = mobile
     ? Math.abs(x - cx) < 160 && y > stageHeight - 104
     : x > stageWidth - 330 && y > stageHeight - 104;
@@ -90,7 +87,6 @@ export function computeSpiralNodeState(input: SpiralGeometryInput): SpiralNodeSt
   let clearance = 1;
   if (
     (inWordX && inWordY) ||
-    (inPropX && inPropY) ||
     inBottomRightControls ||
     inBottomLeftManifesto ||
     inTopHeaderEdge
@@ -98,12 +94,38 @@ export function computeSpiralNodeState(input: SpiralGeometryInput): SpiralNodeSt
     clearance = 0;
   }
 
-  opacity *= clearance;
+  // Tile pill is 92x70 before scale/tilt (see TechStackSpiral); use its
+  // rotated half-extents so edge/proposition checks cover the whole tile,
+  // not just its center.
+  const scaleX = scale * stretch;
+  const tiltRad = (Math.abs(tiltDeg) * Math.PI) / 180;
+  const halfW = 46 * scaleX * Math.cos(tiltRad) + 35 * scale * Math.sin(tiltRad);
+  const halfH = 46 * scaleX * Math.sin(tiltRad) + 35 * scale * Math.cos(tiltRad);
+
+  // Fade out before any part of the tile crosses the stage edge, so a
+  // visible tile is never clipped half-off screen (mobile especially,
+  // where the outer spiral arms reach well past the viewport).
+  const edgeMargin = Math.min(x - halfW, stageWidth - (x + halfW), y - halfH, stageHeight - (y + halfH));
+  const edgeFade = clamp(edgeMargin / 28, 0, 1);
+
+  // Proposition copy is centered, max-w-lg (512px) inside inset-x-6, so
+  // its half-width is min(256, stageWidth / 2 - 24). Fade tiles out as
+  // they approach that box instead of letting them overlap the text.
+  const propHalfW = Math.min(256, stageWidth / 2 - 24);
+  const propGapX = Math.max(0, Math.abs(x - cx) - halfW - propHalfW);
+  const propGapY = Math.max(
+    0,
+    propositionTop - (y + halfH),
+    y - halfH - (propositionTop + 118),
+  );
+  const propFade = clamp(Math.hypot(propGapX, propGapY) / 28, 0, 1);
+
+  opacity *= clearance * edgeFade * propFade;
 
   return {
     x,
     y,
-    scaleX: scale * stretch,
+    scaleX,
     scaleY: scale,
     tiltDeg,
     blurPx,

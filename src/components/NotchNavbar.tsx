@@ -6,7 +6,7 @@ import type { SiteNavLink } from '../types/siteContent';
 
 type NavAnchor = '#top' | '#projects' | '#clients' | '#wings' | '#products';
 type SubPage = 'company' | 'contact' | 'internship' | 'admin' | 'spotlight' | 'portfolio';
-type ActivePage = 'home' | SubPage;
+type ActivePage = 'home' | SubPage | 'notfound';
 
 type ResolvedTarget =
   | { kind: 'home'; anchor: NavAnchor }
