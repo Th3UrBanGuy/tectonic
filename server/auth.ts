@@ -7,7 +7,7 @@ import { pool } from './db.js';
 export const SESSION_COOKIE_NAME = 'tectonic_admin_session';
 const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12 hours
 
-function getAuthSecret(): string {
+export function getAuthSecret(): string {
   return (
     process.env.AUTH_SECRET ||
     process.env.ADMIN_SESSION_SECRET ||

@@ -20,6 +20,7 @@ export type ClientMarkStyle =
   | 'urban';
 
 export interface ClientProfileDetail {
+  name?: string;
   location?: string;
   engagementType?: string;
   companyOverview?: string;
@@ -193,7 +194,11 @@ function toClient(
 ): TectonicClient {
   const key = project.client.trim().toLowerCase();
   const demo = DEMO_CLIENT_PROFILES[key] || {};
-  const dbOverride = overrides?.[key] || overrides?.[project.id] || {};
+  const saved = overrides?.[key] || overrides?.[project.id];
+  const dbOverride = saved || {};
+  // Once admin saves a profile, their values win — including cleared ones.
+  const pick = (savedVal: string | undefined, demoVal: string | undefined, fallback: string) =>
+    saved ? savedVal || '' : demoVal || fallback;
 
   return {
     id: `client-${project.id}`,
@@ -209,13 +214,14 @@ function toClient(
     accent: project.artwork.accent,
     mark: MARK_BY_PROJECT_ID[project.id] ?? 'skyline',
     techStack: project.techStack,
-    location: dbOverride.location || demo.location || 'Global Engagement',
-    engagementType: dbOverride.engagementType || demo.engagementType || `${project.category} Delivery`,
-    companyOverview:
-      dbOverride.companyOverview ||
-      demo.companyOverview ||
+    location: pick(dbOverride.location, demo.location, 'Global Engagement'),
+    engagementType: pick(dbOverride.engagementType, demo.engagementType, `${project.category} Delivery`),
+    companyOverview: pick(
+      dbOverride.companyOverview,
+      demo.companyOverview,
       `${project.client} partnered with Tect0nic to modernize core ${project.category.toLowerCase()} workflows.`,
-    whatWeBuilt: dbOverride.whatWeBuilt || demo.whatWeBuilt || project.architectureNote,
+    ),
+    whatWeBuilt: pick(dbOverride.whatWeBuilt, demo.whatWeBuilt, project.architectureNote),
     deliverables:
       dbOverride.deliverables && dbOverride.deliverables.length > 0
         ? dbOverride.deliverables
@@ -237,8 +243,40 @@ export const CLIENT_SECTOR_FILTERS: ClientSectorGroup[] = [
 export function buildClientsFromProjects(
   projects: TectonicProject[],
   overrides?: Record<string, ClientProfileDetail>,
+  hidden?: string[],
 ): TectonicClient[] {
-  return projects.map((project) => toClient(project, overrides));
+  const hiddenSet = new Set((hidden || []).map((h) => h.trim().toLowerCase()));
+  const fromProjects = projects
+    .filter((project) => !hiddenSet.has(project.client.trim().toLowerCase()))
+    .map((project) => toClient(project, overrides));
+  // Standalone clients added from admin (profile exists, no project yet).
+  const projectKeys = new Set(projects.map((p) => p.client.trim().toLowerCase()));
+  const standalone: TectonicClient[] = Object.entries(overrides || {})
+    .filter(([key, profile]) => !projectKeys.has(key) && !hiddenSet.has(key) && profile?.name)
+    .map(([key, profile], i) => ({
+      id: `client-standalone-${key}`,
+      index: String(fromProjects.length + i + 1).padStart(2, '0'),
+      name: profile.name as string,
+      projectId: '',
+      projectTitle: profile.engagementType || 'Client Partner',
+      category: profile.engagementType || 'Partnership',
+      sectorGroup: resolveSectorGroup(profile.engagementType || ''),
+      year: '2026',
+      headlineMetric: profile.location || 'Client Partner',
+      summary: profile.companyOverview || '',
+      accent: '#0F766E',
+      mark: 'skyline',
+      techStack: profile.deliverables || [],
+      location: profile.location || '',
+      engagementType: profile.engagementType || '',
+      companyOverview: profile.companyOverview || '',
+      whatWeBuilt: profile.whatWeBuilt || '',
+      deliverables: profile.deliverables || [],
+      websiteUrl: profile.websiteUrl || undefined,
+      logoUrl: profile.logoUrl || undefined,
+      customButtons: profile.customButtons,
+    }));
+  return [...fromProjects, ...standalone];
 }
 
 export const TECTONIC_CLIENTS: TectonicClient[] = buildClientsFromProjects(TECTONIC_PROJECTS);

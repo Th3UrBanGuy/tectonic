@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Tecto ID">
+  <defs>
+    <linearGradient id="tectoGlassGrad" x1="12" y1="10" x2="108" y2="110" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38bdf8"/><stop offset="48%" stop-color="#2563eb"/><stop offset="100%" stop-color="#7c3aed"/>
+    </linearGradient>
+    <linearGradient id="tectoRimGrad" x1="14" y1="12" x2="106" y2="106" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="rgba(255,255,255,0.92)"/><stop offset="55%" stop-color="rgba(255,255,255,0.28)"/><stop offset="100%" stop-color="rgba(255,255,255,0.72)"/>
+    </linearGradient>
+  </defs>
+  <path fill-rule="evenodd" clip-rule="evenodd" fill="url(#tectoGlassGrad)" d="M24 16H96C101.523 16 106 20.4772 106 26V34C106 39.5228 101.523 44 96 44H74V84C74 96.1503 67.732 106 60 106C52.268 106 46 96.1503 46 84V44H24C18.4772 44 14 39.5228 14 34V26C14 20.4772 18.4772 16 24 16ZM60 52C54.4772 52 50 56.4772 50 62C50 65.588 51.889 68.736 54.73 70.504L52.6 88C52.28 90.6 54.31 93 56.93 93H63.07C65.69 93 67.72 90.6 67.4 88L65.27 70.504C68.111 68.736 70 65.588 70 62C70 56.4772 65.5228 52 60 52Z"/>
+  <path d="M24 17.5H96C100.694 17.5 104.5 21.3056 104.5 26V34C104.5 38.6944 100.694 42.5 96 42.5H72.5V84C72.5 95.3 66.8 104.5 60 104.5C53.2 104.5 47.5 95.3 47.5 84V42.5H24C19.3056 42.5 15.5 38.6944 15.5 34V26C15.5 21.3056 19.3056 17.5 24 17.5Z" fill="none" stroke="url(#tectoRimGrad)" stroke-width="2"/>
+  <path d="M24 21H96C98.8 21 101 23.2 101 26V27.5H19V26C19 23.2 21.2 21 24 21Z" fill="rgba(255,255,255,0.42)"/>
+</svg>

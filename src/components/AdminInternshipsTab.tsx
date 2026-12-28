@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   Award,
   Calendar,
@@ -56,6 +56,8 @@ interface InternRow {
   username: string;
   full_name: string;
   email: string;
+  institution_email?: string | null;
+  tectomail_email?: string | null;
   wing: string;
   track: string;
   cohort: string;
@@ -128,6 +130,11 @@ export function AdminInternshipsTab({
   const [newCohortName, setNewCohortName] = useState('');
   const [selectedTrackWing, setSelectedTrackWing] = useState<string>('Tect0nic');
   const [tracksDraft, setTracksDraft] = useState<string>('');
+  const [cohortEdits, setCohortEdits] = useState<Record<string, string>>({});
+  // While the admin is typing, background refresh must never overwrite drafts
+  // (that was the interface "jumping" every 15 seconds).
+  const tracksDirtyRef = useRef(false);
+  const editingRef = useRef(false);
   const [filter, setFilter] = useState<'All' | 'Pending' | 'Approved' | 'Rejected'>('All');
   const [expandedAppId, setExpandedAppId] = useState<number | null>(null);
   const [issuedCreds, setIssuedCreds] = useState<{
@@ -154,7 +161,7 @@ export function AdminInternshipsTab({
     ? 'border-white/12 bg-[#141A26] text-white placeholder:text-slate-500'
     : 'border-slate-200 bg-white text-[#0F172A] placeholder:text-slate-400';
 
-  const loadData = async () => {
+  const loadData = async (force = false) => {
     const res = await fetch('/api/admin/internships', { credentials: 'include' });
     const json = await res.json();
     if (res.ok && json.ok) {
@@ -164,8 +171,11 @@ export function AdminInternshipsTab({
       setDocuments(json.documents || []);
       const map = (json.tracksByWing || {}) as Record<string, string[]>;
       setTracksByWing(map);
-      setTracksDraft((map[selectedTrackWing] || []).join('\n'));
-      if (json.config) {
+      if (force || !tracksDirtyRef.current) {
+        setTracksDraft((map[selectedTrackWing] || []).join('\n'));
+        tracksDirtyRef.current = false;
+      }
+      if (json.config && (force || !editingRef.current)) {
         setConfig(json.config);
         setNewIntern((prev) => ({
           ...prev,
@@ -176,9 +186,12 @@ export function AdminInternshipsTab({
   };
 
   useEffect(() => {
-    loadData();
-    const id = window.setInterval(loadData, 15000);
+    loadData(true);
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') loadData();
+    }, 30000);
     return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const saveConfig = async (next: InternshipConfig, message: string) => {
@@ -214,6 +227,48 @@ export function AdminInternshipsTab({
       : [...config.cohorts, label];
     setNewCohortName('');
     saveConfig({ ...config, cohorts, activeCohort: label }, `Added & activated ${label}`);
+  };
+
+  const handleRenameCohort = async (from: string) => {
+    const to = (cohortEdits[from] || '').trim();
+    if (!to || to === from) return;
+    const res = await fetch('/api/admin/internships/cohorts/rename', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ from, to }),
+    });
+    const json = await res.json().catch(() => null);
+    if (res.ok && json?.ok) {
+      setConfig(json.config);
+      setCohortEdits((prev) => {
+        const next = { ...prev };
+        delete next[from];
+        return next;
+      });
+      onNotify(`Cohort renamed to ${to} (${json.updatedInterns || 0} intern(s) updated)`);
+      loadData(true);
+    } else {
+      onNotify(json?.error || 'Failed to rename cohort');
+    }
+  };
+
+  const handleDeleteCohort = async (name: string) => {
+    if (!window.confirm(`Delete cohort "${name}"? Only possible when no intern is in it.`)) return;
+    const res = await fetch('/api/admin/internships/cohorts/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ name }),
+    });
+    const json = await res.json().catch(() => null);
+    if (res.ok && json?.ok) {
+      setConfig(json.config);
+      onNotify(`Cohort ${name} deleted`);
+      loadData(true);
+    } else {
+      onNotify(json?.error || 'Failed to delete cohort');
+    }
   };
 
   const handleSaveTracks = async () => {
@@ -291,6 +346,52 @@ export function AdminInternshipsTab({
     if (res.ok) {
       onNotify(`Updated intern status to ${status}`);
       await loadData();
+    }
+  };
+
+  const [loginEmailEdits, setLoginEmailEdits] = useState<
+    Record<number, { institution_email: string; tectomail_email: string }>
+  >({});
+
+  const handleSaveInternLoginEmails = async (intern: InternRow) => {
+    const edit = loginEmailEdits[intern.id] || {
+      institution_email: intern.institution_email || '',
+      tectomail_email: intern.tectomail_email || '',
+    };
+    const res = await fetch(`/api/admin/interns/${intern.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(edit),
+    });
+    const json = await res.json().catch(() => null);
+    if (res.ok && json?.ok) {
+      onNotify(`Login emails saved for ${intern.full_name}`);
+      await loadData(true);
+    } else {
+      onNotify(json?.error || 'Failed to save login emails');
+    }
+  };
+
+  const handleAllotTectomail = async (intern: InternRow) => {
+    const address =
+      loginEmailEdits[intern.id]?.tectomail_email ?? intern.tectomail_email ?? intern.username;
+    const res = await fetch(`/api/admin/interns/${intern.id}/allot-tectomail`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ address }),
+    });
+    const json = await res.json().catch(() => null);
+    if (res.ok && json?.ok) {
+      onNotify(
+        json.synced
+          ? `${json.tectomail} allotted & synced with Tecto ID`
+          : `${json.tectomail} recorded. ${json.note || ''}`,
+      );
+      await loadData(true);
+    } else {
+      onNotify(json?.error || 'Failed to allot tectomail');
     }
   };
 
@@ -504,6 +605,44 @@ export function AdminInternshipsTab({
               </button>
             </form>
           </div>
+
+          <div className="space-y-2">
+            <div className="font-mono text-[10px] font-bold tracking-wide uppercase opacity-60">
+              Rename / delete cohorts
+            </div>
+            {config.cohorts.map((c) => (
+              <div key={c} className="flex items-center gap-2">
+                <input
+                  value={cohortEdits[c] ?? c}
+                  onFocus={() => {
+                    editingRef.current = true;
+                  }}
+                  onBlur={() => {
+                    editingRef.current = false;
+                  }}
+                  onChange={(e) => setCohortEdits((prev) => ({ ...prev, [c]: e.target.value }))}
+                  aria-label={`Cohort name ${c}`}
+                  className={`min-w-0 flex-1 rounded-xl border px-3 py-2 text-xs ${inputSurface}`}
+                />
+                <button
+                  type="button"
+                  onClick={() => handleRenameCohort(c)}
+                  disabled={!cohortEdits[c] || cohortEdits[c].trim() === c}
+                  className="shrink-0 cursor-pointer rounded-xl border border-teal-600/40 px-3 py-2 font-mono text-[11px] font-semibold text-teal-700 disabled:cursor-not-allowed disabled:opacity-40 dark:text-teal-300"
+                >
+                  Rename
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteCohort(c)}
+                  aria-label={`Delete cohort ${c}`}
+                  className="shrink-0 cursor-pointer rounded-xl border border-rose-300/60 px-2.5 py-2 text-rose-600 hover:bg-rose-50 dark:border-rose-500/30 dark:text-rose-300 dark:hover:bg-rose-500/10"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -579,7 +718,7 @@ export function AdminInternshipsTab({
             ))}
             <button
               type="button"
-              onClick={loadData}
+              onClick={() => loadData(true)}
               className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-slate-200 px-3 py-1 font-mono text-[10.5px] font-semibold dark:border-white/10"
             >
               <RefreshCw className="h-3 w-3" aria-hidden="true" />
@@ -804,6 +943,54 @@ export function AdminInternshipsTab({
                           <Trash2 className="h-3 w-3" />
                         </button>
                       </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-end gap-2 border-t border-slate-200/70 pt-2 dark:border-white/10">
+                      <label className="min-w-[180px] flex-1 text-[10px] font-semibold">
+                        Tectomail — institution mail (Tecto ID login)
+                        <input
+                          type="email"
+                          value={
+                            loginEmailEdits[intern.id]?.tectomail_email ??
+                            intern.tectomail_email ??
+                            ''
+                          }
+                          onFocus={() => {
+                            editingRef.current = true;
+                          }}
+                          onBlur={() => {
+                            editingRef.current = false;
+                          }}
+                          onChange={(e) =>
+                            setLoginEmailEdits((prev) => ({
+                              ...prev,
+                              [intern.id]: {
+                                institution_email:
+                                  prev[intern.id]?.institution_email ??
+                                  intern.institution_email ??
+                                  '',
+                                tectomail_email: e.target.value,
+                              },
+                            }))
+                          }
+                          placeholder="name@tect0nic.com"
+                          className={`mt-1 w-full rounded-lg border px-2.5 py-1.5 font-mono text-[11px] ${inputSurface}`}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => handleSaveInternLoginEmails(intern)}
+                        className="cursor-pointer rounded-lg border border-teal-600/40 px-3 py-1.5 font-mono text-[10px] font-semibold text-teal-700 dark:text-teal-300"
+                      >
+                        Save
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleAllotTectomail(intern)}
+                        className="cursor-pointer rounded-lg bg-[#0B1220] px-3 py-1.5 font-mono text-[10px] font-semibold text-white dark:bg-teal-500 dark:text-[#070B12]"
+                      >
+                        Allot Tectomail & Sync
+                      </button>
                     </div>
 
                     {internRecs.length > 0 && (
@@ -1073,6 +1260,7 @@ export function AdminInternshipsTab({
                 type="button"
                 onClick={() => {
                   setSelectedTrackWing(w);
+                  tracksDirtyRef.current = false;
                   setTracksDraft((tracksByWing[w] || []).join('\n'));
                 }}
                 className={`cursor-pointer rounded-full border px-3 py-1 font-mono text-[10.5px] font-semibold ${
@@ -1093,7 +1281,10 @@ export function AdminInternshipsTab({
           <textarea
             rows={4}
             value={tracksDraft}
-            onChange={(e) => setTracksDraft(e.target.value)}
+            onChange={(e) => {
+              tracksDirtyRef.current = true;
+              setTracksDraft(e.target.value);
+            }}
             placeholder="Frontend Engineering&#10;Backend & APIs&#10;AI Systems"
             className={`mt-1.5 w-full rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`}
           />

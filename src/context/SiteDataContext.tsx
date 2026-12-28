@@ -56,6 +56,7 @@ export interface SiteDataState {
   partners: EcosystemPartner[];
   industries: IndustryVertical[];
   clientProfiles: Record<string, ClientProfileDetail>;
+  clientsHidden: string[];
   wings: TectonicWing[];
   company: {
     about: {
@@ -103,6 +104,7 @@ const INITIAL_SITE_DATA: SiteDataState = {
   partners: ECOSYSTEM_PARTNERS,
   industries: [],
   clientProfiles: {},
+  clientsHidden: [],
   wings: TECTONIC_WINGS,
   company: {
     about: COMPANY_ABOUT,
@@ -152,6 +154,7 @@ function mergeBootstrap(prev: SiteDataState, data: BootstrapPayload): SiteDataSt
     partners: data.partners?.length ? data.partners : prev.partners,
     industries: data.industries || prev.industries,
     clientProfiles: data.clientProfiles || prev.clientProfiles,
+    clientsHidden: Array.isArray(data.clientsHidden) ? data.clientsHidden : prev.clientsHidden,
     wings: data.wings?.length ? data.wings : prev.wings,
     company: {
       about: data.company?.about || prev.company.about,

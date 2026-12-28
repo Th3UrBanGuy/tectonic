@@ -105,6 +105,8 @@ export async function ensureInternTables(): Promise<void> {
           ADD COLUMN IF NOT EXISTS cv_name TEXT,
           ADD COLUMN IF NOT EXISTS ai_overview JSONB DEFAULT '{}'::jsonb,
           ADD COLUMN IF NOT EXISTS public_sections JSONB DEFAULT '{"bio":false,"phone":false,"institution":false,"portfolio_url":false,"skills":false,"projects":false,"experience":false,"showcase":false,"achievements":false}'::jsonb,
+          ADD COLUMN IF NOT EXISTS institution_email TEXT,
+          ADD COLUMN IF NOT EXISTS tectomail_email TEXT,
           ADD COLUMN IF NOT EXISTS company_review TEXT,
           ADD COLUMN IF NOT EXISTS company_review_updated_at TIMESTAMP WITHOUT TIME ZONE;
 
@@ -1538,6 +1540,89 @@ internRouter.put('/admin/internships/config', requireAdminAuth, async (req, res,
   }
 });
 
+
+// Rename a cohort everywhere it is stored as text (config + profiles +
+// applications), so renaming "Cohort 01" never orphans existing interns.
+internRouter.post('/admin/internships/cohorts/rename', requireAdminAuth, async (req, res, next) => {
+  try {
+    await ensureInternTables();
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const from = sanitizePlainText(b.from, 80);
+    const to = sanitizePlainText(b.to, 80);
+    if (!from || !to) {
+      res.status(400).json({ ok: false, error: 'Both current and new cohort names are required.' });
+      return;
+    }
+    const current = await getInternshipConfig();
+    if (!current.cohorts.includes(from)) {
+      res.status(404).json({ ok: false, error: 'Cohort not found.' });
+      return;
+    }
+    if (to !== from && current.cohorts.includes(to)) {
+      res.status(409).json({ ok: false, error: 'A cohort with that name already exists.' });
+      return;
+    }
+    const saved = await saveInternshipConfig({
+      isOpen: current.isOpen,
+      activeCohort: current.activeCohort === from ? to : current.activeCohort,
+      cohorts: current.cohorts.map((c) => (c === from ? to : c)),
+    });
+    const profiles = await pool.query(
+      `UPDATE public.intern_profiles SET cohort = $1 WHERE cohort = $2`,
+      [to, from],
+    );
+    const applications = await pool
+      .query(`UPDATE public.internship_applications SET cohort = $1 WHERE cohort = $2`, [to, from])
+      .catch(() => ({ rowCount: 0 }));
+    res.json({
+      ok: true,
+      config: saved,
+      updatedInterns: profiles.rowCount || 0,
+      updatedApplications: applications.rowCount || 0,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Delete a cohort only when nobody is in it; otherwise rename/reassign first.
+internRouter.post('/admin/internships/cohorts/delete', requireAdminAuth, async (req, res, next) => {
+  try {
+    await ensureInternTables();
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const name = sanitizePlainText(b.name, 80);
+    const current = await getInternshipConfig();
+    if (!name || !current.cohorts.includes(name)) {
+      res.status(404).json({ ok: false, error: 'Cohort not found.' });
+      return;
+    }
+    if (current.cohorts.length <= 1) {
+      res.status(400).json({ ok: false, error: 'At least one cohort must remain.' });
+      return;
+    }
+    const countRes = await pool.query(
+      `SELECT COUNT(*)::int AS cnt FROM public.intern_profiles WHERE cohort = $1`,
+      [name],
+    );
+    if ((countRes.rows[0]?.cnt || 0) > 0) {
+      res.status(409).json({
+        ok: false,
+        error: `${countRes.rows[0].cnt} intern(s) are in this cohort. Rename it or move them first.`,
+      });
+      return;
+    }
+    const cohorts = current.cohorts.filter((c) => c !== name);
+    const saved = await saveInternshipConfig({
+      isOpen: current.isOpen,
+      activeCohort: current.activeCohort === name ? cohorts[0] : current.activeCohort,
+      cohorts,
+    });
+    res.json({ ok: true, config: saved });
+  } catch (err) {
+    next(err);
+  }
+});
+
 internRouter.put('/admin/internships/tracks', requireAdminAuth, async (req, res, next) => {
   try {
     await ensureInternTables();
@@ -1798,6 +1883,13 @@ internRouter.patch('/admin/interns/:id', requireAdminAuth, async (req, res, next
       typeof b.status === 'string' && ['Active', 'Inactive', 'Alumni'].includes(b.status)
         ? b.status
         : null;
+    const cleanEmail = (v: unknown) => {
+      if (typeof v !== 'string') return null;
+      const email = v.trim().toLowerCase();
+      return email === '' || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? email : null;
+    };
+    const institutionEmail = cleanEmail(b.institution_email);
+    const tectomailEmail = cleanEmail(b.tectomail_email);
 
     let generatedPassword: string | undefined;
     let passwordHash: string | null = null;
@@ -1817,10 +1909,12 @@ internRouter.patch('/admin/interns/:id', requireAdminAuth, async (req, res, next
            role_title = COALESCE(NULLIF($5, ''), role_title),
            cohort = COALESCE(NULLIF($6, ''), cohort),
            status = COALESCE($7, status),
-           password_hash = COALESCE($8, password_hash)
+           password_hash = COALESCE($8, password_hash),
+           institution_email = COALESCE($9, institution_email),
+           tectomail_email = COALESCE($10, tectomail_email)
        WHERE id = $1
-       RETURNING id, intern_code, username, profile_slug, full_name, email, wing, track, cohort, role_title, status`,
-      [id, fullName, wing, track, roleTitle, cohort, status, passwordHash],
+       RETURNING id, intern_code, username, profile_slug, full_name, email, institution_email, tectomail_email, wing, track, cohort, role_title, status`,
+      [id, fullName, wing, track, roleTitle, cohort, status, passwordHash, institutionEmail, tectomailEmail],
     );
     if (upd.rows.length === 0) {
       res.status(404).json({ ok: false, error: 'Intern not found.' });
@@ -1828,6 +1922,112 @@ internRouter.patch('/admin/interns/:id', requireAdminAuth, async (req, res, next
     }
     invalidatePublicInternshipsCache();
     res.json({ ok: true, intern: upd.rows[0], generatedPassword });
+  } catch (err) {
+    next(err);
+  }
+});
+
+
+// Allot a Tectomail mailbox to an intern and sync it with Tecto ID:
+// finds the intern's Tecto ID account by their account email, creates the
+// mailbox there (which also links the address to that account), then
+// records it here so Tecto ID login matches by tectomail too.
+internRouter.post('/admin/interns/:id/allot-tectomail', requireAdminAuth, async (req, res, next) => {
+  try {
+    await ensureInternTables();
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ ok: false, error: 'Invalid intern ID.' });
+      return;
+    }
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const internRes = await pool.query(
+      `SELECT id, username, email, tectomail_email FROM public.intern_profiles WHERE id = $1`,
+      [id],
+    );
+    const intern = internRes.rows[0];
+    if (!intern) {
+      res.status(404).json({ ok: false, error: 'Intern not found.' });
+      return;
+    }
+    const requested = typeof b.address === 'string' ? b.address.trim().toLowerCase() : '';
+    const local = (requested.split('@')[0] || String(intern.username || '')).replace(
+      /[^a-z0-9._-]/g,
+      '',
+    );
+    if (!local) {
+      res.status(400).json({ ok: false, error: 'Mailbox name is required.' });
+      return;
+    }
+    const tectomail = `${local}@tect0nic.com`;
+
+    const { getTectoAdminToken } = await import('./secretSettings.js');
+    const adminToken = await getTectoAdminToken();
+    const issuer = (process.env.TECTO_ID_ISSUER || 'https://id.tect0nic.com').replace(/\/$/, '');
+    if (!adminToken) {
+      // No service token configured yet: record the allotment here so login
+      // matching works; mailbox creation in Tecto ID stays a manual step.
+      await pool.query(`UPDATE public.intern_profiles SET tectomail_email = $1 WHERE id = $2`, [
+        tectomail,
+        id,
+      ]);
+      res.json({
+        ok: true,
+        tectomail,
+        synced: false,
+        note: 'Recorded here. Add the Tecto ID admin token in Admin Settings to auto-create the mailbox.',
+      });
+      return;
+    }
+
+    const headers = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${adminToken}`,
+    };
+    const usersRes = await fetch(
+      `${issuer}/api/v1/users?query=${encodeURIComponent(intern.email)}&limit=5`,
+      { headers },
+    );
+    const usersJson = (await usersRes.json().catch(() => null)) as {
+      users?: { id: string; email: string }[];
+    } | null;
+    const tectoUser = usersJson?.users?.find(
+      (u) => u.email?.toLowerCase() === String(intern.email).toLowerCase(),
+    );
+    if (!tectoUser) {
+      res.status(404).json({
+        ok: false,
+        error: `No Tecto ID account found for ${intern.email}. Ask the intern to create/sign in to Tecto ID with that email first.`,
+      });
+      return;
+    }
+    const boxRes = await fetch(`${issuer}/api/v1/mailboxes`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        userId: tectoUser.id,
+        address: local,
+        domain: 'tect0nic.com',
+        role: 'team',
+        confirm: true,
+      }),
+    });
+    const boxJson = (await boxRes.json().catch(() => null)) as {
+      mailbox?: unknown;
+      error?: string;
+    } | null;
+    if (!boxRes.ok) {
+      res.status(502).json({
+        ok: false,
+        error: boxJson?.error || `Tecto ID mailbox creation failed (HTTP ${boxRes.status}).`,
+      });
+      return;
+    }
+    await pool.query(`UPDATE public.intern_profiles SET tectomail_email = $1 WHERE id = $2`, [
+      tectomail,
+      id,
+    ]);
+    res.json({ ok: true, tectomail, synced: true });
   } catch (err) {
     next(err);
   }
