@@ -622,7 +622,28 @@ export async function replaceTestimonials(input: unknown): Promise<Testimonial[]
   return fetchTestimonials(false);
 }
 
+let leadershipGroupReady: Promise<void> | null = null;
+
+/** Core (4 co-founders) vs Management team members share the leadership table. */
+export async function ensureLeadershipGroupColumn(): Promise<void> {
+  if (leadershipGroupReady) return leadershipGroupReady;
+  leadershipGroupReady = pool
+    .query(
+      `ALTER TABLE public.leadership
+         ADD COLUMN IF NOT EXISTS member_group TEXT NOT NULL DEFAULT 'core',
+         ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+         ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`,
+    )
+    .then(() => undefined)
+    .catch((err) => {
+      leadershipGroupReady = null;
+      throw err;
+    });
+  return leadershipGroupReady;
+}
+
 export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
+  await ensureLeadershipGroupColumn();
   await ensureSpotlightTable();
   await ensureSiteContentSeeded();
   await ensureItSupportPartnersTable();
@@ -653,7 +674,7 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
        ORDER BY id ASC`,
     ),
     pool.query(
-      `SELECT id, name, role, bio, image_url, social_links, order_index
+      `SELECT id, name, role, bio, image_url, social_links, order_index, member_group
        FROM public.leadership
        ORDER BY order_index ASC, id ASC`,
     ),
@@ -929,7 +950,11 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
     { x: 1402, y: 14, width: 390, height: 386 },
   ];
 
-  const members: CompanyMember[] = leadershipRes.rows.map((row, idx) => {
+  const groupCounters: Record<string, number> = {};
+  const members: CompanyMember[] = leadershipRes.rows.map((row) => {
+    const group = row.member_group === 'management' ? 'management' : 'core';
+    const idx = groupCounters[group] ?? 0;
+    groupCounters[group] = idx + 1;
     const socialLinks =
       row.social_links && typeof row.social_links === 'object'
         ? (row.social_links as Record<string, unknown>)
@@ -945,13 +970,32 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
         ? rawImg
         : undefined;
 
+    const quote =
+      typeof socialLinks.quote === 'string' && socialLinks.quote.trim()
+        ? socialLinks.quote.trim()
+        : String(row.bio || '');
+    const focus =
+      typeof socialLinks.focus === 'string' && socialLinks.focus.trim()
+        ? socialLinks.focus.trim()
+        : group === 'management'
+          ? 'Management · Tectonic'
+          : idx % 2 === 0
+            ? 'Executive & Strategy · Tectonic'
+            : 'Engineering & Delivery · Tectonic';
+    const handle =
+      typeof socialLinks.handle === 'string' && socialLinks.handle.trim()
+        ? socialLinks.handle.trim()
+        : undefined;
+
     return {
-      id: slugifyId(row.name),
+      id: `${slugifyId(row.name)}-${row.id}`,
+      group,
+      handle,
       name: String(row.name),
       role: String(row.role).toUpperCase(),
-      quote: `“${String(row.bio || '')}”`,
+      quote: `“${quote}”`,
       roleColor: memberColors[idx % memberColors.length],
-      wingFocus: idx % 2 === 0 ? 'Executive & Strategy · Tectonic' : 'Engineering & Delivery · Tectonic',
+      wingFocus: focus,
       bio: String(row.bio || ''),
       imageUrl,
       website,

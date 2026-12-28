@@ -177,7 +177,7 @@ export function NotchNavbar({
               onNavigateHome('#top');
             }}
           >
-            <img src="/logo.svg" alt="" width="30" height="30" draggable="false" />
+            <img src="/favicon.svg" alt="" width="30" height="30" draggable="false" />
             <span>{brandName}</span>
           </a>
 

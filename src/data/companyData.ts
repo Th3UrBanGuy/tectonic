@@ -1,7 +1,11 @@
 import type { CustomButtonSpec } from '../types/customButton';
 
+export type CompanyMemberGroup = 'core' | 'management';
+
 export interface CompanyMember {
   id: string;
+  group?: CompanyMemberGroup;
+  handle?: string;
   name: string;
   role: string;
   quote: string;

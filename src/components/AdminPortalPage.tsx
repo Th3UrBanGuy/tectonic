@@ -148,7 +148,14 @@ interface RawLeaderRow {
   role: string;
   bio: string;
   image_url: string | null;
-  social_links: { website?: string; customButtons?: CustomButtonSpec[] } | null;
+  member_group?: 'core' | 'management';
+  social_links: {
+    website?: string;
+    handle?: string;
+    focus?: string;
+    quote?: string;
+    customButtons?: CustomButtonSpec[];
+  } | null;
 }
 
 interface RawContactRow {
@@ -258,6 +265,11 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
   });
 
   const [leadership, setLeadership] = useState<RawLeaderRow[]>([]);
+  const [newMemberForm, setNewMemberForm] = useState<{
+    name: string;
+    role: string;
+    member_group: 'core' | 'management';
+  }>({ name: '', role: '', member_group: 'management' });
   const [contacts, setContacts] = useState<RawContactRow[]>([]);
   const [contactSearch, setContactSearch] = useState('');
   const [contactFilter, setContactFilter] = useState<'All' | 'New' | 'Reviewed' | 'Archived'>('All');
@@ -683,13 +695,65 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
           role: member.role,
           bio: member.bio,
           image_url: member.image_url || '',
+          member_group: member.member_group || 'core',
           website: member.social_links?.website || '',
+          handle: member.social_links?.handle || '',
+          focus: member.social_links?.focus || '',
+          quote: member.social_links?.quote || '',
           customButtons: member.social_links?.customButtons || [],
         }),
       });
       if (res.ok) {
         notify(`${member.name} updated`);
         await refresh();
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAddMember = async () => {
+    if (!newMemberForm.name.trim() || !newMemberForm.role.trim()) {
+      notify('Name and role are required');
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await fetch('/api/admin/leadership', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(newMemberForm),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok) {
+        notify(`${newMemberForm.name} added to ${newMemberForm.member_group === 'management' ? 'Management' : 'Core Members'}`);
+        setNewMemberForm({ name: '', role: '', member_group: 'management' });
+        await loadAdminOverview();
+        await refresh();
+      } else {
+        notify(json.error || 'Failed to add member');
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteMember = async (member: RawLeaderRow) => {
+    if (!window.confirm(`Delete ${member.name} from Management? This cannot be undone.`)) return;
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/admin/leadership/${member.id}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok) {
+        notify(`${member.name} deleted`);
+        await loadAdminOverview();
+        await refresh();
+      } else {
+        notify(json.error || 'Failed to delete member');
       }
     } finally {
       setSaving(false);
@@ -2727,8 +2791,86 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
 
                 {/* ─── 6. LEADERSHIP / OPERATIVES TAB ────────────────────── */}
                 {activeTab === 'leadership' && (
+                  <div className="space-y-5">
+                    <div className={`space-y-3 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
+                      <div>
+                        <h2 className="font-mono text-xs font-bold uppercase">
+                          Add Member — Core / Management
+                        </h2>
+                        <p className={`mt-1 max-w-xl text-xs ${portalDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                          Core Members are the 4 co-founders. Add managers and team members under
+                          Management — they appear on the Company page in the same card style.
+                          Photo, handle, focus and quote are edited on each member card below.
+                        </p>
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto_auto]">
+                        <input
+                          value={newMemberForm.name}
+                          onChange={(e) =>
+                            setNewMemberForm((prev) => ({ ...prev, name: e.target.value }))
+                          }
+                          placeholder="Member name"
+                          aria-label="New member name"
+                          className={`rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                        />
+                        <input
+                          value={newMemberForm.role}
+                          onChange={(e) =>
+                            setNewMemberForm((prev) => ({ ...prev, role: e.target.value }))
+                          }
+                          placeholder="Role (e.g. Manager, Team Lead)"
+                          aria-label="New member role"
+                          className={`rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                        />
+                        <select
+                          value={newMemberForm.member_group}
+                          onChange={(e) =>
+                            setNewMemberForm((prev) => ({
+                              ...prev,
+                              member_group: e.target.value as 'core' | 'management',
+                            }))
+                          }
+                          aria-label="New member section"
+                          className={`rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                        >
+                          <option value="management">Management</option>
+                          <option value="core">Core Members</option>
+                        </select>
+                        <button
+                          type="button"
+                          onClick={handleAddMember}
+                          disabled={saving}
+                          className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                        >
+                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Add Member</span>
+                        </button>
+                      </div>
+                    </div>
+
                   <div className="grid gap-4 sm:grid-cols-2">
-                    {leadership.map((member) => (
+                    {[...leadership]
+                      .sort((a, b) =>
+                        (a.member_group || 'core') === (b.member_group || 'core')
+                          ? a.id - b.id
+                          : (a.member_group || 'core') === 'core'
+                            ? -1
+                            : 1,
+                      )
+                      .map((member, memberIdx, sortedMembers) => (
+                      <>
+                      {(memberIdx === 0 ||
+                        (sortedMembers[memberIdx - 1].member_group || 'core') !==
+                          (member.member_group || 'core')) && (
+                        <h2
+                          key={`group-${member.member_group || 'core'}`}
+                          className="font-mono text-xs font-bold uppercase sm:col-span-2"
+                        >
+                          {(member.member_group || 'core') === 'management'
+                            ? 'Management'
+                            : 'Core Members'}
+                        </h2>
+                      )}
                       <div key={member.id} className={`space-y-3 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
                         <div className={`flex items-center gap-3.5 rounded-xl border p-3 ${inputSurface}`}>
                           <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-[#14161B] dark:border-white/10">
@@ -2863,6 +3005,101 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                             className={`mt-1 w-full rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`}
                           />
                         </label>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <label className="block text-xs font-semibold">
+                            Section
+                            <select
+                              value={member.member_group || 'core'}
+                              onChange={(e) =>
+                                setLeadership((prev) =>
+                                  prev.map((m) =>
+                                    m.id === member.id
+                                      ? {
+                                          ...m,
+                                          member_group: e.target.value as
+                                            | 'core'
+                                            | 'management',
+                                        }
+                                      : m,
+                                  ),
+                                )
+                              }
+                              className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                            >
+                              <option value="core">Core Members</option>
+                              <option value="management">Management</option>
+                            </select>
+                          </label>
+                          <label className="block text-xs font-semibold">
+                            Handle
+                            <input
+                              value={member.social_links?.handle || ''}
+                              onChange={(e) =>
+                                setLeadership((prev) =>
+                                  prev.map((m) =>
+                                    m.id === member.id
+                                      ? {
+                                          ...m,
+                                          social_links: {
+                                            ...m.social_links,
+                                            handle: e.target.value,
+                                          },
+                                        }
+                                      : m,
+                                  ),
+                                )
+                              }
+                              placeholder="@handle"
+                              className={`mt-1 w-full rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`}
+                            />
+                          </label>
+                          <label className="block text-xs font-semibold">
+                            Focus / Wing
+                            <input
+                              value={member.social_links?.focus || ''}
+                              onChange={(e) =>
+                                setLeadership((prev) =>
+                                  prev.map((m) =>
+                                    m.id === member.id
+                                      ? {
+                                          ...m,
+                                          social_links: {
+                                            ...m.social_links,
+                                            focus: e.target.value,
+                                          },
+                                        }
+                                      : m,
+                                  ),
+                                )
+                              }
+                              placeholder="e.g. Operations · Tectonic"
+                              className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                            />
+                          </label>
+                          <label className="block text-xs font-semibold">
+                            Quote
+                            <input
+                              value={member.social_links?.quote || ''}
+                              onChange={(e) =>
+                                setLeadership((prev) =>
+                                  prev.map((m) =>
+                                    m.id === member.id
+                                      ? {
+                                          ...m,
+                                          social_links: {
+                                            ...m.social_links,
+                                            quote: e.target.value,
+                                          },
+                                        }
+                                      : m,
+                                  ),
+                                )
+                              }
+                              placeholder="Short quote shown on card"
+                              className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                            />
+                          </label>
+                        </div>
                         <CustomButtonBuilder
                           title="Member Custom Buttons"
                           buttons={member.social_links?.customButtons || []}
@@ -2879,17 +3116,32 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                             )
                           }
                         />
-                        <button
-                          type="button"
-                          onClick={() => handleSaveLeader(member)}
-                          disabled={saving}
-                          className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
-                        >
-                          <Save className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Save Member</span>
-                        </button>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleSaveLeader(member)}
+                            disabled={saving}
+                            className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                          >
+                            <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Save Member</span>
+                          </button>
+                          {(member.member_group || 'core') === 'management' && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteMember(member)}
+                              disabled={saving}
+                              className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-2 text-xs font-semibold text-red-600 dark:text-red-300"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Delete</span>
+                            </button>
+                          )}
+                        </div>
                       </div>
-                    ))}
+                      </>
+                      ))}
+                  </div>
                   </div>
                 )}
 

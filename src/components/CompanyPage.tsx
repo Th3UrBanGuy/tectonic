@@ -23,8 +23,30 @@ function FounderPortrait({ member }: { member: CompanyMember }) {
         <img
           src={member.imageUrl}
           alt={`${member.name} — ${member.role}`}
+          loading="lazy"
           className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
         />
+      </div>
+    );
+  }
+
+  if (member.group === 'management') {
+    const initials = member.name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase())
+      .join('');
+    return (
+      <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden bg-[#191B21]">
+        <span
+          aria-label={`${member.name} — ${member.role}`}
+          role="img"
+          className="font-mono text-6xl font-bold tracking-[0.08em]"
+          style={{ color: member.roleColor }}
+        >
+          {initials}
+        </span>
       </div>
     );
   }
@@ -49,6 +71,135 @@ function FounderPortrait({ member }: { member: CompanyMember }) {
   );
 }
 
+
+function MemberCard({
+  member,
+  idx,
+  isExpanded,
+  isCopied,
+  prefersReducedMotion,
+  onToggle,
+  onCopy,
+}: {
+  member: CompanyMember;
+  idx: number;
+  isExpanded: boolean;
+  isCopied: boolean;
+  prefersReducedMotion: boolean | null;
+  onToggle: () => void;
+  onCopy: () => void;
+}) {
+  return (
+    <motion.article
+      initial={prefersReducedMotion ? undefined : { opacity: 0, y: 16 }}
+      whileInView={prefersReducedMotion ? undefined : { opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.15 }}
+      transition={{ duration: 0.35, delay: idx * 0.06, ease: [0.22, 1, 0.36, 1] }}
+      style={{ borderRadius: 'var(--tc-radius)' }}
+      className="group flex flex-col overflow-hidden border border-[var(--tc-border)] bg-[#0B0D12] text-white shadow-[0_18px_38px_rgba(0,0,0,0.14)]"
+    >
+      <FounderPortrait member={member} />
+      <div className="flex flex-1 flex-col justify-between p-5">
+        <div>
+          <h3 className="text-[17px] font-bold tracking-tight text-white">{member.name}</h3>
+          <div
+            style={{ color: member.roleColor }}
+            className="mt-1 font-mono text-[10.5px] font-semibold tracking-[0.1em] uppercase"
+          >
+            {member.role}
+          </div>
+          {member.handle && (
+            <div className="mt-1 font-mono text-[11px] text-white/55">{member.handle}</div>
+          )}
+          <p className="mt-3 text-[13.5px] leading-relaxed font-normal text-white/75">
+            {member.quote}
+          </p>
+          {isExpanded && (
+            <div className="mt-3.5 border-t border-white/10 pt-3 text-[12.5px] leading-relaxed text-white/80">
+              <div className="mb-1 font-mono text-[10px] text-white/55 uppercase">
+                {member.wingFocus}
+              </div>
+              {member.bio}
+              {member.customButtons && member.customButtons.length > 0 && (
+                <div className="mt-3">
+                  <CustomButtonsBar buttons={member.customButtons} inverted compact />
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+        <div className="mt-5 flex items-center justify-between gap-2 border-t border-white/10 pt-3.5">
+          <button
+            type="button"
+            onClick={onToggle}
+            className="cursor-pointer font-mono text-[10.5px] font-semibold tracking-[0.06em] text-white/80 uppercase transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            {isExpanded ? 'Hide Bio' : 'View Bio'}
+          </button>
+          <div className="flex items-center gap-2">
+            {member.website && (
+              <a
+                href={member.website}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Visit ${member.name}'s portfolio`}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-white/80 transition-colors hover:border-white/40 hover:text-white"
+              >
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={onCopy}
+              aria-label={`Copy bio for ${member.name}`}
+              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-white/80 transition-colors hover:border-white/40 hover:text-white"
+            >
+              {isCopied ? (
+                <Check className="h-3.5 w-3.5 text-[#34D399]" aria-hidden="true" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+    </motion.article>
+  );
+}
+
+function MemberGrid({
+  members,
+  selectedMemberId,
+  copiedId,
+  prefersReducedMotion,
+  onToggle,
+  onCopy,
+}: {
+  members: CompanyMember[];
+  selectedMemberId: string | null;
+  copiedId: string | null;
+  prefersReducedMotion: boolean | null;
+  onToggle: (id: string) => void;
+  onCopy: (member: CompanyMember) => void;
+}) {
+  return (
+    <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      {members.map((member, idx) => (
+        <MemberCard
+          key={member.id}
+          member={member}
+          idx={idx}
+          isExpanded={selectedMemberId === member.id}
+          isCopied={copiedId === member.id}
+          prefersReducedMotion={prefersReducedMotion}
+          onToggle={() => onToggle(member.id)}
+          onCopy={() => onCopy(member)}
+        />
+      ))}
+    </div>
+  );
+}
+
 export function CompanyPage({ onNavigateHome, onNavigateContact }: CompanyPageProps) {
   const { company } = useSiteData();
   const {
@@ -56,6 +207,8 @@ export function CompanyPage({ onNavigateHome, onNavigateContact }: CompanyPagePr
     members: COMPANY_MEMBERS,
     achievements,
   } = company;
+  const coreMembers = COMPANY_MEMBERS.filter((m) => m.group !== 'management');
+  const managementMembers = COMPANY_MEMBERS.filter((m) => m.group === 'management');
   const prefersReducedMotion = useReducedMotion();
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -173,7 +326,7 @@ export function CompanyPage({ onNavigateHome, onNavigateContact }: CompanyPagePr
                 id="members-heading"
                 className="mt-2 font-['Michroma',sans-serif] text-[clamp(22px,3.2vw,38px)] leading-[1.1] font-normal tracking-[0.03em] text-[var(--tc-ink)] uppercase [-webkit-text-stroke:0.65px_currentColor] [paint-order:stroke_fill]"
               >
-                Company Members
+                Core Members
               </h2>
             </div>
 
@@ -182,101 +335,44 @@ export function CompanyPage({ onNavigateHome, onNavigateContact }: CompanyPagePr
             </p>
           </div>
 
-          <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {COMPANY_MEMBERS.map((member, idx) => {
-              const isExpanded = selectedMemberId === member.id;
-              const isCopied = copiedId === member.id;
+          <MemberGrid
+            members={coreMembers}
+            selectedMemberId={selectedMemberId}
+            copiedId={copiedId}
+            prefersReducedMotion={prefersReducedMotion}
+            onToggle={(id) => setSelectedMemberId((curr) => (curr === id ? null : id))}
+            onCopy={handleCopyProfile}
+          />
 
-              return (
-                <motion.article
-                  key={member.id}
-                  initial={prefersReducedMotion ? undefined : { opacity: 0, y: 16 }}
-                  whileInView={prefersReducedMotion ? undefined : { opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.15 }}
-                  transition={{ duration: 0.35, delay: idx * 0.06, ease: [0.22, 1, 0.36, 1] }}
-                  style={{ borderRadius: 'var(--tc-radius)' }}
-                  className="group flex flex-col overflow-hidden border border-[var(--tc-border)] bg-[#0B0D12] text-white shadow-[0_18px_38px_rgba(0,0,0,0.14)]"
-                >
-                  <FounderPortrait member={member} />
+          {managementMembers.length > 0 && (
+            <div className="mt-20 border-t border-[var(--tc-border)] pt-14">
+              <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+                <div>
+                  <p className="font-mono text-[11px] tracking-[0.12em] text-[var(--tc-muted)] uppercase">
+                    Management &amp; Team
+                  </p>
+                  <h2
+                    id="management-heading"
+                    className="mt-2 font-['Michroma',sans-serif] text-[clamp(22px,3.2vw,38px)] leading-[1.1] font-normal tracking-[0.03em] text-[var(--tc-ink)] uppercase [-webkit-text-stroke:0.65px_currentColor] [paint-order:stroke_fill]"
+                  >
+                    Management
+                  </h2>
+                </div>
+                <p className="max-w-sm text-[13.5px] leading-relaxed text-[var(--tc-muted)]">
+                  The managers and team members running day-to-day delivery across Tectonic.
+                </p>
+              </div>
 
-                  <div className="flex flex-1 flex-col justify-between p-5">
-                    <div>
-                      <h3 className="text-[17px] font-bold tracking-tight text-white">
-                        {member.name}
-                      </h3>
-
-                      <div
-                        style={{ color: member.roleColor }}
-                        className="mt-1 font-mono text-[10.5px] font-semibold tracking-[0.1em] uppercase"
-                      >
-                        {member.role}
-                      </div>
-
-                      <p className="mt-3 text-[13.5px] leading-relaxed font-normal text-white/75">
-                        {member.quote}
-                      </p>
-
-                      {isExpanded && (
-                        <div className="mt-3.5 border-t border-white/10 pt-3 text-[12.5px] leading-relaxed text-white/80">
-                          <div className="mb-1 font-mono text-[10px] text-white/55 uppercase">
-                            {member.wingFocus}
-                          </div>
-                          {member.bio}
-                          {member.customButtons && member.customButtons.length > 0 && (
-                            <div className="mt-3">
-                              <CustomButtonsBar
-                                buttons={member.customButtons}
-                                inverted
-                                compact
-                              />
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="mt-5 flex items-center justify-between gap-2 border-t border-white/10 pt-3.5">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSelectedMemberId((curr) => (curr === member.id ? null : member.id))
-                        }
-                        className="cursor-pointer font-mono text-[10.5px] font-semibold tracking-[0.06em] text-white/80 uppercase transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                      >
-                        {isExpanded ? 'Hide Bio' : 'View Bio'}
-                      </button>
-
-                      <div className="flex items-center gap-2">
-                        {member.website && (
-                          <a
-                            href={member.website}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label={`Visit ${member.name}'s portfolio`}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-white/80 transition-colors hover:border-white/40 hover:text-white"
-                          >
-                            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                          </a>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => handleCopyProfile(member)}
-                          aria-label={`Copy bio for ${member.name}`}
-                          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-white/80 transition-colors hover:border-white/40 hover:text-white"
-                        >
-                          {isCopied ? (
-                            <Check className="h-3.5 w-3.5 text-[#34D399]" aria-hidden="true" />
-                          ) : (
-                            <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </motion.article>
-              );
-            })}
-          </div>
+              <MemberGrid
+                members={managementMembers}
+                selectedMemberId={selectedMemberId}
+                copiedId={copiedId}
+                prefersReducedMotion={prefersReducedMotion}
+                onToggle={(id) => setSelectedMemberId((curr) => (curr === id ? null : id))}
+                onCopy={handleCopyProfile}
+              />
+            </div>
+          )}
         </div>
 
         {/* DB-Driven Certifications & Recognition */}

@@ -23,6 +23,7 @@ import {
 import { invalidateBootstrapCache, warmBootstrapCache } from './bootstrapCache.js';
 import {
   PRODUCT_SELECT_COLUMNS,
+  ensureLeadershipGroupColumn,
   ensureSpotlightTable,
   fetchItSupportPartners,
   fetchNavbarConfig,
@@ -278,6 +279,7 @@ adminRouter.post('/auth/logout', (_req, res) => {
 
 adminRouter.get('/admin/overview', requireAdminAuth, async (_req, res, next) => {
   try {
+    await ensureLeadershipGroupColumn();
     const [projects, wings, leadership, settings, contacts, countsRes, productsRes, navbarConfig] =
       await Promise.all([
       pool.query(
@@ -291,7 +293,7 @@ adminRouter.get('/admin/overview', requireAdminAuth, async (_req, res, next) => 
          ORDER BY id ASC`,
       ),
       pool.query(
-        `SELECT id, name, role, bio, image_url, social_links, order_index
+        `SELECT id, name, role, bio, image_url, social_links, order_index, member_group
          FROM public.leadership
          ORDER BY order_index ASC, id ASC`,
       ),
@@ -704,10 +706,65 @@ adminRouter.put('/admin/wings/:id', requireAdminAuth, async (req, res, next) => 
   }
 });
 
-// ─── Leadership (4 Co-Founders) Update ───────────────────────────────────────
+// ─── Leadership Members (Core + Management) ─────────────────────────────────
+// Core = the 4 co-founders. Management = managers / team members added from
+// admin. Both render in the same card style on the Company page.
+
+function parseMemberGroup(value: unknown): 'core' | 'management' {
+  return value === 'management' ? 'management' : 'core';
+}
+
+function memberSocialLinks(b: Record<string, unknown>): Record<string, unknown> {
+  const socialLinks: Record<string, unknown> = {};
+  const website = safeUrl(b.website) || '';
+  if (website) socialLinks.website = website;
+  const customButtons = sanitizeCustomButtons(b.customButtons);
+  if (customButtons.length > 0) socialLinks.customButtons = customButtons;
+  const handle = sanitizePlainText(b.handle, 60);
+  if (handle) socialLinks.handle = handle.startsWith('@') ? handle : `@${handle}`;
+  const focus = sanitizePlainText(b.focus, 120);
+  if (focus) socialLinks.focus = focus;
+  const quote = sanitizePlainText(b.quote, 200);
+  if (quote) socialLinks.quote = quote;
+  return socialLinks;
+}
+
+adminRouter.post('/admin/leadership', requireAdminAuth, async (req, res, next) => {
+  try {
+    await ensureLeadershipGroupColumn();
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const name = sanitizePlainText(b.name, 100);
+    const role = sanitizePlainText(b.role, 80);
+    if (!name || !role) {
+      res.status(400).json({ ok: false, error: 'Name and role are required.' });
+      return;
+    }
+    const group = parseMemberGroup(b.member_group ?? b.group);
+    const created = await pool.query(
+      `INSERT INTO public.leadership
+         (name, role, bio, social_links, image_url, member_group, order_index, created_at, updated_at)
+       VALUES ($1, $2, $3, $4::jsonb, $5, $6,
+               COALESCE((SELECT MAX(order_index) FROM public.leadership WHERE member_group = $6), -1) + 1,
+               NOW(), NOW())
+       RETURNING *`,
+      [
+        name,
+        role,
+        sanitizePlainText(b.bio, 500),
+        JSON.stringify(memberSocialLinks(b)),
+        safeUrl(b.image_url, true) || null,
+        group,
+      ],
+    );
+    res.status(201).json({ ok: true, member: created.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
 
 adminRouter.put('/admin/leadership/:id', requireAdminAuth, async (req, res, next) => {
   try {
+    await ensureLeadershipGroupColumn();
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
       res.status(400).json({ ok: false, error: 'Invalid member ID.' });
@@ -718,13 +775,8 @@ adminRouter.put('/admin/leadership/:id', requireAdminAuth, async (req, res, next
     const name = sanitizePlainText(b.name, 100);
     const role = sanitizePlainText(b.role, 80);
     const bio = sanitizePlainText(b.bio, 500);
-    const website = safeUrl(b.website) || '';
     const imageUrl = safeUrl(b.image_url, true);
-    const customButtons = sanitizeCustomButtons(b.customButtons);
-
-    const socialLinks: Record<string, unknown> = {};
-    if (website) socialLinks.website = website;
-    if (customButtons.length > 0) socialLinks.customButtons = customButtons;
+    const group = parseMemberGroup(b.member_group ?? b.group);
 
     const updated = await pool.query(
       `UPDATE public.leadership
@@ -733,17 +785,46 @@ adminRouter.put('/admin/leadership/:id', requireAdminAuth, async (req, res, next
            bio = $4,
            social_links = $5::jsonb,
            image_url = COALESCE($6, image_url),
+           member_group = $7,
            updated_at = NOW()
        WHERE id = $1
        RETURNING *`,
-      [id, name, role, bio, JSON.stringify(socialLinks), imageUrl || null],
+      [id, name, role, bio, JSON.stringify(memberSocialLinks(b)), imageUrl || null, group],
     );
 
     if (updated.rows.length === 0) {
-      res.status(404).json({ ok: false, error: 'Leader not found.' });
+      res.status(404).json({ ok: false, error: 'Member not found.' });
       return;
     }
     res.json({ ok: true, member: updated.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/admin/leadership/:id', requireAdminAuth, async (req, res, next) => {
+  try {
+    await ensureLeadershipGroupColumn();
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ ok: false, error: 'Invalid member ID.' });
+      return;
+    }
+    // Core co-founders are never deletable from admin; management members are.
+    const deleted = await pool.query(
+      `DELETE FROM public.leadership
+       WHERE id = $1 AND member_group = 'management'
+       RETURNING id`,
+      [id],
+    );
+    if (deleted.rows.length === 0) {
+      res.status(403).json({
+        ok: false,
+        error: 'Only management members can be deleted. Core members are protected.',
+      });
+      return;
+    }
+    res.json({ ok: true });
   } catch (err) {
     next(err);
   }
