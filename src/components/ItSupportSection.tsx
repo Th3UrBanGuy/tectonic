@@ -1,62 +1,11 @@
 import { ArrowUpRight, LifeBuoy, MapPin } from 'lucide-react';
+import { useSiteData } from '../context/SiteDataContext';
 
-interface ItSupportPartner {
-  id: string;
-  name: string;
-  shortName: string;
-  location: string;
-  description: string;
-  highlights: string[];
-  logoSrc: string;
-  logoAlt: string;
-  logoWidth: number;
-  logoHeight: number;
-  /** CSVC's mark is designed on white, so it floats on a white disc;
-      Entity's wordmark is transparent and floats directly. */
-  logoPlate: 'none' | 'disc';
-  glow: string;
-  href: string;
-  linkLabel: string;
-}
-
-const IT_SUPPORT_PARTNERS: ItSupportPartner[] = [
-  {
-    id: 'entity-veterinary-hospital',
-    name: 'Entity Veterinary Hospital',
-    shortName: 'Entity',
-    location: 'Chandanpura, Chawkbazar · Agrabad branch, Chattogram',
-    description:
-      'A well-equipped veterinary hospital for dogs and cats — diagnostics, surgery, vaccination and everyday pet care, run on one promise: feeling unconditional love.',
-    highlights: ['Diagnostics & X-ray', 'Surgery & Spay/Neuter', 'Vaccination'],
-    logoSrc: '/assets/clients/entity-veterinary-logo.webp',
-    logoAlt: 'Entity Veterinary Hospital logo',
-    logoWidth: 800,
-    logoHeight: 285,
-    logoPlate: 'none',
-    glow: 'rgba(41, 171, 226, 0.45)',
-    href: 'https://entityveterinary.com',
-    linkLabel: 'entityveterinary.com',
-  },
-  {
-    id: 'csvc',
-    name: 'Chattogram Specialised Veterinary Care',
-    shortName: 'CSVC',
-    location: '2 No. Road, South Khulshi, Chattogram',
-    description:
-      "Chattogram's specialised 24/7 pet hospital — emergency and ICU care, a team of specialist doctors, digital X-ray and USG, advanced surgery, boarding and grooming under one roof.",
-    highlights: ['24/7 Emergency & ICU', '12 Specialist Doctors', 'X-ray · USG · Endoscopy'],
-    logoSrc: '/assets/clients/csvc-logo.webp',
-    logoAlt: 'Chattogram Specialised Veterinary Care (CSVC) logo',
-    logoWidth: 560,
-    logoHeight: 584,
-    logoPlate: 'disc',
-    glow: 'rgba(13, 148, 136, 0.42)',
-    href: 'https://www.facebook.com/csvcbd',
-    linkLabel: 'CSVC on Facebook',
-  },
-];
 
 export function ItSupportSection() {
+  const { itSupportPartners } = useSiteData();
+  const partners = itSupportPartners.filter((partner) => partner.isActive !== false);
+  if (partners.length === 0) return null;
   return (
     <section
       id="it-support"
@@ -84,7 +33,7 @@ export function ItSupportSection() {
         </div>
 
         <div className="mt-10 grid gap-5 md:grid-cols-2">
-          {IT_SUPPORT_PARTNERS.map((partner, idx) => (
+          {partners.map((partner, idx) => (
             <article
               key={partner.id}
               style={{ borderRadius: 'var(--tc-radius)' }}
@@ -152,6 +101,7 @@ export function ItSupportSection() {
                     </span>
                   ))}
                 </div>
+                {partner.href ? (
                 <a
                   href={partner.href}
                   target="_blank"
@@ -162,6 +112,7 @@ export function ItSupportSection() {
                   <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                   <span className="sr-only">({partner.linkLabel}, opens in a new tab)</span>
                 </a>
+                ) : null}
               </div>
             </article>
           ))}

@@ -45,6 +45,27 @@ export interface HangingTilesConfig {
   logos?: Record<string, string>;
 }
 
+/** One IT-support partner card (database-driven, admin-editable). */
+export interface ItSupportPartner {
+  id: string;
+  name: string;
+  shortName: string;
+  location: string;
+  description: string;
+  highlights: string[];
+  logoSrc: string;
+  logoAlt: string;
+  logoWidth: number;
+  logoHeight: number;
+  /** 'disc' floats the logo on a white disc (marks designed on white);
+      'none' floats a transparent mark directly. */
+  logoPlate: 'none' | 'disc';
+  glow: string;
+  href: string;
+  linkLabel: string;
+  isActive?: boolean;
+}
+
 /** Admin-managed custom embed snippet (e.g. a chat widget <script> tag). */
 export interface CustomScriptConfig {
   enabled: boolean;

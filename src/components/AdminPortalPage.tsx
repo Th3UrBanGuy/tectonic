@@ -56,6 +56,7 @@ import type {
   HangingTilesConfig,
   HeroBackgroundConfig,
   HeroBackgroundVariant,
+  ItSupportPartner,
   NavbarConfig,
   SiteNavLink,
   SiteProduct,
@@ -71,6 +72,7 @@ import {
   TILE_SLOTS,
   sanitizeHangingTilesConfig,
   sanitizeHeroBackgroundConfig,
+  sanitizeItSupportPartners,
 } from '../data/siteContentData';
 import { TILE_ICONS } from './HangingTiles';
 import { THEME_PRESETS, type ThemeCornerStyle } from '../utils/themeSystem';
@@ -273,6 +275,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
   );
   const [customScriptForm, setCustomScriptForm] =
     useState<CustomScriptConfig>(DEFAULT_CUSTOM_SCRIPT_CONFIG);
+  const [partnersForm, setPartnersForm] = useState<ItSupportPartner[]>([]);
 
   const [themeForm, setThemeForm] = useState<{
     presetId: string;
@@ -391,6 +394,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
       );
       setTilesForm(sanitizeHangingTilesConfig(d.hangingTiles));
       setHeroBackgroundForm(sanitizeHeroBackgroundConfig(d.heroBackground));
+      setPartnersForm(sanitizeItSupportPartners(d.itSupportPartners));
       setCustomScriptForm(
         d.customScript && typeof d.customScript === 'object'
           ? {
@@ -835,6 +839,66 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
         await refresh();
       } else {
         notify('Could not save hero background animation');
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handlePartnerLogoFile = (index: number, file: File | null) => {
+    if (!file) return;
+    const applyLogo = (dataUrl: string) => {
+      if (dataUrl.length > 260_000) {
+        notify('Logo is too large — use a smaller transparent PNG/WebP/SVG');
+        return;
+      }
+      setPartnersForm((prev) =>
+        prev.map((partner, i) => (i === index ? { ...partner, logoSrc: dataUrl } : partner)),
+      );
+    };
+    if (file.type === 'image/svg+xml') {
+      const reader = new FileReader();
+      reader.onload = () => applyLogo(String(reader.result || ''));
+      reader.readAsDataURL(file);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const max = 512;
+      const scale = Math.min(1, max / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      applyLogo(canvas.toDataURL('image/png'));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      notify('Could not read that logo file');
+    };
+    img.src = url;
+  };
+
+  const handleSavePartners = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch('/api/admin/settings/it-support-partners', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ partners: partnersForm }),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.ok) {
+        setPartnersForm(sanitizeItSupportPartners(json.itSupportPartners));
+        notify('IT support partners saved');
+        await refresh();
+      } else {
+        notify('Could not save IT support partners');
       }
     } finally {
       setSaving(false);
@@ -3373,6 +3437,243 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                         <Save className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{saving ? 'Saving...' : 'Save Hero Tiles'}</span>
                       </button>
+                    </div>
+
+                    <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
+                      <div>
+                        <h2 className="font-mono text-xs font-bold uppercase">
+                          IT Support Partners
+                        </h2>
+                        <p className={`mt-1 text-xs ${portalDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                          Database-driven cards in the “Trusted for IT SUPPORT” section.
+                          Add a partner here and it appears on the site — no code change.
+                        </p>
+                      </div>
+
+                      {partnersForm.map((partner, index) => (
+                        <div
+                          key={`${partner.id}-${index}`}
+                          className={`space-y-2.5 rounded-xl border p-3 ${inputSurface}`}
+                        >
+                          <div className="flex items-center gap-3">
+                            {partner.logoSrc ? (
+                              <img
+                                src={partner.logoSrc}
+                                alt=""
+                                className="h-10 w-14 shrink-0 rounded-lg bg-white object-contain p-1"
+                              />
+                            ) : null}
+                            <input
+                              aria-label={`Partner ${index + 1} name`}
+                              placeholder="Partner name"
+                              value={partner.name}
+                              onChange={(e) =>
+                                setPartnersForm(
+                                  partnersForm.map((item, i) =>
+                                    i === index ? { ...item, name: e.target.value } : item,
+                                  ),
+                                )
+                              }
+                              className={`min-w-0 flex-1 rounded-lg border px-2.5 py-2 text-xs font-semibold ${inputSurface}`}
+                            />
+                            <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] font-semibold">
+                              <input
+                                type="checkbox"
+                                checked={partner.isActive !== false}
+                                onChange={(e) =>
+                                  setPartnersForm(
+                                    partnersForm.map((item, i) =>
+                                      i === index
+                                        ? { ...item, isActive: e.target.checked }
+                                        : item,
+                                    ),
+                                  )
+                                }
+                                className="h-4 w-4 cursor-pointer accent-teal-600"
+                              />
+                              Live
+                            </label>
+                            <button
+                              type="button"
+                              className="shrink-0 cursor-pointer font-mono text-[11px] text-rose-500 underline"
+                              onClick={() =>
+                                setPartnersForm(partnersForm.filter((_, i) => i !== index))
+                              }
+                            >
+                              Remove
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <input
+                              aria-label={`Partner ${index + 1} short name`}
+                              placeholder="Short name (button label)"
+                              value={partner.shortName}
+                              onChange={(e) =>
+                                setPartnersForm(
+                                  partnersForm.map((item, i) =>
+                                    i === index ? { ...item, shortName: e.target.value } : item,
+                                  ),
+                                )
+                              }
+                              className={`rounded-lg border px-2.5 py-2 text-xs ${inputSurface}`}
+                            />
+                            <input
+                              aria-label={`Partner ${index + 1} location`}
+                              placeholder="Location"
+                              value={partner.location}
+                              onChange={(e) =>
+                                setPartnersForm(
+                                  partnersForm.map((item, i) =>
+                                    i === index ? { ...item, location: e.target.value } : item,
+                                  ),
+                                )
+                              }
+                              className={`rounded-lg border px-2.5 py-2 text-xs ${inputSurface}`}
+                            />
+                          </div>
+                          <textarea
+                            aria-label={`Partner ${index + 1} description`}
+                            placeholder="Short description"
+                            rows={2}
+                            value={partner.description}
+                            onChange={(e) =>
+                              setPartnersForm(
+                                partnersForm.map((item, i) =>
+                                  i === index ? { ...item, description: e.target.value } : item,
+                                ),
+                              )
+                            }
+                            className={`w-full rounded-lg border px-2.5 py-2 text-xs ${inputSurface}`}
+                          />
+                          <input
+                            aria-label={`Partner ${index + 1} highlights`}
+                            placeholder="Highlights, comma separated"
+                            value={partner.highlights.join(', ')}
+                            onChange={(e) =>
+                              setPartnersForm(
+                                partnersForm.map((item, i) =>
+                                  i === index
+                                    ? {
+                                        ...item,
+                                        highlights: e.target.value
+                                          .split(',')
+                                          .map((h) => h.trim())
+                                          .filter(Boolean),
+                                      }
+                                    : item,
+                                ),
+                              )
+                            }
+                            className={`w-full rounded-lg border px-2.5 py-2 text-xs ${inputSurface}`}
+                          />
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <input
+                              aria-label={`Partner ${index + 1} website`}
+                              placeholder="https://partner-website.example"
+                              value={partner.href}
+                              onChange={(e) =>
+                                setPartnersForm(
+                                  partnersForm.map((item, i) =>
+                                    i === index ? { ...item, href: e.target.value } : item,
+                                  ),
+                                )
+                              }
+                              className={`rounded-lg border px-2.5 py-2 text-xs ${inputSurface}`}
+                            />
+                            <select
+                              aria-label={`Partner ${index + 1} logo style`}
+                              value={partner.logoPlate}
+                              onChange={(e) =>
+                                setPartnersForm(
+                                  partnersForm.map((item, i) =>
+                                    i === index
+                                      ? {
+                                          ...item,
+                                          logoPlate: e.target.value === 'disc' ? 'disc' : 'none',
+                                        }
+                                      : item,
+                                  ),
+                                )
+                              }
+                              className={`rounded-lg border px-2.5 py-2 text-xs ${inputSurface}`}
+                            >
+                              <option value="none">Logo floats directly (transparent)</option>
+                              <option value="disc">Logo on white disc</option>
+                            </select>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <label
+                              className={`inline-flex cursor-pointer items-center rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold ${inputSurface}`}
+                            >
+                              {partner.logoSrc ? 'Replace logo' : 'Upload logo'}
+                              <input
+                                type="file"
+                                accept="image/png,image/webp,image/svg+xml,image/jpeg"
+                                className="hidden"
+                                aria-label={`Upload logo for partner ${index + 1}`}
+                                onChange={(e) =>
+                                  handlePartnerLogoFile(index, e.target.files?.[0] || null)
+                                }
+                              />
+                            </label>
+                            <input
+                              aria-label={`Partner ${index + 1} logo URL`}
+                              placeholder="…or paste logo image URL"
+                              value={partner.logoSrc.startsWith('data:') ? '' : partner.logoSrc}
+                              onChange={(e) =>
+                                setPartnersForm(
+                                  partnersForm.map((item, i) =>
+                                    i === index
+                                      ? { ...item, logoSrc: e.target.value.trim() }
+                                      : item,
+                                  ),
+                                )
+                              }
+                              className={`min-w-[180px] flex-1 rounded-lg border px-2.5 py-1.5 text-xs ${inputSurface}`}
+                            />
+                          </div>
+                        </div>
+                      ))}
+
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPartnersForm([
+                              ...partnersForm,
+                              {
+                                id: `partner-${partnersForm.length + 1}`,
+                                name: '',
+                                shortName: '',
+                                location: '',
+                                description: '',
+                                highlights: [],
+                                logoSrc: '',
+                                logoAlt: '',
+                                logoWidth: 800,
+                                logoHeight: 600,
+                                logoPlate: 'none',
+                                glow: 'rgba(13, 148, 136, 0.42)',
+                                href: '',
+                                linkLabel: 'Visit',
+                                isActive: true,
+                              },
+                            ])
+                          }
+                          className={`inline-flex min-h-[42px] cursor-pointer items-center rounded-xl border px-4 py-2 text-xs font-semibold ${inputSurface}`}
+                        >
+                          Add partner
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleSavePartners}
+                          disabled={saving}
+                          className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                        >
+                          <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{saving ? 'Saving...' : 'Save IT Support Partners'}</span>
+                        </button>
+                      </div>
                     </div>
 
                     <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>

@@ -15,13 +15,16 @@ import type {
   CustomScriptConfig,
   HangingTilesConfig,
   HeroBackgroundConfig,
+  ItSupportPartner,
   NavbarConfig,
   SiteProduct,
 } from '../src/types/siteContent.js';
 import {
   DEFAULT_HANGING_TILES_CONFIG,
+  DEFAULT_IT_SUPPORT_PARTNERS,
   sanitizeHangingTilesConfig,
   sanitizeHeroBackgroundConfig,
+  sanitizeItSupportPartners,
 } from '../src/data/siteContentData.js';
 
 const PROJECT_PALETTES: {
@@ -205,6 +208,7 @@ export interface DbBootstrapPayload {
   hangingTiles?: HangingTilesConfig;
   heroBackground?: HeroBackgroundConfig;
   customScript?: CustomScriptConfig;
+  itSupportPartners?: ItSupportPartner[];
 }
 
 let siteContentSeeded: Promise<void> | null = null;
@@ -371,9 +375,163 @@ export async function fetchNavbarConfig(): Promise<NavbarConfig | undefined> {
   };
 }
 
+let itSupportTableReady: Promise<void> | null = null;
+
+/**
+ * Deploy-time database update: creates public.it_support_partners if it
+ * does not exist yet and seeds the default partners once (only when the
+ * table is empty — admin edits are never overwritten). Runs as part of
+ * the first bootstrap after every deploy, so no manual migration step.
+ */
+export async function ensureItSupportPartnersTable(): Promise<void> {
+  if (itSupportTableReady) return itSupportTableReady;
+  itSupportTableReady = (async () => {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS public.it_support_partners (
+        id SERIAL PRIMARY KEY,
+        slug TEXT NOT NULL UNIQUE,
+        name TEXT NOT NULL,
+        short_name TEXT NOT NULL DEFAULT '',
+        location TEXT NOT NULL DEFAULT '',
+        description TEXT NOT NULL DEFAULT '',
+        highlights JSONB NOT NULL DEFAULT '[]'::jsonb,
+        logo_src TEXT NOT NULL DEFAULT '',
+        logo_alt TEXT NOT NULL DEFAULT '',
+        logo_width INTEGER NOT NULL DEFAULT 800,
+        logo_height INTEGER NOT NULL DEFAULT 600,
+        logo_plate TEXT NOT NULL DEFAULT 'none',
+        glow TEXT NOT NULL DEFAULT 'rgba(13, 148, 136, 0.42)',
+        href TEXT NOT NULL DEFAULT '',
+        link_label TEXT NOT NULL DEFAULT 'Visit',
+        is_active BOOLEAN NOT NULL DEFAULT true,
+        order_index INTEGER NOT NULL DEFAULT 0,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    const countRes = await pool.query<{ cnt: number }>(
+      `SELECT COUNT(*)::int AS cnt FROM public.it_support_partners`,
+    );
+    if ((countRes.rows[0]?.cnt ?? 0) === 0) {
+      for (const [index, partner] of DEFAULT_IT_SUPPORT_PARTNERS.entries()) {
+        await pool.query(
+          `INSERT INTO public.it_support_partners
+            (slug, name, short_name, location, description, highlights, logo_src, logo_alt,
+             logo_width, logo_height, logo_plate, glow, href, link_label, is_active, order_index)
+           VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+           ON CONFLICT (slug) DO NOTHING`,
+          [
+            partner.id,
+            partner.name,
+            partner.shortName,
+            partner.location,
+            partner.description,
+            JSON.stringify(partner.highlights),
+            partner.logoSrc,
+            partner.logoAlt,
+            partner.logoWidth,
+            partner.logoHeight,
+            partner.logoPlate,
+            partner.glow,
+            partner.href,
+            partner.linkLabel,
+            partner.isActive !== false,
+            index,
+          ],
+        );
+      }
+    }
+  })().catch((err) => {
+    itSupportTableReady = null;
+    throw err;
+  });
+  return itSupportTableReady;
+}
+
+function mapItSupportPartnerRow(row: Record<string, unknown>): ItSupportPartner {
+  return {
+    id: String(row.slug ?? ''),
+    name: String(row.name ?? ''),
+    shortName: String(row.short_name ?? ''),
+    location: String(row.location ?? ''),
+    description: String(row.description ?? ''),
+    highlights: Array.isArray(row.highlights) ? row.highlights.map(String) : [],
+    logoSrc: String(row.logo_src ?? ''),
+    logoAlt: String(row.logo_alt ?? ''),
+    logoWidth: Number(row.logo_width || 800),
+    logoHeight: Number(row.logo_height || 600),
+    logoPlate: row.logo_plate === 'disc' ? 'disc' : 'none',
+    glow: String(row.glow ?? 'rgba(13, 148, 136, 0.42)'),
+    href: String(row.href ?? ''),
+    linkLabel: String(row.link_label ?? 'Visit'),
+    isActive: row.is_active !== false,
+  };
+}
+
+export async function fetchItSupportPartners(
+  activeOnly = true,
+): Promise<ItSupportPartner[]> {
+  await ensureItSupportPartnersTable();
+  const res = await pool.query(
+    `SELECT slug, name, short_name, location, description, highlights, logo_src, logo_alt,
+            logo_width, logo_height, logo_plate, glow, href, link_label, is_active
+       FROM public.it_support_partners
+      ${activeOnly ? 'WHERE is_active = true' : ''}
+      ORDER BY order_index ASC, id ASC`,
+  );
+  return sanitizeItSupportPartners(res.rows.map((r) => mapItSupportPartnerRow(r)));
+}
+
+/** Admin save: replace the whole partner list atomically. */
+export async function replaceItSupportPartners(
+  input: unknown,
+): Promise<ItSupportPartner[]> {
+  await ensureItSupportPartnersTable();
+  const partners = sanitizeItSupportPartners(input);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(`DELETE FROM public.it_support_partners`);
+    for (const [index, partner] of partners.entries()) {
+      await client.query(
+        `INSERT INTO public.it_support_partners
+          (slug, name, short_name, location, description, highlights, logo_src, logo_alt,
+           logo_width, logo_height, logo_plate, glow, href, link_label, is_active, order_index, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,NOW())`,
+        [
+          partner.id,
+          partner.name,
+          partner.shortName,
+          partner.location,
+          partner.description,
+          JSON.stringify(partner.highlights),
+          partner.logoSrc,
+          partner.logoAlt,
+          partner.logoWidth,
+          partner.logoHeight,
+          partner.logoPlate,
+          partner.glow,
+          partner.href,
+          partner.linkLabel,
+          partner.isActive !== false,
+          index,
+        ],
+      );
+    }
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
+  return fetchItSupportPartners(false);
+}
+
 export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
   await ensureSpotlightTable();
   await ensureSiteContentSeeded();
+  await ensureItSupportPartnersTable();
   const [
     projectsRes,
     wingsRes,
@@ -387,6 +545,7 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
     spotlightRes,
     productsRes,
     navbar,
+    itSupportRes,
   ] = await Promise.all([
     pool.query(
       `SELECT id, title, slug, category, client_name, challenge_desc, solution_desc, impact_desc, approach_desc, image_url, completion_date, updated_at, results_metrics
@@ -442,6 +601,13 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
        ORDER BY order_index ASC, id ASC`,
     ),
     fetchNavbarConfig(),
+    pool.query(
+      `SELECT slug, name, short_name, location, description, highlights, logo_src, logo_alt,
+              logo_width, logo_height, logo_plate, glow, href, link_label, is_active
+         FROM public.it_support_partners
+        WHERE is_active = true
+        ORDER BY order_index ASC, id ASC`,
+    ),
   ]);
 
   const settingsMap = new Map<string, string>();
@@ -807,6 +973,9 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
     hangingTiles,
     heroBackground,
     customScript,
+    itSupportPartners: sanitizeItSupportPartners(
+      itSupportRes.rows.map((r) => mapItSupportPartnerRow(r as Record<string, unknown>)),
+    ),
   };
 }
 

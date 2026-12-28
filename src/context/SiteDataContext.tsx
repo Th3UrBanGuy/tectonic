@@ -21,6 +21,7 @@ import type {
   CustomScriptConfig,
   HangingTilesConfig,
   HeroBackgroundConfig,
+  ItSupportPartner,
   NavbarConfig,
   SiteProduct,
 } from '../types/siteContent';
@@ -29,8 +30,10 @@ import {
   DEFAULT_CUSTOM_SCRIPT_CONFIG,
   DEFAULT_HANGING_TILES_CONFIG,
   DEFAULT_HERO_BACKGROUND_CONFIG,
+  DEFAULT_IT_SUPPORT_PARTNERS,
   DEFAULT_NAVBAR_CONFIG,
   sanitizeHeroBackgroundConfig,
+  sanitizeItSupportPartners,
 } from '../data/siteContentData';
 
 export interface RoadmapItem {
@@ -82,6 +85,7 @@ export interface SiteDataState {
   navbar: NavbarConfig;
   hangingTiles: HangingTilesConfig;
   heroBackground: HeroBackgroundConfig;
+  itSupportPartners: ItSupportPartner[];
   customScript: CustomScriptConfig;
   source: 'fallback' | 'database';
   refresh: () => Promise<void>;
@@ -120,6 +124,7 @@ const INITIAL_SITE_DATA: SiteDataState = {
   navbar: DEFAULT_NAVBAR_CONFIG,
   hangingTiles: DEFAULT_HANGING_TILES_CONFIG,
   heroBackground: DEFAULT_HERO_BACKGROUND_CONFIG,
+  itSupportPartners: DEFAULT_IT_SUPPORT_PARTNERS,
   customScript: DEFAULT_CUSTOM_SCRIPT_CONFIG,
   source: 'fallback',
   refresh: async () => {},
@@ -165,6 +170,10 @@ function mergeBootstrap(prev: SiteDataState, data: BootstrapPayload): SiteDataSt
       data.heroBackground && typeof data.heroBackground === 'object'
         ? sanitizeHeroBackgroundConfig(data.heroBackground)
         : prev.heroBackground,
+    // Database-driven; an empty array from the server hides the section.
+    itSupportPartners: Array.isArray(data.itSupportPartners)
+      ? sanitizeItSupportPartners(data.itSupportPartners)
+      : prev.itSupportPartners,
     // Always take the server value so switching it OFF removes the snippet.
     customScript:
       data.customScript && typeof data.customScript === 'object'

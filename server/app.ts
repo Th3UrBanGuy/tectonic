@@ -4,9 +4,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { checkDbHealth } from './db.js';
 import { getCachedBootstrap, warmBootstrapCache } from './bootstrapCache.js';
-import { insertContactSubmission } from './queries.js';
+import {
+  ensureItSupportPartnersTable,
+  ensureSpotlightTable,
+  insertContactSubmission,
+} from './queries.js';
 import { adminRouter } from './adminRoutes.js';
-import { internRouter } from './internRoutes.js';
+import { ensureInternTables, internRouter } from './internRoutes.js';
 import { passkeyRouter } from './passkeyRoutes.js';
 import { aiCrawlerPageMiddleware, aiSeoRouter } from './aiSeoRoutes.js';
 import {
@@ -34,6 +38,21 @@ app.get('/api/health', async (_req, res, next) => {
     res.json({ ok: true, db: dbOk ? 'connected' : 'degraded' });
   } catch (err) {
     next(err);
+  }
+});
+
+// Deploy-time database update: create any new tables/columns and seed
+// default rows automatically on startup (idempotent — existing data is
+// never overwritten), so a deploy needs no manual migration step.
+void Promise.allSettled([
+  ensureInternTables(),
+  ensureItSupportPartnersTable(),
+  ensureSpotlightTable(),
+]).then((results) => {
+  for (const result of results) {
+    if (result.status === 'rejected') {
+      console.error('[db-migrate] startup migration failed:', result.reason);
+    }
   }
 });
 

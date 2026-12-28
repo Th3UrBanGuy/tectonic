@@ -3,6 +3,7 @@ import type {
   HangingTilesConfig,
   HeroBackgroundConfig,
   HeroBackgroundVariant,
+  ItSupportPartner,
   NavbarConfig,
 } from '../types/siteContent';
 
@@ -202,3 +203,100 @@ export function isKnownNavHref(href: string): boolean {
   return NAV_HREF_OPTIONS.some((option) => option.value === href);
 }
 
+
+/** Seed/fallback IT-support partners. On deploy the server creates
+ *  public.it_support_partners and seeds these rows automatically;
+ *  after that the database (admin panel) is the source of truth. */
+export const DEFAULT_IT_SUPPORT_PARTNERS: ItSupportPartner[] = [
+  {
+    id: 'entity-veterinary-hospital',
+    name: 'Entity Veterinary Hospital',
+    shortName: 'Entity',
+    location: 'Chandanpura, Chawkbazar · Agrabad branch, Chattogram',
+    description:
+      'A well-equipped veterinary hospital for dogs and cats — diagnostics, surgery, vaccination and everyday pet care, run on one promise: feeling unconditional love.',
+    highlights: ['Diagnostics & X-ray', 'Surgery & Spay/Neuter', 'Vaccination'],
+    logoSrc: '/assets/clients/entity-veterinary-logo.webp',
+    logoAlt: 'Entity Veterinary Hospital logo',
+    logoWidth: 800,
+    logoHeight: 285,
+    logoPlate: 'none',
+    glow: 'rgba(41, 171, 226, 0.45)',
+    href: 'https://entityveterinary.com',
+    linkLabel: 'entityveterinary.com',
+    isActive: true,
+  },
+  {
+    id: 'csvc',
+    name: 'Chattogram Specialised Veterinary Care',
+    shortName: 'CSVC',
+    location: '2 No. Road, South Khulshi, Chattogram',
+    description:
+      "Chattogram's specialised 24/7 pet hospital — emergency and ICU care, a team of specialist doctors, digital X-ray and USG, advanced surgery, boarding and grooming under one roof.",
+    highlights: ['24/7 Emergency & ICU', '12 Specialist Doctors', 'X-ray · USG · Endoscopy'],
+    logoSrc: '/assets/clients/csvc-logo.webp',
+    logoAlt: 'Chattogram Specialised Veterinary Care (CSVC) logo',
+    logoWidth: 560,
+    logoHeight: 584,
+    logoPlate: 'disc',
+    glow: 'rgba(13, 148, 136, 0.42)',
+    href: 'https://www.facebook.com/csvcbd',
+    linkLabel: 'CSVC on Facebook',
+    isActive: true,
+  },
+];
+
+const text = (v: unknown, max: number) =>
+  typeof v === 'string' ? v.trim().slice(0, max) : '';
+
+export function sanitizeItSupportPartner(input: unknown, index = 0): ItSupportPartner | null {
+  const o = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  const name = text(o.name, 160);
+  if (name.length < 2) return null;
+  const slug =
+    text(o.id, 80)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') ||
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') ||
+    `partner-${index + 1}`;
+  const logoSrc = isValidTileLogo(o.logoSrc) ? String(o.logoSrc).trim() : '';
+  const hrefRaw = text(o.href, 500);
+  const glowRaw = text(o.glow, 60);
+  return {
+    id: slug,
+    name,
+    shortName: text(o.shortName, 60) || name,
+    location: text(o.location, 200),
+    description: text(o.description, 600),
+    highlights: (Array.isArray(o.highlights) ? o.highlights : [])
+      .map((h) => text(h, 60))
+      .filter(Boolean)
+      .slice(0, 6),
+    logoSrc,
+    logoAlt: text(o.logoAlt, 160) || `${name} logo`,
+    logoWidth: Math.min(2000, Math.max(1, Math.round(Number(o.logoWidth) || 800))),
+    logoHeight: Math.min(2000, Math.max(1, Math.round(Number(o.logoHeight) || 600))),
+    logoPlate: o.logoPlate === 'disc' ? 'disc' : 'none',
+    glow: /^rgba?\([0-9.,\s%]+\)$/.test(glowRaw) ? glowRaw : 'rgba(13, 148, 136, 0.42)',
+    href: hrefRaw.startsWith('https://') ? hrefRaw : '',
+    linkLabel: text(o.linkLabel, 80) || 'Visit',
+    isActive: o.isActive !== false,
+  };
+}
+
+export function sanitizeItSupportPartners(input: unknown): ItSupportPartner[] {
+  if (!Array.isArray(input)) return [];
+  const seen = new Set<string>();
+  const out: ItSupportPartner[] = [];
+  input.slice(0, 24).forEach((item, i) => {
+    const partner = sanitizeItSupportPartner(item, i);
+    if (!partner || seen.has(partner.id)) return;
+    seen.add(partner.id);
+    out.push(partner);
+  });
+  return out;
+}

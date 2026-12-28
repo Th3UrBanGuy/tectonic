@@ -18,7 +18,9 @@ import { invalidateBootstrapCache, warmBootstrapCache } from './bootstrapCache.j
 import {
   PRODUCT_SELECT_COLUMNS,
   ensureSpotlightTable,
+  fetchItSupportPartners,
   fetchNavbarConfig,
+  replaceItSupportPartners,
   mapProductRow,
   mapSpotlightRow,
 } from './queries.js';
@@ -382,6 +384,7 @@ adminRouter.get('/admin/overview', requireAdminAuth, async (_req, res, next) => 
         hangingTiles,
         heroBackground,
         customScript,
+        itSupportPartners: await fetchItSupportPartners(false).catch(() => []),
       },
     });
     // products/navbar come from public.products and menus/menu_items
@@ -952,6 +955,16 @@ adminRouter.put('/admin/settings/hanging-tiles', requireAdminAuth, async (req, r
       'Hero hanging tiles on/off switch and per-tile icon choice',
     );
     res.json({ ok: true, hangingTiles });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/admin/settings/it-support-partners', requireAdminAuth, async (req, res, next) => {
+  try {
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const itSupportPartners = await replaceItSupportPartners(b.partners);
+    res.json({ ok: true, itSupportPartners });
   } catch (err) {
     next(err);
   }
