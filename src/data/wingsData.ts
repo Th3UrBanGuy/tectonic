@@ -72,7 +72,7 @@ export const TECTONIC_WINGS: TectonicWing[] = [
   {
     id: 'wing-robo-avengers',
     code: '02',
-    name: 'Robo Avengers',
+    name: 'Logic Lab',
     badge: 'Official Team',
     teamType: 'Innovation Team',
     markVariant: 'robo',
@@ -82,7 +82,7 @@ export const TECTONIC_WINGS: TectonicWing[] = [
       { label: 'Milestones', value: '4' },
     ],
     mission:
-      'Robo Avengers is dedicated to pioneering IoT-based robotics research and development. We focus on creating intelligent automation solutions that bridge the physical and digital worlds, empowering industries and communities through cutting-edge robotic systems.',
+      'Logic Lab is dedicated to pioneering IoT-based robotics research and development. We focus on creating intelligent automation solutions that bridge the physical and digital worlds, empowering industries and communities through cutting-edge robotic systems.',
     capabilities: ['Industrial Automation', 'Autonomous Drones', 'Smart Manufacturing'],
     techStack: ['ROS', 'C++', 'Computer Vision', 'IoT'],
     timeline: [

@@ -206,7 +206,7 @@ const DEFAULT_TRACKS_BY_WING: Record<string, string[]> = {
     'Cloud DevOps & SaaS',
     'UI/UX & Product Interfaces',
   ],
-  'Robo Avengers': [
+  'Logic Lab': [
     'Embedded IoT & Firmware',
     'Autonomous Robotics & ROS',
     'Computer Vision & Edge AI',

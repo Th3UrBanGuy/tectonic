@@ -164,10 +164,6 @@ export function ProjectsPage({ onNavigateHome, onNavigateContact }: ProjectsPage
         <div className="flex flex-col items-start justify-between gap-4 text-xs text-[var(--tc-muted)] sm:flex-row sm:items-center">
           <div className="flex flex-wrap items-center gap-3">
             <TectonicBrandLogo variant="footer" />
-            <span aria-hidden="true" className="opacity-35">
-              ·
-            </span>
-            <span>Powered by CODEX &amp; Robo Avengers.</span>
           </div>
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px] sm:gap-5">

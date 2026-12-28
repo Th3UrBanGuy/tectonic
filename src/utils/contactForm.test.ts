@@ -29,7 +29,7 @@ test('validateContactForm accepts valid input with optional blank phone', () => 
     name: 'Alahi Osama',
     email: 'osama@example.com',
     phone: '',
-    wing: 'Robo Avengers',
+    wing: 'Logic Lab',
     scope: 'Autonomous Drones & IoT',
     message: 'Looking to build an autonomous telemetry drone controller.',
   });

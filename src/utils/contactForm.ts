@@ -1,4 +1,4 @@
-export type ContactWingTarget = 'CODEX' | 'Robo Avengers' | 'General Inquiry';
+export type ContactWingTarget = 'CODEX' | 'Logic Lab' | 'General Inquiry';
 
 export interface ContactFormValues {
   name: string;
