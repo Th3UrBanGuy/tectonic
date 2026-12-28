@@ -17,6 +17,7 @@ import type {
   HeroBackgroundConfig,
   ItSupportPartner,
   NavbarConfig,
+  Testimonial,
   SiteProduct,
 } from '../src/types/siteContent.js';
 import {
@@ -25,6 +26,7 @@ import {
   sanitizeHangingTilesConfig,
   sanitizeHeroBackgroundConfig,
   sanitizeItSupportPartners,
+  sanitizeTestimonials,
 } from '../src/data/siteContentData.js';
 
 const PROJECT_PALETTES: {
@@ -209,6 +211,7 @@ export interface DbBootstrapPayload {
   heroBackground?: HeroBackgroundConfig;
   customScript?: CustomScriptConfig;
   itSupportPartners?: ItSupportPartner[];
+  testimonials?: Testimonial[];
 }
 
 let siteContentSeeded: Promise<void> | null = null;
@@ -472,6 +475,7 @@ export async function fetchItSupportPartners(
   activeOnly = true,
 ): Promise<ItSupportPartner[]> {
   await ensureItSupportPartnersTable();
+  await ensureTestimonialsTable();
   const res = await pool.query(
     `SELECT slug, name, short_name, location, description, highlights, logo_src, logo_alt,
             logo_width, logo_height, logo_plate, glow, href, link_label, is_active
@@ -528,6 +532,93 @@ export async function replaceItSupportPartners(
   return fetchItSupportPartners(false);
 }
 
+let testimonialsTableReady: Promise<void> | null = null;
+
+/** Deploy-time: testimonial table auto-created (no seed — only real
+ *  client words, added from the admin panel, are ever shown). */
+export async function ensureTestimonialsTable(): Promise<void> {
+  if (testimonialsTableReady) return testimonialsTableReady;
+  testimonialsTableReady = pool
+    .query(
+      `CREATE TABLE IF NOT EXISTS public.testimonials (
+         id SERIAL PRIMARY KEY,
+         slug TEXT NOT NULL UNIQUE,
+         quote TEXT NOT NULL,
+         author_name TEXT NOT NULL,
+         author_role TEXT NOT NULL DEFAULT '',
+         organisation TEXT NOT NULL DEFAULT '',
+         avatar_src TEXT NOT NULL DEFAULT '',
+         is_active BOOLEAN NOT NULL DEFAULT true,
+         order_index INTEGER NOT NULL DEFAULT 0,
+         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+       )`,
+    )
+    .then(() => undefined)
+    .catch((err) => {
+      testimonialsTableReady = null;
+      throw err;
+    });
+  return testimonialsTableReady;
+}
+
+function mapTestimonialRow(row: Record<string, unknown>): Testimonial {
+  return {
+    id: String(row.slug ?? ''),
+    quote: String(row.quote ?? ''),
+    authorName: String(row.author_name ?? ''),
+    authorRole: String(row.author_role ?? ''),
+    organisation: String(row.organisation ?? ''),
+    avatarSrc: String(row.avatar_src ?? ''),
+    isActive: row.is_active !== false,
+  };
+}
+
+export async function fetchTestimonials(activeOnly = true): Promise<Testimonial[]> {
+  await ensureTestimonialsTable();
+  const res = await pool.query(
+    `SELECT slug, quote, author_name, author_role, organisation, avatar_src, is_active
+       FROM public.testimonials
+      ${activeOnly ? 'WHERE is_active = true' : ''}
+      ORDER BY order_index ASC, id ASC`,
+  );
+  return sanitizeTestimonials(res.rows.map((r) => mapTestimonialRow(r)));
+}
+
+export async function replaceTestimonials(input: unknown): Promise<Testimonial[]> {
+  await ensureTestimonialsTable();
+  const testimonials = sanitizeTestimonials(input);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(`DELETE FROM public.testimonials`);
+    for (const [index, item] of testimonials.entries()) {
+      await client.query(
+        `INSERT INTO public.testimonials
+          (slug, quote, author_name, author_role, organisation, avatar_src, is_active, order_index, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NOW())`,
+        [
+          item.id,
+          item.quote,
+          item.authorName,
+          item.authorRole,
+          item.organisation,
+          item.avatarSrc,
+          item.isActive !== false,
+          index,
+        ],
+      );
+    }
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
+  return fetchTestimonials(false);
+}
+
 export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
   await ensureSpotlightTable();
   await ensureSiteContentSeeded();
@@ -546,6 +637,7 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
     productsRes,
     navbar,
     itSupportRes,
+    testimonialsRes,
   ] = await Promise.all([
     pool.query(
       `SELECT id, title, slug, category, client_name, challenge_desc, solution_desc, impact_desc, approach_desc, image_url, completion_date, updated_at, results_metrics
@@ -605,6 +697,12 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
       `SELECT slug, name, short_name, location, description, highlights, logo_src, logo_alt,
               logo_width, logo_height, logo_plate, glow, href, link_label, is_active
          FROM public.it_support_partners
+        WHERE is_active = true
+        ORDER BY order_index ASC, id ASC`,
+    ),
+    pool.query(
+      `SELECT slug, quote, author_name, author_role, organisation, avatar_src, is_active
+         FROM public.testimonials
         WHERE is_active = true
         ORDER BY order_index ASC, id ASC`,
     ),
@@ -975,6 +1073,9 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
     customScript,
     itSupportPartners: sanitizeItSupportPartners(
       itSupportRes.rows.map((r) => mapItSupportPartnerRow(r as Record<string, unknown>)),
+    ),
+    testimonials: sanitizeTestimonials(
+      testimonialsRes.rows.map((r) => mapTestimonialRow(r as Record<string, unknown>)),
     ),
   };
 }

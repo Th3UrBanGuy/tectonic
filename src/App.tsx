@@ -30,6 +30,9 @@ const ClientsSection = lazy(() =>
 const ItSupportSection = lazy(() =>
   import('./components/ItSupportSection').then((m) => ({ default: m.ItSupportSection })),
 );
+const TestimonialsSection = lazy(() =>
+  import('./components/TestimonialsSection').then((m) => ({ default: m.TestimonialsSection })),
+);
 const WingsSection = lazy(() =>
   import('./components/WingsSection').then((m) => ({ default: m.WingsSection })),
 );
@@ -47,6 +50,12 @@ const ContactPage = lazy(() =>
 );
 const AdminPortalPage = lazy(() =>
   import('./components/AdminPortalPage').then((m) => ({ default: m.AdminPortalPage })),
+);
+const LoginPage = lazy(() =>
+  import('./components/LoginPage').then((m) => ({ default: m.LoginPage })),
+);
+const InternPortalPage = lazy(() =>
+  import('./components/InternPortalPage').then((m) => ({ default: m.InternPortalPage })),
 );
 const InternshipPage = lazy(() =>
   import('./components/InternshipPage').then((m) => ({ default: m.InternshipPage })),
@@ -84,6 +93,8 @@ type ActivePage =
   | 'company'
   | 'contact'
   | 'admin'
+  | 'login'
+  | 'intern'
   | 'internship'
   | 'spotlight'
   | 'portfolio'
@@ -105,6 +116,8 @@ function resolvePageFromLocation(): ActivePage {
   const path = rawPath.length > 1 ? rawPath.replace(/\/+$/, '') : rawPath;
   const hash = window.location.hash.toLowerCase();
   if (path === '/admin' || path.startsWith('/admin/') || hash === '#admin') return 'admin';
+  if (path === '/login') return 'login';
+  if (path === '/intern' || path.startsWith('/intern/')) return 'intern';
   if (path === '/internship' || path.startsWith('/internship/') || hash.startsWith('#internship')) {
     return 'internship';
   }
@@ -172,6 +185,14 @@ const ROUTE_META: Record<string, RouteMeta> = {
   admin: {
     title: 'Portal — TECTONIC',
     description: 'TECTONIC portal sign-in.',
+  },
+  login: {
+    title: 'Sign In — TECTONIC',
+    description: 'Sign in to the TECTONIC portal.',
+  },
+  intern: {
+    title: 'Intern Portal — TECTONIC',
+    description: 'Your TECTONIC intern portal: profile, ID card, documents and gallery.',
   },
   notfound: {
     title: 'Page Not Found — TECTONIC',
@@ -319,6 +340,30 @@ export default function App() {
     }
   };
 
+  if (activePage === 'login' || activePage === 'intern') {
+    return (
+      <SiteDataProvider>
+        <MotionConfig reducedMotion={theme.calmMotion ? 'always' : 'user'}>
+          <Suspense
+            fallback={
+              <TectonicInlineLoader
+                fullScreen
+                isDark
+                label={activePage === 'login' ? 'Opening Sign In' : 'Opening Intern Portal'}
+              />
+            }
+          >
+            {activePage === 'login' ? (
+              <LoginPage onNavigateHome={() => navigateToHome('#top')} />
+            ) : (
+              <InternPortalPage onNavigateHome={() => navigateToHome('#top')} />
+            )}
+          </Suspense>
+        </MotionConfig>
+      </SiteDataProvider>
+    );
+  }
+
   if (activePage === 'admin') {
     return (
       <SiteDataProvider>
@@ -386,6 +431,7 @@ export default function App() {
                 <ProjectsFanSection onOpenAllProjects={() => navigateToSubPage('portfolio')} />
                 <ClientsSection onNavigateContact={() => navigateToSubPage('contact')} />
                 <ItSupportSection />
+                <TestimonialsSection />
                 <WingsSection
                   onNavigateCompany={() => navigateToSubPage('company')}
                   onNavigateContact={() => navigateToSubPage('contact')}

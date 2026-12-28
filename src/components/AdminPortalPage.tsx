@@ -58,6 +58,7 @@ import type {
   HeroBackgroundVariant,
   ItSupportPartner,
   NavbarConfig,
+  Testimonial,
   SiteNavLink,
   SiteProduct,
 } from '../types/siteContent';
@@ -73,6 +74,7 @@ import {
   sanitizeHangingTilesConfig,
   sanitizeHeroBackgroundConfig,
   sanitizeItSupportPartners,
+  sanitizeTestimonials,
 } from '../data/siteContentData';
 import { TILE_ICONS } from './HangingTiles';
 import { THEME_PRESETS, type ThemeCornerStyle } from '../utils/themeSystem';
@@ -276,6 +278,10 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
   const [customScriptForm, setCustomScriptForm] =
     useState<CustomScriptConfig>(DEFAULT_CUSTOM_SCRIPT_CONFIG);
   const [partnersForm, setPartnersForm] = useState<ItSupportPartner[]>([]);
+  const [testimonialsForm, setTestimonialsForm] = useState<Testimonial[]>([]);
+  const [adminNotifications, setAdminNotifications] = useState<
+    { id: number; title: string; body: string; is_read: boolean; created_at: string }[]
+  >([]);
 
   const [themeForm, setThemeForm] = useState<{
     presetId: string;
@@ -395,6 +401,13 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
       setTilesForm(sanitizeHangingTilesConfig(d.hangingTiles));
       setHeroBackgroundForm(sanitizeHeroBackgroundConfig(d.heroBackground));
       setPartnersForm(sanitizeItSupportPartners(d.itSupportPartners));
+      setTestimonialsForm(sanitizeTestimonials(d.testimonials));
+      fetch('/api/admin/notifications', { credentials: 'include' })
+        .then((res) => res.json())
+        .then((json) => {
+          if (json?.ok) setAdminNotifications(json.notifications || []);
+        })
+        .catch(() => undefined);
       setCustomScriptForm(
         d.customScript && typeof d.customScript === 'object'
           ? {
@@ -899,6 +912,28 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
         await refresh();
       } else {
         notify('Could not save IT support partners');
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveTestimonials = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch('/api/admin/settings/testimonials', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ testimonials: testimonialsForm }),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.ok) {
+        setTestimonialsForm(sanitizeTestimonials(json.testimonials));
+        notify('Testimonials saved');
+        await refresh();
+      } else {
+        notify('Could not save testimonials');
       }
     } finally {
       setSaving(false);
@@ -3672,6 +3707,205 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                         >
                           <Save className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>{saving ? 'Saving...' : 'Save IT Support Partners'}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <h2 className="font-mono text-xs font-bold uppercase">
+                            Notifications
+                            {adminNotifications.some((n) => !n.is_read)
+                              ? ` · ${adminNotifications.filter((n) => !n.is_read).length} new`
+                              : ''}
+                          </h2>
+                          <p className={`mt-1 text-xs ${portalDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                            New internship applications and portal events land here.
+                          </p>
+                        </div>
+                        <div className="flex gap-2">
+                          {adminNotifications.some((n) => !n.is_read) && (
+                            <button
+                              type="button"
+                              className={`inline-flex cursor-pointer items-center rounded-xl border px-3.5 py-2 text-xs font-semibold ${inputSurface}`}
+                              onClick={async () => {
+                                await fetch('/api/admin/notifications/read', {
+                                  method: 'POST',
+                                  credentials: 'include',
+                                }).catch(() => undefined);
+                                setAdminNotifications(
+                                  adminNotifications.map((n) => ({ ...n, is_read: true })),
+                                );
+                              }}
+                            >
+                              Mark all read
+                            </button>
+                          )}
+                          <a
+                            href="/api/admin/backup/export"
+                            className={`inline-flex items-center rounded-xl border px-3.5 py-2 text-xs font-semibold ${inputSurface}`}
+                          >
+                            Download database backup
+                          </a>
+                        </div>
+                      </div>
+                      {adminNotifications.length === 0 ? (
+                        <p className="text-xs opacity-70">Nothing yet.</p>
+                      ) : (
+                        <ul className="space-y-2.5">
+                          {adminNotifications.slice(0, 8).map((n) => (
+                            <li key={n.id} className="flex gap-2.5 text-[13px]">
+                              <span
+                                className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.is_read ? 'bg-slate-300 dark:bg-white/20' : 'bg-teal-500'}`}
+                              />
+                              <span>
+                                <span className="font-semibold">{n.title}</span>
+                                {n.body ? (
+                                  <span className="block text-[12px] opacity-70">{n.body}</span>
+                                ) : null}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+
+                    <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
+                      <div>
+                        <h2 className="font-mono text-xs font-bold uppercase">Testimonials</h2>
+                        <p className={`mt-1 text-xs ${portalDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                          Real client words for the home page. The section stays hidden until
+                          the first testimonial is added.
+                        </p>
+                      </div>
+                      {testimonialsForm.map((item, index) => (
+                        <div
+                          key={`${item.id}-${index}`}
+                          className={`space-y-2.5 rounded-xl border p-3 ${inputSurface}`}
+                        >
+                          <textarea
+                            aria-label={`Testimonial ${index + 1} quote`}
+                            placeholder="What did the client say?"
+                            rows={2}
+                            value={item.quote}
+                            onChange={(e) =>
+                              setTestimonialsForm(
+                                testimonialsForm.map((entry, i) =>
+                                  i === index ? { ...entry, quote: e.target.value } : entry,
+                                ),
+                              )
+                            }
+                            className={`w-full rounded-lg border px-2.5 py-2 text-xs ${inputSurface}`}
+                          />
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                            <input
+                              aria-label={`Testimonial ${index + 1} author`}
+                              placeholder="Author name"
+                              value={item.authorName}
+                              onChange={(e) =>
+                                setTestimonialsForm(
+                                  testimonialsForm.map((entry, i) =>
+                                    i === index
+                                      ? { ...entry, authorName: e.target.value }
+                                      : entry,
+                                  ),
+                                )
+                              }
+                              className={`rounded-lg border px-2.5 py-2 text-xs ${inputSurface}`}
+                            />
+                            <input
+                              aria-label={`Testimonial ${index + 1} role`}
+                              placeholder="Role"
+                              value={item.authorRole}
+                              onChange={(e) =>
+                                setTestimonialsForm(
+                                  testimonialsForm.map((entry, i) =>
+                                    i === index
+                                      ? { ...entry, authorRole: e.target.value }
+                                      : entry,
+                                  ),
+                                )
+                              }
+                              className={`rounded-lg border px-2.5 py-2 text-xs ${inputSurface}`}
+                            />
+                            <input
+                              aria-label={`Testimonial ${index + 1} organisation`}
+                              placeholder="Organisation"
+                              value={item.organisation}
+                              onChange={(e) =>
+                                setTestimonialsForm(
+                                  testimonialsForm.map((entry, i) =>
+                                    i === index
+                                      ? { ...entry, organisation: e.target.value }
+                                      : entry,
+                                  ),
+                                )
+                              }
+                              className={`rounded-lg border px-2.5 py-2 text-xs ${inputSurface}`}
+                            />
+                          </div>
+                          <div className="flex items-center gap-4">
+                            <label className="flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold">
+                              <input
+                                type="checkbox"
+                                checked={item.isActive !== false}
+                                onChange={(e) =>
+                                  setTestimonialsForm(
+                                    testimonialsForm.map((entry, i) =>
+                                      i === index
+                                        ? { ...entry, isActive: e.target.checked }
+                                        : entry,
+                                    ),
+                                  )
+                                }
+                                className="h-4 w-4 cursor-pointer accent-teal-600"
+                              />
+                              Live
+                            </label>
+                            <button
+                              type="button"
+                              className="cursor-pointer font-mono text-[11px] text-rose-500 underline"
+                              onClick={() =>
+                                setTestimonialsForm(
+                                  testimonialsForm.filter((_, i) => i !== index),
+                                )
+                              }
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setTestimonialsForm([
+                              ...testimonialsForm,
+                              {
+                                id: `testimonial-${testimonialsForm.length + 1}`,
+                                quote: '',
+                                authorName: '',
+                                authorRole: '',
+                                organisation: '',
+                                avatarSrc: '',
+                                isActive: true,
+                              },
+                            ])
+                          }
+                          className={`inline-flex min-h-[42px] cursor-pointer items-center rounded-xl border px-4 py-2 text-xs font-semibold ${inputSurface}`}
+                        >
+                          Add testimonial
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleSaveTestimonials}
+                          disabled={saving}
+                          className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                        >
+                          <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{saving ? 'Saving...' : 'Save Testimonials'}</span>
                         </button>
                       </div>
                     </div>

@@ -3,6 +3,7 @@ import { useSiteData } from '../context/SiteDataContext';
 import type { HeroBackgroundVariant } from '../types/siteContent';
 import type { WordBounds } from '../utils/halftoneEngine';
 import { TechStackSpiral } from './TechStackSpiral';
+import { SunriseBackground, WinterSnowBackground } from './HeroBackgroundVariants';
 
 export interface HeroBackgroundProps {
   bounds: WordBounds | null;
@@ -26,6 +27,8 @@ const HERO_BACKGROUND_COMPONENTS: Partial<
   Record<HeroBackgroundVariant, ComponentType<HeroBackgroundProps>>
 > = {
   'tech-spiral': TechStackSpiral,
+  'winter-snow': WinterSnowBackground,
+  sunrise: SunriseBackground,
   // 'none' intentionally has no component.
 };
 

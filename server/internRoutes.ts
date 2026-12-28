@@ -14,6 +14,7 @@ import {
   type AuthenticatedRequest,
 } from './auth.js';
 import { sanitizePlainText } from './security.js';
+import { checkLoginLock, clientIp, recordLoginAttempt } from './loginGuard.js';
 import { analyzeCvWithGemini } from './cvAnalyzer.js';
 import { invalidateBootstrapCache, warmBootstrapCache } from './bootstrapCache.js';
 
@@ -122,6 +123,31 @@ export async function ensureInternTables(): Promise<void> {
           created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
         );
 
+        CREATE TABLE IF NOT EXISTS public.intern_documents (
+          id SERIAL PRIMARY KEY,
+          intern_id INTEGER NOT NULL REFERENCES public.intern_profiles(id) ON DELETE CASCADE,
+          kind TEXT NOT NULL DEFAULT 'document',
+          title TEXT NOT NULL,
+          body TEXT NOT NULL DEFAULT '',
+          file_url TEXT,
+          file_name TEXT,
+          issued_by TEXT NOT NULL DEFAULT 'Tectonic Leadership',
+          issued_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS public.notifications (
+          id SERIAL PRIMARY KEY,
+          audience TEXT NOT NULL DEFAULT 'admin',
+          intern_id INTEGER REFERENCES public.intern_profiles(id) ON DELETE CASCADE,
+          title TEXT NOT NULL,
+          body TEXT NOT NULL DEFAULT '',
+          link TEXT,
+          is_read BOOLEAN NOT NULL DEFAULT false,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS notifications_audience_time
+          ON public.notifications (audience, created_at DESC);
+
         CREATE TABLE IF NOT EXISTS public.intern_company_recognitions (
           id SERIAL PRIMARY KEY,
           intern_id INTEGER NOT NULL REFERENCES public.intern_profiles(id) ON DELETE CASCADE,
@@ -138,6 +164,31 @@ export async function ensureInternTables(): Promise<void> {
       .then(() => undefined);
   }
   return tablesReadyPromise;
+}
+
+export async function createNotification(input: {
+  audience: 'admin' | 'intern';
+  internId?: number | null;
+  title: string;
+  body?: string;
+  link?: string;
+}): Promise<void> {
+  try {
+    await ensureInternTables();
+    await pool.query(
+      `INSERT INTO public.notifications (audience, intern_id, title, body, link)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [
+        input.audience,
+        input.internId ?? null,
+        input.title.slice(0, 200),
+        (input.body || '').slice(0, 600),
+        input.link || null,
+      ],
+    );
+  } catch {
+    // Notifications must never break the main action.
+  }
 }
 
 const DEFAULT_TRACKS_BY_WING: Record<string, string[]> = {
@@ -843,6 +894,13 @@ internRouter.post('/internships/apply', async (req, res, next) => {
       ],
     );
 
+    await createNotification({
+      audience: 'admin',
+      title: `New internship application — ${fullName}`,
+      body: `${track} · ${preferredWing} · ${cohort}`,
+      link: '/admin',
+    });
+
     res.status(201).json({
       ok: true,
       application: inserted.rows[0],
@@ -870,12 +928,24 @@ internRouter.post('/auth/intern-activate', loginRateLimiter, async (req, res, ne
       return;
     }
 
+    const ip = clientIp(req);
+    const lock = await checkLoginLock(email, ip);
+    if (lock.locked) {
+      res.status(429).json({
+        ok: false,
+        error: `Too many failed attempts. Try again in ${lock.retryAfterMinutes} minute${lock.retryAfterMinutes === 1 ? '' : 's'}.`,
+        retryAfterMinutes: lock.retryAfterMinutes,
+      });
+      return;
+    }
+
     const appRes = await pool.query(
       `SELECT * FROM public.internship_applications WHERE lower(email) = $1 AND upper(reference_code) = $2 LIMIT 1`,
       [email, referenceCode],
     );
     const appRow = appRes.rows[0];
     if (!appRow || appRow.status !== 'Approved') {
+      await recordLoginAttempt(email, ip, false);
       res.status(403).json({
         ok: false,
         error: 'Application not found or not yet approved by an administrator.',
@@ -970,7 +1040,7 @@ internRouter.get('/intern/me', async (req: AuthenticatedRequest, res: Response, 
     const session = getInternSession(req, res);
     if (!session) return;
 
-    const [r, itemsRes, recogRes] = await Promise.all([
+    const [r, itemsRes, recogRes, docsRes, notifRes] = await Promise.all([
       pool.query(
         `SELECT ${INTERN_SELECT_COLS} FROM public.intern_profiles WHERE id = $1 LIMIT 1`,
         [session.uid],
@@ -989,6 +1059,21 @@ internRouter.get('/intern/me', async (req: AuthenticatedRequest, res: Response, 
          ORDER BY issued_at DESC`,
         [session.uid],
       ),
+      pool.query(
+        `SELECT id, intern_id, kind, title, body, file_url, file_name, issued_by, issued_at
+         FROM public.intern_documents
+         WHERE intern_id = $1
+         ORDER BY issued_at DESC`,
+        [session.uid],
+      ),
+      pool.query(
+        `SELECT id, title, body, link, is_read, created_at
+         FROM public.notifications
+         WHERE audience = 'intern' AND intern_id = $1
+         ORDER BY created_at DESC
+         LIMIT 30`,
+        [session.uid],
+      ),
     ]);
 
     if (r.rows.length === 0) {
@@ -1001,7 +1086,60 @@ internRouter.get('/intern/me', async (req: AuthenticatedRequest, res: Response, 
       profile: r.rows[0],
       showcaseItems: itemsRes.rows,
       companyRecognitions: recogRes.rows,
+      documents: docsRes.rows,
+      notifications: notifRes.rows,
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+internRouter.post(
+  '/intern/notifications/read',
+  async (req: AuthenticatedRequest, res: Response, next) => {
+    try {
+      await ensureInternTables();
+      const session = getInternSession(req, res);
+      if (!session) return;
+      await pool.query(
+        `UPDATE public.notifications SET is_read = true
+          WHERE audience = 'intern' AND intern_id = $1 AND is_read = false`,
+        [session.uid],
+      );
+      res.json({ ok: true });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+internRouter.get('/admin/notifications', requireAdminAuth, async (_req, res, next) => {
+  try {
+    await ensureInternTables();
+    const notifRes = await pool.query(
+      `SELECT id, title, body, link, is_read, created_at
+         FROM public.notifications
+        WHERE audience = 'admin'
+        ORDER BY created_at DESC
+        LIMIT 30`,
+    );
+    res.json({
+      ok: true,
+      notifications: notifRes.rows,
+      unread: notifRes.rows.filter((n) => !n.is_read).length,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+internRouter.post('/admin/notifications/read', requireAdminAuth, async (_req, res, next) => {
+  try {
+    await ensureInternTables();
+    await pool.query(
+      `UPDATE public.notifications SET is_read = true WHERE audience = 'admin' AND is_read = false`,
+    );
+    res.json({ ok: true });
   } catch (err) {
     next(err);
   }
@@ -1355,7 +1493,7 @@ internRouter.delete('/admin/wings/:id', requireAdminAuth, async (req, res, next)
 internRouter.get('/admin/internships', requireAdminAuth, async (_req, res, next) => {
   try {
     await ensureInternTables();
-    const [apps, interns, tracksByWing, config, recognitions] = await Promise.all([
+    const [apps, interns, tracksByWing, config, recognitions, documents] = await Promise.all([
       pool.query(`SELECT * FROM public.internship_applications ORDER BY created_at DESC LIMIT 100`),
       pool.query(
         `SELECT id, intern_code, username, full_name, email, phone, wing, track, COALESCE(NULLIF(cohort, ''), 'Cohort 01') AS cohort, institution, portfolio_url, avatar_url, role_title, status, application_id, created_at, last_login
@@ -1365,6 +1503,7 @@ internRouter.get('/admin/internships', requireAdminAuth, async (_req, res, next)
       getTracksByWing(),
       getInternshipConfig(),
       pool.query(`SELECT * FROM public.intern_company_recognitions ORDER BY issued_at DESC`),
+      pool.query(`SELECT * FROM public.intern_documents ORDER BY issued_at DESC`),
     ]);
     res.json({
       ok: true,
@@ -1373,6 +1512,7 @@ internRouter.get('/admin/internships', requireAdminAuth, async (_req, res, next)
       tracksByWing,
       config,
       recognitions: recognitions.rows,
+      documents: documents.rows,
     });
   } catch (err) {
     next(err);
@@ -1512,6 +1652,14 @@ internRouter.post(
         );
         internRow = ins.rows[0];
       }
+
+      await createNotification({
+        audience: 'intern',
+        internId: internRow.id,
+        title: 'Welcome to Tectonic — your internship is approved',
+        body: `Your intern ID is ${internRow.intern_code}. Your appointment letter and ID card are in your portal.`,
+        link: '/intern',
+      });
 
       // Auto-analyze uploaded CV from application using Gemini AI (if configured)
       let aiAnalyzed = false;
@@ -1704,6 +1852,73 @@ internRouter.delete('/admin/interns/:id', requireAdminAuth, async (req, res, nex
     next(err);
   }
 });
+
+internRouter.post('/admin/interns/:id/documents', requireAdminAuth, async (req, res, next) => {
+  try {
+    await ensureInternTables();
+    const internId = Number(req.params.id);
+    if (!Number.isInteger(internId) || internId <= 0) {
+      res.status(400).json({ ok: false, error: 'Invalid intern ID.' });
+      return;
+    }
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const kindRaw = sanitizePlainText(b.kind, 40).toLowerCase();
+    const kind = ['appointment', 'certificate', 'document'].includes(kindRaw)
+      ? kindRaw
+      : 'document';
+    const title = sanitizePlainText(b.title, 200);
+    const body = sanitizePlainText(b.body, 6000);
+    const fileUrl = safeUrl(b.fileUrl, true);
+    const fileName = sanitizePlainText(b.fileName, 160);
+    if (title.length < 3) {
+      res.status(400).json({ ok: false, error: 'Document title is required.' });
+      return;
+    }
+    const inserted = await pool.query(
+      `INSERT INTO public.intern_documents (intern_id, kind, title, body, file_url, file_name, issued_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING *`,
+      [
+        internId,
+        kind,
+        title,
+        body,
+        fileUrl || null,
+        fileName || null,
+        sanitizePlainText(b.issuedBy, 120) || 'Tectonic Leadership',
+      ],
+    );
+    await createNotification({
+      audience: 'intern',
+      internId,
+      title: `New ${kind} issued — ${title}`,
+      body: 'Open your intern portal to view it in Documents.',
+      link: '/intern',
+    });
+    res.status(201).json({ ok: true, document: inserted.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+internRouter.delete(
+  '/admin/interns/:id/documents/:docId',
+  requireAdminAuth,
+  async (req, res, next) => {
+    try {
+      await ensureInternTables();
+      const internId = Number(req.params.id);
+      const docId = Number(req.params.docId);
+      await pool.query(`DELETE FROM public.intern_documents WHERE id = $1 AND intern_id = $2`, [
+        docId,
+        internId,
+      ]);
+      res.json({ ok: true });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
 
 internRouter.post('/admin/interns/:id/recognitions', requireAdminAuth, async (req, res, next) => {
   try {

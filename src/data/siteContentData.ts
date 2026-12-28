@@ -5,6 +5,7 @@ import type {
   HeroBackgroundVariant,
   ItSupportPartner,
   NavbarConfig,
+  Testimonial,
 } from '../types/siteContent';
 
 export const NAV_HREF_OPTIONS: { value: string; label: string }[] = [
@@ -170,6 +171,16 @@ export const HERO_BACKGROUND_VARIANTS: {
     description: 'Next.js, React, Node.js and the rest of the stack orbiting the hero wordmark.',
   },
   {
+    id: 'winter-snow',
+    label: 'Winter Snow',
+    description: 'Gentle snowfall over a soft icy glow — made for the winter season.',
+  },
+  {
+    id: 'sunrise',
+    label: 'Sunrise',
+    description: 'A warm sun rising behind the wordmark with slow turning rays.',
+  },
+  {
     id: 'none',
     label: 'None',
     description: 'No background animation — clean hero.',
@@ -297,6 +308,35 @@ export function sanitizeItSupportPartners(input: unknown): ItSupportPartner[] {
     if (!partner || seen.has(partner.id)) return;
     seen.add(partner.id);
     out.push(partner);
+  });
+  return out;
+}
+
+export function sanitizeTestimonials(input: unknown): Testimonial[] {
+  if (!Array.isArray(input)) return [];
+  const seen = new Set<string>();
+  const out: Testimonial[] = [];
+  input.slice(0, 24).forEach((item, i) => {
+    const o = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+    const quote = text(o.quote, 600);
+    const authorName = text(o.authorName, 120);
+    if (quote.length < 8 || authorName.length < 2) return;
+    const id =
+      text(o.id, 80)
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '') || `testimonial-${i + 1}`;
+    if (seen.has(id)) return;
+    seen.add(id);
+    out.push({
+      id,
+      quote,
+      authorName,
+      authorRole: text(o.authorRole, 120),
+      organisation: text(o.organisation, 160),
+      avatarSrc: isValidTileLogo(o.avatarSrc) ? String(o.avatarSrc).trim() : '',
+      isActive: o.isActive !== false,
+    });
   });
   return out;
 }

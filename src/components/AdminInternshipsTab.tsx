@@ -69,6 +69,15 @@ interface InternshipConfig {
   cohorts: string[];
 }
 
+interface InternDocumentRow {
+  id: number;
+  intern_id: number;
+  kind: string;
+  title: string;
+  issued_by: string;
+  issued_at: string;
+}
+
 interface CompanyRecognition {
   id: number;
   intern_id: number;
@@ -94,6 +103,14 @@ export function AdminInternshipsTab({
   const [applications, setApplications] = useState<ApplicationRow[]>([]);
   const [interns, setInterns] = useState<InternRow[]>([]);
   const [recognitions, setRecognitions] = useState<CompanyRecognition[]>([]);
+  const [documents, setDocuments] = useState<InternDocumentRow[]>([]);
+  const [docTargetId, setDocTargetId] = useState<number | null>(null);
+  const [docForm, setDocForm] = useState({
+    kind: 'certificate',
+    title: '',
+    body: '',
+    issuedBy: 'Tectonic Leadership',
+  });
   const [awardTargetId, setAwardTargetId] = useState<number | null>(null);
   const [awardForm, setAwardForm] = useState({
     kind: 'award' as 'award' | 'note',
@@ -144,6 +161,7 @@ export function AdminInternshipsTab({
       setApplications(json.applications || []);
       setInterns(json.interns || []);
       setRecognitions(json.recognitions || []);
+      setDocuments(json.documents || []);
       const map = (json.tracksByWing || {}) as Record<string, string[]>;
       setTracksByWing(map);
       setTracksDraft((map[selectedTrackWing] || []).join('\n'));
@@ -328,6 +346,36 @@ export function AdminInternshipsTab({
       await loadData();
     } else {
       onNotify(json.error || 'Could not issue recognition');
+    }
+  };
+
+  const handleIssueDocument = async (e: FormEvent, internId: number) => {
+    e.preventDefault();
+    const res = await fetch(`/api/admin/interns/${internId}/documents`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(docForm),
+    });
+    const json = await res.json();
+    if (res.ok && json.ok) {
+      setDocForm({ kind: 'certificate', title: '', body: '', issuedBy: 'Tectonic Leadership' });
+      setDocTargetId(null);
+      onNotify('Document issued to intern portal');
+      await loadData();
+    } else {
+      onNotify(json.error || 'Could not issue document');
+    }
+  };
+
+  const handleDeleteDocument = async (internId: number, docId: number) => {
+    const res = await fetch(`/api/admin/interns/${internId}/documents/${docId}`, {
+      method: 'DELETE',
+      credentials: 'include',
+    });
+    if (res.ok) {
+      onNotify('Removed document');
+      await loadData();
     }
   };
 
@@ -707,6 +755,17 @@ export function AdminInternshipsTab({
                         </button>
                         <button
                           type="button"
+                          onClick={() =>
+                            setDocTargetId(docTargetId === intern.id ? null : intern.id)
+                          }
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-teal-500/30 bg-teal-500/10 px-2.5 py-1 font-mono text-[10px] font-semibold text-teal-600 dark:text-teal-300"
+                        >
+                          <span>
+                            Document ({documents.filter((d) => d.intern_id === intern.id).length})
+                          </span>
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => handleResetInternPassword(intern)}
                           title="Reset Intern Password"
                           className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 font-mono text-[10px] font-semibold text-sky-600 dark:text-sky-300"
@@ -771,6 +830,94 @@ export function AdminInternshipsTab({
                           </div>
                         ))}
                       </div>
+                    )}
+
+                    {documents.filter((d) => d.intern_id === intern.id).length > 0 && (
+                      <div className="space-y-1 border-t border-slate-200/70 pt-2 dark:border-white/10">
+                        {documents
+                          .filter((d) => d.intern_id === intern.id)
+                          .map((doc) => (
+                            <div
+                              key={doc.id}
+                              className="flex items-center justify-between gap-2 rounded-lg bg-teal-500/5 px-2.5 py-1.5 text-[11px]"
+                            >
+                              <div className="min-w-0">
+                                <span className="font-mono text-[9.5px] font-bold text-teal-600 uppercase dark:text-teal-300">
+                                  [{doc.kind}]
+                                </span>{' '}
+                                <strong>{doc.title}</strong> —{' '}
+                                <span className="opacity-75">{doc.issued_by}</span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteDocument(intern.id, doc.id)}
+                                aria-label="Delete document"
+                                className="cursor-pointer text-rose-500 hover:opacity-80"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          ))}
+                      </div>
+                    )}
+
+                    {docTargetId === intern.id && (
+                      <form
+                        onSubmit={(e) => handleIssueDocument(e, intern.id)}
+                        className="space-y-2 rounded-xl border border-teal-500/25 bg-teal-500/[0.04] p-3"
+                      >
+                        <div className="font-mono text-[10px] font-bold text-teal-600 uppercase dark:text-teal-300">
+                          Issue Document / Certificate / Appointment
+                        </div>
+                        <div className="grid gap-2 sm:grid-cols-3">
+                          <select
+                            value={docForm.kind}
+                            onChange={(e) => setDocForm({ ...docForm, kind: e.target.value })}
+                            className={`rounded-lg border px-2.5 py-1.5 text-xs ${inputSurface}`}
+                          >
+                            <option value="certificate">Certificate</option>
+                            <option value="appointment">Appointment</option>
+                            <option value="document">Document</option>
+                          </select>
+                          <input
+                            required
+                            placeholder="Title *"
+                            value={docForm.title}
+                            onChange={(e) => setDocForm({ ...docForm, title: e.target.value })}
+                            className={`rounded-lg border px-2.5 py-1.5 text-xs ${inputSurface}`}
+                          />
+                          <input
+                            placeholder="Issued by"
+                            value={docForm.issuedBy}
+                            onChange={(e) =>
+                              setDocForm({ ...docForm, issuedBy: e.target.value })
+                            }
+                            className={`rounded-lg border px-2.5 py-1.5 text-xs ${inputSurface}`}
+                          />
+                        </div>
+                        <textarea
+                          rows={3}
+                          placeholder="Document text (optional) — shown in the intern portal"
+                          value={docForm.body}
+                          onChange={(e) => setDocForm({ ...docForm, body: e.target.value })}
+                          className={`w-full rounded-lg border px-2.5 py-1.5 text-xs ${inputSurface}`}
+                        />
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setDocTargetId(null)}
+                            className="cursor-pointer rounded-lg px-3 py-1 font-mono text-[10.5px] opacity-70"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="submit"
+                            className="cursor-pointer rounded-lg bg-[#0B1220] px-3.5 py-1 font-mono text-[10.5px] font-semibold text-white dark:bg-teal-500 dark:text-[#070B12]"
+                          >
+                            Issue to Portal
+                          </button>
+                        </div>
+                      </form>
                     )}
 
                     {isAwardOpen && (

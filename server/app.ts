@@ -7,10 +7,12 @@ import { getCachedBootstrap, warmBootstrapCache } from './bootstrapCache.js';
 import {
   ensureItSupportPartnersTable,
   ensureSpotlightTable,
+  ensureTestimonialsTable,
   insertContactSubmission,
 } from './queries.js';
 import { adminRouter } from './adminRoutes.js';
 import { ensureInternTables, internRouter } from './internRoutes.js';
+import { ensureLoginGuardTable } from './loginGuard.js';
 import { passkeyRouter } from './passkeyRoutes.js';
 import { aiCrawlerPageMiddleware, aiSeoRouter } from './aiSeoRoutes.js';
 import {
@@ -46,7 +48,9 @@ app.get('/api/health', async (_req, res, next) => {
 // never overwritten), so a deploy needs no manual migration step.
 void Promise.allSettled([
   ensureInternTables(),
+  ensureLoginGuardTable(),
   ensureItSupportPartnersTable(),
+  ensureTestimonialsTable(),
   ensureSpotlightTable(),
 ]).then((results) => {
   for (const result of results) {

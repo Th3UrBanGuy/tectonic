@@ -31,7 +31,7 @@ export interface NavbarConfig {
 
 /** Hero background animation variants. Add new ids here + one registry
  *  entry in HeroBackground.tsx + one option in HERO_BACKGROUND_VARIANTS. */
-export type HeroBackgroundVariant = 'tech-spiral' | 'none';
+export type HeroBackgroundVariant = 'tech-spiral' | 'winter-snow' | 'sunrise' | 'none';
 
 export interface HeroBackgroundConfig {
   enabled: boolean;
@@ -63,6 +63,17 @@ export interface ItSupportPartner {
   glow: string;
   href: string;
   linkLabel: string;
+  isActive?: boolean;
+}
+
+/** One client testimonial (database-driven, admin-editable). */
+export interface Testimonial {
+  id: string;
+  quote: string;
+  authorName: string;
+  authorRole: string;
+  organisation: string;
+  avatarSrc: string;
   isActive?: boolean;
 }
 

@@ -23,6 +23,7 @@ import type {
   HeroBackgroundConfig,
   ItSupportPartner,
   NavbarConfig,
+  Testimonial,
   SiteProduct,
 } from '../types/siteContent';
 import { DEFAULT_SPOTLIGHT_POSTS } from '../data/spotlightData';
@@ -34,6 +35,7 @@ import {
   DEFAULT_NAVBAR_CONFIG,
   sanitizeHeroBackgroundConfig,
   sanitizeItSupportPartners,
+  sanitizeTestimonials,
 } from '../data/siteContentData';
 
 export interface RoadmapItem {
@@ -86,6 +88,7 @@ export interface SiteDataState {
   hangingTiles: HangingTilesConfig;
   heroBackground: HeroBackgroundConfig;
   itSupportPartners: ItSupportPartner[];
+  testimonials: Testimonial[];
   customScript: CustomScriptConfig;
   source: 'fallback' | 'database';
   refresh: () => Promise<void>;
@@ -125,6 +128,7 @@ const INITIAL_SITE_DATA: SiteDataState = {
   hangingTiles: DEFAULT_HANGING_TILES_CONFIG,
   heroBackground: DEFAULT_HERO_BACKGROUND_CONFIG,
   itSupportPartners: DEFAULT_IT_SUPPORT_PARTNERS,
+  testimonials: [],
   customScript: DEFAULT_CUSTOM_SCRIPT_CONFIG,
   source: 'fallback',
   refresh: async () => {},
@@ -174,6 +178,9 @@ function mergeBootstrap(prev: SiteDataState, data: BootstrapPayload): SiteDataSt
     itSupportPartners: Array.isArray(data.itSupportPartners)
       ? sanitizeItSupportPartners(data.itSupportPartners)
       : prev.itSupportPartners,
+    testimonials: Array.isArray(data.testimonials)
+      ? sanitizeTestimonials(data.testimonials)
+      : prev.testimonials,
     // Always take the server value so switching it OFF removes the snippet.
     customScript:
       data.customScript && typeof data.customScript === 'object'

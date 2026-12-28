@@ -54,7 +54,15 @@ export async function authenticateAdmin(
   );
 
   const user = res.rows[0];
-  if (!user || user.is_active === false) return null;
+  if (!user || user.is_active === false) {
+    // Burn a bcrypt compare so unknown emails take the same time as a
+    // wrong password (no account-enumeration timing signal).
+    await bcrypt.compare(
+      passwordInput,
+      '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy',
+    ).catch(() => false);
+    return null;
+  }
 
   const valid = await bcrypt.compare(passwordInput, user.password_hash);
   if (!valid) return null;

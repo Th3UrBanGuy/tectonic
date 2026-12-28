@@ -14,13 +14,21 @@ import {
   type AuthenticatedRequest,
 } from './auth.js';
 import { sanitizePlainText } from './security.js';
+import {
+  checkLoginLock,
+  clientIp,
+  loginFailureDelay,
+  recordLoginAttempt,
+} from './loginGuard.js';
 import { invalidateBootstrapCache, warmBootstrapCache } from './bootstrapCache.js';
 import {
   PRODUCT_SELECT_COLUMNS,
   ensureSpotlightTable,
   fetchItSupportPartners,
   fetchNavbarConfig,
+  fetchTestimonials,
   replaceItSupportPartners,
+  replaceTestimonials,
   mapProductRow,
   mapSpotlightRow,
 } from './queries.js';
@@ -231,12 +239,26 @@ adminRouter.post('/auth/login', loginRateLimiter, async (req, res, next) => {
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
     const email = typeof body.email === 'string' ? body.email : '';
     const password = typeof body.password === 'string' ? body.password : '';
+    const ip = clientIp(req);
+
+    const lock = await checkLoginLock(email, ip);
+    if (lock.locked) {
+      res.status(429).json({
+        ok: false,
+        error: `Too many failed login attempts. Try again in ${lock.retryAfterMinutes} minute${lock.retryAfterMinutes === 1 ? '' : 's'}.`,
+        retryAfterMinutes: lock.retryAfterMinutes,
+      });
+      return;
+    }
 
     const user = await authenticatePortalUser(email, password);
     if (!user) {
+      await recordLoginAttempt(email, ip, false);
+      await loginFailureDelay(email, ip);
       res.status(401).json({ ok: false, error: 'Invalid email or password.' });
       return;
     }
+    await recordLoginAttempt(email, ip, true);
 
     const token = signSessionToken(user);
     setSessionCookie(res, token);
@@ -385,6 +407,7 @@ adminRouter.get('/admin/overview', requireAdminAuth, async (_req, res, next) => 
         heroBackground,
         customScript,
         itSupportPartners: await fetchItSupportPartners(false).catch(() => []),
+        testimonials: await fetchTestimonials(false).catch(() => []),
       },
     });
     // products/navbar come from public.products and menus/menu_items
@@ -965,6 +988,59 @@ adminRouter.put('/admin/settings/it-support-partners', requireAdminAuth, async (
     const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
     const itSupportPartners = await replaceItSupportPartners(b.partners);
     res.json({ ok: true, itSupportPartners });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/admin/settings/testimonials', requireAdminAuth, async (req, res, next) => {
+  try {
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const testimonials = await replaceTestimonials(b.testimonials);
+    res.json({ ok: true, testimonials });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** One-click database backup export (JSON) for the admin. */
+adminRouter.get('/admin/backup/export', requireAdminAuth, async (_req, res, next) => {
+  try {
+    const tables = [
+      'site_settings',
+      'it_support_partners',
+      'testimonials',
+      'spotlight_posts',
+      'internship_applications',
+      'intern_profiles',
+      'intern_documents',
+      'intern_showcase_items',
+      'intern_company_recognitions',
+      'contact_submissions',
+      'projects',
+      'wings',
+      'leadership',
+      'products',
+    ];
+    const dump: Record<string, unknown> = {
+      exportedAt: new Date().toISOString(),
+      source: 'tect0nic.com admin backup',
+      tables: {},
+    };
+    for (const table of tables) {
+      try {
+        const result = await pool.query(`SELECT * FROM public.${table}`);
+        (dump.tables as Record<string, unknown>)[table] = result.rows;
+      } catch {
+        (dump.tables as Record<string, unknown>)[table] = null;
+      }
+    }
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="tectonic-backup-${new Date().toISOString().slice(0, 10)}.json"`,
+    );
+    res.send(JSON.stringify(dump, null, 2));
   } catch (err) {
     next(err);
   }

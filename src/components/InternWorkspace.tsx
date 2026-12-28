@@ -9,11 +9,14 @@ import {
   ChevronLeft,
   ChevronRight,
   Compass,
+  ContactRound,
+  Download,
   Eye,
   EyeOff,
   FileText,
   FolderGit2,
   GraduationCap,
+  Images,
   KeyRound,
   Layers,
   LayoutGrid,
@@ -37,6 +40,27 @@ import { TectonicBrandLogo } from './TectonicBrandLogo';
 import { TectonicInlineLoader } from './TectonicPreloader';
 import { FingerprintSettingsCard } from './FingerprintSettingsCard';
 import { useSiteData } from '../context/SiteDataContext';
+import { InternIdCard } from './InternIdCard';
+
+interface InternDocument {
+  id: number;
+  kind: string;
+  title: string;
+  body: string;
+  file_url: string | null;
+  file_name: string | null;
+  issued_by: string;
+  issued_at: string;
+}
+
+interface PortalNotification {
+  id: number;
+  title: string;
+  body: string;
+  link: string | null;
+  is_read: boolean;
+  created_at: string;
+}
 
 interface InternWorkspaceProps {
   onNavigateHome: () => void;
@@ -136,7 +160,16 @@ interface ShowcaseItem {
   is_public: boolean;
 }
 
-type WorkspaceTab = 'overview' | 'profile' | 'showcase' | 'achievements' | 'journey' | 'settings';
+type WorkspaceTab =
+  | 'overview'
+  | 'idcard'
+  | 'documents'
+  | 'gallery'
+  | 'profile'
+  | 'showcase'
+  | 'achievements'
+  | 'journey'
+  | 'settings';
 
 function VisibilityPill({
   isPublic,
@@ -179,6 +212,8 @@ export function InternWorkspace({
   const [profile, setProfile] = useState<InternProfile | null>(null);
   const [items, setItems] = useState<ShowcaseItem[]>([]);
   const [companyRecognitions, setCompanyRecognitions] = useState<CompanyRecognition[]>([]);
+  const [documents, setDocuments] = useState<InternDocument[]>([]);
+  const [notifications, setNotifications] = useState<PortalNotification[]>([]);
 
   const [phone, setPhone] = useState('');
   const [institution, setInstitution] = useState('');
@@ -221,6 +256,8 @@ export function InternWorkspace({
     p: InternProfile,
     list?: ShowcaseItem[],
     recogs?: CompanyRecognition[],
+    docs?: InternDocument[],
+    notifs?: PortalNotification[],
   ) => {
     setProfile(p);
     setPhone(p.phone || '');
@@ -245,6 +282,8 @@ export function InternWorkspace({
     });
     if (list) setItems(list);
     if (recogs) setCompanyRecognitions(recogs);
+    if (docs) setDocuments(docs);
+    if (notifs) setNotifications(notifs);
   };
 
   useEffect(() => {
@@ -268,7 +307,7 @@ export function InternWorkspace({
       const res = await fetch('/api/intern/me', { credentials: 'include' });
       const json = await res.json();
       if (res.ok && json.ok && json.profile) {
-        hydrate(json.profile, json.showcaseItems || [], json.companyRecognitions || []);
+        hydrate(json.profile, json.showcaseItems || [], json.companyRecognitions || [], json.documents || [], json.notifications || []);
         try {
           sessionStorage.setItem(
             'tectonic_intern_me_v1',
@@ -516,6 +555,15 @@ export function InternWorkspace({
       ],
     },
     {
+      group: 'MY PORTAL',
+      dotColor: 'bg-amber-400',
+      items: [
+        { id: 'idcard', label: 'My ID Card', icon: ContactRound },
+        { id: 'documents', label: 'Documents', icon: FileText, count: documents.length },
+        { id: 'gallery', label: 'Gallery', icon: Images },
+      ],
+    },
+    {
       group: 'PORTFOLIO',
       dotColor: 'bg-sky-400',
       items: [
@@ -542,6 +590,9 @@ export function InternWorkspace({
 
   const tabMeta: Record<WorkspaceTab, { title: string; icon: typeof LayoutGrid }> = {
     overview: { title: 'Intern Overview', icon: LayoutGrid },
+    idcard: { title: 'My ID Card', icon: ContactRound },
+    documents: { title: 'Documents & Appointment', icon: FileText },
+    gallery: { title: 'My Gallery', icon: Images },
     profile: { title: 'Profile & Gemini CV', icon: Sparkles },
     showcase: { title: 'Showcase Gallery', icon: FolderGit2 },
     achievements: { title: 'Achievements & Certificates', icon: Award },
@@ -891,6 +942,50 @@ export function InternWorkspace({
               {/* OVERVIEW TAB */}
               {tab === 'overview' && (
                 <div className="space-y-5">
+                  {notifications.length > 0 && (
+                    <div className={`rounded-2xl border p-4 ${cardSurface}`}>
+                      <div className="flex items-center justify-between gap-3">
+                        <h3 className="font-mono text-[11px] font-bold tracking-[0.12em] uppercase opacity-70">
+                          Notifications
+                          {notifications.some((n) => !n.is_read)
+                            ? ` · ${notifications.filter((n) => !n.is_read).length} new`
+                            : ''}
+                        </h3>
+                        {notifications.some((n) => !n.is_read) && (
+                          <button
+                            type="button"
+                            className="cursor-pointer font-mono text-[10.5px] font-semibold text-teal-600 hover:underline dark:text-teal-300"
+                            onClick={async () => {
+                              await fetch('/api/intern/notifications/read', {
+                                method: 'POST',
+                                credentials: 'include',
+                              }).catch(() => undefined);
+                              setNotifications(
+                                notifications.map((n) => ({ ...n, is_read: true })),
+                              );
+                            }}
+                          >
+                            Mark all read
+                          </button>
+                        )}
+                      </div>
+                      <ul className="mt-3 space-y-2.5">
+                        {notifications.slice(0, 6).map((n) => (
+                          <li key={n.id} className="flex gap-2.5 text-[13px]">
+                            <span
+                              className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.is_read ? 'bg-slate-300 dark:bg-white/20' : 'bg-teal-500'}`}
+                            />
+                            <span>
+                              <span className="font-semibold">{n.title}</span>
+                              {n.body ? (
+                                <span className="block text-[12px] opacity-70">{n.body}</span>
+                              ) : null}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                   {/* KPI Summary Row */}
                   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                     {[
@@ -1041,6 +1136,215 @@ export function InternWorkspace({
               )}
 
               {/* PROFILE & GEMINI CV TAB */}
+
+              {/* ID CARD TAB */}
+              {tab === 'idcard' && (
+                <div className={`rounded-2xl border px-4 pt-2 pb-6 ${cardSurface}`}>
+                  <InternIdCard
+                    data={{
+                      fullName: profile.full_name,
+                      internCode: profile.intern_code,
+                      roleTitle: profile.role_title,
+                      wing: profile.wing,
+                      track: profile.track,
+                      cohort: profile.cohort || 'Cohort 01',
+                      photoUrl: avatarUrl || profile.avatar_url,
+                      issuedAt: profile.created_at,
+                      status: profile.status,
+                    }}
+                  />
+                  <p className="mx-auto mt-2 max-w-md text-center text-[12.5px] opacity-70">
+                    Your photo, wing, track and cohort come straight from your profile — update
+                    your photo in Profile or Settings and the card updates with it.
+                  </p>
+                </div>
+              )}
+
+              {/* DOCUMENTS TAB */}
+              {tab === 'documents' && (
+                <div className="space-y-5">
+                  {/* Appointment letter, generated from profile data */}
+                  <div className="rounded-2xl border border-slate-200 bg-white p-6 text-slate-900 shadow-sm sm:p-8">
+                    <div className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-teal-700 pb-4">
+                      <div>
+                        <div className="font-mono text-[10px] font-bold tracking-[0.18em] text-teal-700 uppercase">
+                          Tectonic · Chattogram, Bangladesh
+                        </div>
+                        <h3 className="mt-1 text-xl font-black tracking-tight">
+                          Internship Appointment Letter
+                        </h3>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => window.print()}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-300 px-3.5 py-1.5 font-mono text-[10.5px] font-semibold hover:border-teal-700 hover:text-teal-700"
+                      >
+                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                        Print / Save PDF
+                      </button>
+                    </div>
+                    <div className="mt-5 space-y-3.5 text-[13.5px] leading-relaxed">
+                      <p>
+                        Date:{' '}
+                        <strong>
+                          {new Date(profile.created_at).toLocaleDateString('en-GB', {
+                            day: 'numeric',
+                            month: 'long',
+                            year: 'numeric',
+                          })}
+                        </strong>
+                        {'  ·  '}Ref: <strong>{profile.intern_code}</strong>
+                      </p>
+                      <p>
+                        Dear <strong>{profile.full_name}</strong>,
+                      </p>
+                      <p>
+                        We are pleased to appoint you as <strong>{profile.role_title}</strong> at
+                        Tectonic, in the <strong>{profile.wing}</strong> wing,{' '}
+                        <strong>{profile.track}</strong> track ({profile.cohort || 'Cohort 01'}).
+                        Your intern ID is <strong>{profile.intern_code}</strong>.
+                      </p>
+                      <p>
+                        During your internship you will learn by building real products with the
+                        team, keep your portal profile and gallery up to date, and represent
+                        Tectonic with honesty and care. Certificates and further appointment
+                        documents issued to you will appear below and in your gallery.
+                      </p>
+                      <p>Welcome aboard — we are glad to have you building with us.</p>
+                      <div className="pt-4">
+                        <div className="font-mono text-[10px] tracking-[0.14em] text-slate-500 uppercase">
+                          Issued by
+                        </div>
+                        <div className="mt-1 font-bold">Tectonic Leadership</div>
+                        <div className="text-[12px] text-slate-500">tect0nic.com</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Issued documents */}
+                  <div className={`rounded-2xl border p-5 ${cardSurface}`}>
+                    <h3 className="font-mono text-[11px] font-bold tracking-[0.12em] uppercase opacity-70">
+                      Issued Documents ({documents.length})
+                    </h3>
+                    {documents.length === 0 ? (
+                      <p className="mt-3 text-[13px] opacity-70">
+                        No extra documents yet. When Tectonic issues you a certificate or an
+                        appointment document, it will appear here.
+                      </p>
+                    ) : (
+                      <ul className="mt-4 space-y-3">
+                        {documents.map((doc) => (
+                          <li
+                            key={doc.id}
+                            className="rounded-xl border border-slate-200/70 p-4 dark:border-white/10"
+                          >
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="rounded-full bg-teal-500/10 px-2.5 py-0.5 font-mono text-[9.5px] font-bold tracking-wide text-teal-700 uppercase dark:text-teal-300">
+                                {doc.kind}
+                              </span>
+                              <span className="text-[14px] font-bold">{doc.title}</span>
+                            </div>
+                            {doc.body ? (
+                              <p className="mt-2 text-[13px] leading-relaxed whitespace-pre-line opacity-80">
+                                {doc.body}
+                              </p>
+                            ) : null}
+                            <div className="mt-2.5 flex flex-wrap items-center gap-3 font-mono text-[10.5px] opacity-60">
+                              <span>{doc.issued_by}</span>
+                              <span>
+                                {new Date(doc.issued_at).toLocaleDateString('en-GB')}
+                              </span>
+                              {doc.file_url ? (
+                                <a
+                                  href={doc.file_url}
+                                  download={doc.file_name || doc.title}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 font-semibold text-teal-600 hover:underline dark:text-teal-300"
+                                >
+                                  <Download className="h-3 w-3" aria-hidden="true" />
+                                  {doc.file_name || 'Download file'}
+                                </a>
+                              ) : null}
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* GALLERY TAB */}
+              {tab === 'gallery' && (
+                <div className={`rounded-2xl border p-5 ${cardSurface}`}>
+                  <h3 className="font-mono text-[11px] font-bold tracking-[0.12em] uppercase opacity-70">
+                    Certificates & Gallery
+                  </h3>
+                  <p className="mt-1.5 text-[12.5px] opacity-70">
+                    Everything you have earned and built, in one place. Add certificates from
+                    Achievements, work from Showcase — issued documents join automatically.
+                  </p>
+                  {(() => {
+                    const gallery = [
+                      ...items
+                        .filter((item) => item.image_url)
+                        .map((item) => ({
+                          key: `item-${item.id}`,
+                          title: item.title,
+                          label: item.kind === 'achievement' ? 'Certificate' : 'Showcase',
+                          image: item.image_url as string,
+                        })),
+                      ...companyRecognitions
+                        .filter((rec) => (rec as { image_url?: string | null }).image_url)
+                        .map((rec) => ({
+                          key: `rec-${rec.id}`,
+                          title: rec.title,
+                          label: 'Recognition',
+                          image: (rec as { image_url?: string }).image_url as string,
+                        })),
+                      ...documents
+                        .filter((doc) => doc.file_url?.startsWith('data:image'))
+                        .map((doc) => ({
+                          key: `doc-${doc.id}`,
+                          title: doc.title,
+                          label: doc.kind,
+                          image: doc.file_url as string,
+                        })),
+                    ];
+                    return gallery.length === 0 ? (
+                      <p className="mt-4 text-[13px] opacity-70">
+                        Your gallery is empty for now — your first certificate will shine here.
+                      </p>
+                    ) : (
+                      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                        {gallery.map((entry) => (
+                          <figure
+                            key={entry.key}
+                            className="overflow-hidden rounded-xl border border-slate-200/70 dark:border-white/10"
+                          >
+                            <img
+                              src={entry.image}
+                              alt={entry.title}
+                              loading="lazy"
+                              className="aspect-[4/3] w-full object-cover"
+                            />
+                            <figcaption className="p-2.5">
+                              <span className="font-mono text-[9px] font-bold tracking-wide text-teal-600 uppercase dark:text-teal-300">
+                                {entry.label}
+                              </span>
+                              <span className="block truncate text-[12px] font-semibold">
+                                {entry.title}
+                              </span>
+                            </figcaption>
+                          </figure>
+                        ))}
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
+
               {tab === 'profile' && (
                 <div className="space-y-4">
                   <div className={`rounded-2xl border p-5 sm:p-6 ${cardSurface}`}>
