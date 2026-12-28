@@ -20,7 +20,7 @@ export function InternPortalPage({ onNavigateHome }: InternPortalPageProps) {
         if (json.authenticated && json.user?.role === 'intern') {
           setState('ready');
         } else if (json.authenticated) {
-          window.location.assign('/admin');
+          window.location.assign('/login');
         } else {
           window.location.assign('/login?next=/intern');
         }

@@ -21,7 +21,7 @@ export const NAV_HREF_OPTIONS: { value: string; label: string }[] = [
   { value: '/contact', label: 'Contact page' },
   { value: '/internship', label: 'Internship page' },
   { value: '/portfolio', label: 'Portfolio page (all projects)' },
-  { value: '/admin', label: 'Portal (admin) page' },
+  { value: '/login', label: 'Portal (login) page' },
 ];
 
 export const DEFAULT_NAVBAR_CONFIG: NavbarConfig = {
@@ -35,7 +35,7 @@ export const DEFAULT_NAVBAR_CONFIG: NavbarConfig = {
     { id: 'spotlight', label: 'Spotlight', href: '/spotlight', mobileOnly: false },
     { id: 'company', label: 'Company', href: '/company', mobileOnly: false },
     { id: 'internship', label: 'Internship', href: '/internship', mobileOnly: true },
-    { id: 'portal', label: 'Portal', href: '/admin', mobileOnly: true },
+    { id: 'portal', label: 'Portal', href: '/login', mobileOnly: true },
   ],
 };
 

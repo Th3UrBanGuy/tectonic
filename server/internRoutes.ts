@@ -900,7 +900,7 @@ internRouter.post('/internships/apply', async (req, res, next) => {
       audience: 'admin',
       title: `New internship application — ${fullName}`,
       body: `${track} · ${preferredWing} · ${cohort}`,
-      link: '/admin',
+      link: '/login',
     });
 
     res.status(201).json({

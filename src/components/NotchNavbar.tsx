@@ -5,7 +5,7 @@ import { useSiteData } from '../context/SiteDataContext';
 import type { SiteNavLink } from '../types/siteContent';
 
 type NavAnchor = '#top' | '#projects' | '#clients' | '#wings' | '#products';
-type SubPage = 'company' | 'contact' | 'internship' | 'admin' | 'spotlight' | 'portfolio';
+type SubPage = 'company' | 'contact' | 'internship' | 'login' | 'spotlight' | 'portfolio';
 type ActivePage = 'home' | SubPage | 'notfound';
 
 type ResolvedTarget =
@@ -26,7 +26,7 @@ const HOME_ANCHORS: Record<string, NavAnchor> = {
   '#products': '#products',
 };
 
-const SUB_PAGES: SubPage[] = ['company', 'contact', 'internship', 'admin', 'spotlight', 'portfolio'];
+const SUB_PAGES: SubPage[] = ['company', 'contact', 'internship', 'login', 'spotlight', 'portfolio'];
 
 function resolveTarget(href: string): ResolvedTarget {
   const raw = href.trim();

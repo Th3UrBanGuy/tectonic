@@ -342,7 +342,7 @@ tectoIdRouter.get('/auth/tecto/callback', async (req: Request, res: Response) =>
     setSessionCookie(res, signSessionToken(sessionUser));
     res.clearCookie(PENDING_COOKIE, { path: '/api/auth/tecto' });
     const next = safeNext(pending.next);
-    res.redirect(next || (sessionUser.role === 'intern' ? '/intern' : '/admin'));
+    res.redirect(next || (sessionUser.role === 'intern' ? '/intern' : '/login'));
   } catch (err) {
     console.error('[tecto-id] callback failed:', err);
     return fail('tecto-failed');

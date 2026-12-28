@@ -546,7 +546,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
         if (json.authenticated && json.user) {
           if (window.location.pathname === '/login') {
             const next = new URLSearchParams(window.location.search).get('next');
-            const fallback = json.user.role === 'intern' ? '/intern' : '/admin';
+            const fallback = json.user.role === 'intern' ? '/intern' : '/login';
             window.location.assign(next && next.startsWith('/') ? next : fallback);
             return;
           }
@@ -612,7 +612,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
       setPassword('');
       if (window.location.pathname === '/login') {
         const next = new URLSearchParams(window.location.search).get('next');
-        const fallback = json.user.role === 'intern' ? '/intern' : '/admin';
+        const fallback = json.user.role === 'intern' ? '/intern' : '/login';
         window.location.assign(next && next.startsWith('/') ? next : fallback);
         return;
       }
