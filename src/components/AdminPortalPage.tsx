@@ -271,6 +271,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
     return code ? messages[code] || null : null;
   });
   const [loggingIn, setLoggingIn] = useState(false);
+  const [tectoRedirecting, setTectoRedirecting] = useState(false);
   const [biometricSupported, setBiometricSupported] = useState(false);
   const [biometricLoggingIn, setBiometricLoggingIn] = useState(false);
 
@@ -546,7 +547,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
         if (json.authenticated && json.user) {
           if (window.location.pathname === '/login') {
             const next = new URLSearchParams(window.location.search).get('next');
-            const fallback = json.user.role === 'intern' ? '/intern' : '/admin';
+            const fallback = json.user.role === 'intern' ? '/intern' : '/login';
             window.location.assign(next && next.startsWith('/') ? next : fallback);
             return;
           }
@@ -612,7 +613,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
       setPassword('');
       if (window.location.pathname === '/login') {
         const next = new URLSearchParams(window.location.search).get('next');
-        const fallback = json.user.role === 'intern' ? '/intern' : '/admin';
+        const fallback = json.user.role === 'intern' ? '/intern' : '/login';
         window.location.assign(next && next.startsWith('/') ? next : fallback);
         return;
       }
@@ -1433,19 +1434,46 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
               <>
                 <a
                   href={`/api/auth/tecto/login${window.location.search.includes('next=') ? window.location.search : ''}`}
-                  className={`mt-6 flex min-h-[46px] w-full items-center justify-center gap-2.5 rounded-xl border px-4 py-2.5 text-xs font-semibold transition-all ${
+                  aria-disabled={tectoRedirecting}
+                  onClick={(e) => {
+                    if (tectoRedirecting) {
+                      e.preventDefault();
+                      return;
+                    }
+                    setTectoRedirecting(true);
+                  }}
+                  className={`relative mt-6 flex min-h-[46px] w-full items-center justify-center gap-2.5 overflow-hidden rounded-xl border px-4 py-2.5 text-xs font-semibold transition-all duration-300 active:scale-[0.98] ${
+                    tectoRedirecting ? 'pointer-events-none cursor-wait' : ''
+                  } ${
                     portalDark
                       ? 'border-teal-400/40 bg-teal-400/10 text-teal-200 hover:bg-teal-400/20'
                       : 'border-teal-700/30 bg-[#E6F7F5] text-[#0B4F47] hover:bg-[#D5F3EF]'
                   }`}
                 >
-                  <img
-                    src="/tecto-id-logo.svg"
-                    alt=""
-                    aria-hidden="true"
-                    className="h-6 w-6 shrink-0"
-                  />
-                  Continue with Tecto ID
+                  {tectoRedirecting ? (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent"
+                      />
+                      <span className="animate-pulse">Continuing to Tecto ID…</span>
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-x-0 bottom-0 h-[3px] origin-left animate-[tecto-progress_1.2s_ease-out_forwards] bg-gradient-to-r from-teal-400 via-sky-400 to-violet-500"
+                      />
+                      <style>{`@keyframes tecto-progress{from{transform:scaleX(0)}to{transform:scaleX(1)}}`}</style>
+                    </>
+                  ) : (
+                    <>
+                      <img
+                        src="/tecto-id-logo.svg"
+                        alt=""
+                        aria-hidden="true"
+                        className="h-6 w-6 shrink-0"
+                      />
+                      Continue with Tecto ID
+                    </>
+                  )}
                 </a>
                 <div
                   className={`mt-5 flex items-center gap-3 font-mono text-[10px] tracking-[0.12em] uppercase ${

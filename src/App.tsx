@@ -69,7 +69,7 @@ function prefetchRoute(page: ActivePage) {
   if (page === 'contact') void import('./components/ContactPage');
   if (page === 'spotlight') void import('./components/SpotlightPage');
   if (page === 'portfolio') void import('./components/ProjectsPage');
-  if (page === 'admin') void import('./components/AdminPortalPage');
+  if (page === 'login') void import('./components/AdminPortalPage');
   if (page === 'internship') {
     void import('./components/InternshipPage');
     void fetch('/api/internships/public').catch(() => undefined);
@@ -89,7 +89,6 @@ type ActivePage =
   | 'home'
   | 'company'
   | 'contact'
-  | 'admin'
   | 'login'
   | 'intern'
   | 'internship'
@@ -112,8 +111,11 @@ function resolvePageFromLocation(): ActivePage {
   const rawPath = window.location.pathname.toLowerCase();
   const path = rawPath.length > 1 ? rawPath.replace(/\/+$/, '') : rawPath;
   const hash = window.location.hash.toLowerCase();
-  if (path === '/admin' || path.startsWith('/admin/') || hash === '#admin') return 'admin';
-  if (path === '/login') return 'login';
+  if (path === '/admin' || path.startsWith('/admin/') || hash === '#admin') {
+    window.history.replaceState(null, '', `/login${window.location.search}`);
+    return 'login';
+  }
+  if (path === '/login' || path.startsWith('/login/')) return 'login';
   if (path === '/intern' || path.startsWith('/intern/')) return 'intern';
   if (path === '/internship' || path.startsWith('/internship/') || hash.startsWith('#internship')) {
     return 'internship';
@@ -178,10 +180,6 @@ const ROUTE_META: Record<string, RouteMeta> = {
   internship: {
     title: 'Internship — TECTONIC',
     description: 'Internship program at TECTONIC: apply to learn and build with the team.',
-  },
-  admin: {
-    title: 'Portal — TECTONIC',
-    description: 'TECTONIC portal sign-in.',
   },
   login: {
     title: 'Sign In — TECTONIC',
@@ -354,7 +352,7 @@ export default function App() {
   }, []);
 
   const navigateToSubPage = (
-    page: 'company' | 'contact' | 'internship' | 'admin' | 'spotlight' | 'portfolio',
+    page: 'company' | 'contact' | 'internship' | 'login' | 'spotlight' | 'portfolio',
   ) => {
     setActivePage(page);
     const targetPath = `/${page}`;
@@ -420,20 +418,6 @@ export default function App() {
     );
   }
 
-  if (activePage === 'admin') {
-    return (
-      <SiteDataProvider>
-        <MotionConfig reducedMotion={theme.calmMotion ? 'always' : 'user'}>
-          <Suspense
-            fallback={<TectonicInlineLoader fullScreen isDark label="Opening Portal" />}
-          >
-            <AdminPortalPage onNavigateHome={() => navigateToHome('#top')} />
-          </Suspense>
-        </MotionConfig>
-      </SiteDataProvider>
-    );
-  }
-
   return (
     <SiteDataProvider>
     <ThemeDefaultSync onApplyDefault={setTheme} />
@@ -452,7 +436,7 @@ export default function App() {
             {activePage === 'internship' ? (
               <InternshipPage
                 onNavigateHome={() => navigateToHome('#top')}
-                onNavigatePortal={() => navigateToSubPage('admin')}
+                onNavigatePortal={() => navigateToSubPage('login')}
               />
             ) : activePage === 'company' ? (
               <CompanyPage
@@ -573,10 +557,10 @@ export default function App() {
                         Internship
                       </a>
                       <a
-                        href="/admin"
+                        href="/login"
                         onClick={(e) => {
                           e.preventDefault();
-                          navigateToSubPage('admin');
+                          navigateToSubPage('login');
                         }}
                         className="hover:text-[var(--tc-ink)]"
                       >

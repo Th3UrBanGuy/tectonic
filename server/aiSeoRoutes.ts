@@ -403,7 +403,7 @@ aiSeoRouter.get('/robots.txt', (req, res) => {
     [
       'User-agent: *',
       'Allow: /',
-      'Disallow: /admin',
+      'Disallow: /login',
       'Disallow: /api/admin',
       '',
       'User-agent: GPTBot',
@@ -509,7 +509,7 @@ export async function aiCrawlerPageMiddleware(
     next();
     return;
   }
-  if (req.path.startsWith('/api/') || req.path.startsWith('/admin') || req.path.includes('.')) {
+  if (req.path.startsWith('/api/') || req.path.startsWith('/login') || req.path.includes('.')) {
     next();
     return;
   }
