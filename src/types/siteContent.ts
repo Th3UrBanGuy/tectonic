@@ -29,9 +29,20 @@ export interface NavbarConfig {
   links: SiteNavLink[];
 }
 
+/** Hero background animation variants. Add new ids here + one registry
+ *  entry in HeroBackground.tsx + one option in HERO_BACKGROUND_VARIANTS. */
+export type HeroBackgroundVariant = 'tech-spiral' | 'none';
+
+export interface HeroBackgroundConfig {
+  enabled: boolean;
+  variant: HeroBackgroundVariant;
+}
+
 export interface HangingTilesConfig {
   enabled: boolean;
   icons: Record<string, string>;
+  /** Optional transparent logo per tile slot; when set it hangs instead of the icon. */
+  logos?: Record<string, string>;
 }
 
 /** Admin-managed custom embed snippet (e.g. a chat widget <script> tag). */

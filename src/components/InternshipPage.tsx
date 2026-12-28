@@ -314,6 +314,7 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
     portfolioUrl: '',
     attachmentUrl: '',
     attachmentName: '',
+    photoUrl: '',
     interestKeywords: '',
     motivation: '',
   });
@@ -424,6 +425,35 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
       }));
     };
     reader.readAsDataURL(file);
+  };
+
+  const handlePhotoChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setError('Photo must be an image file (JPG, PNG or WebP).');
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const max = 512;
+      const scale = Math.min(1, max / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      setError(null);
+      setForm((prev) => ({ ...prev, photoUrl: canvas.toDataURL('image/jpeg', 0.85) }));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      setError('Could not read that photo file.');
+    };
+    img.src = url;
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -891,6 +921,49 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
                       </option>
                     ))}
                   </select>
+                </label>
+              </div>
+
+              <div>
+                <div className="mb-1 text-xs font-semibold">
+                  Your Photo (JPG, PNG or WebP — optional)
+                </div>
+                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-[var(--tectonic-border)] bg-[var(--tectonic-bg)] px-4 py-3 text-xs transition-colors hover:border-[var(--tectonic-ink)]">
+                  <span className="flex items-center gap-3">
+                    {form.photoUrl ? (
+                      <>
+                        <img
+                          src={form.photoUrl}
+                          alt=""
+                          className="h-11 w-11 rounded-full object-cover"
+                        />
+                        <span className="font-semibold">Photo added</span>
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="h-4 w-4 opacity-60" aria-hidden="true" />
+                        <span className="opacity-70">Upload a clear photo of yourself</span>
+                      </>
+                    )}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handlePhotoChange}
+                    className="hidden"
+                  />
+                  {form.photoUrl && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setForm((p) => ({ ...p, photoUrl: '' }));
+                      }}
+                      className="font-mono text-[11px] text-rose-500 underline"
+                    >
+                      Remove
+                    </button>
+                  )}
                 </label>
               </div>
 

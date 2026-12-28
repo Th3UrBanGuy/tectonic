@@ -106,7 +106,7 @@ export const TILE_ICONS: Record<string, LucideIcon> = {
   server: Server,
 };
 
-type TileSpec = TileSlot & { icon: LucideIcon };
+type TileSpec = TileSlot & { icon: LucideIcon; logo?: string };
 
 const SEGMENTS = 16;
 const POINTS = SEGMENTS + 1;
@@ -166,9 +166,11 @@ export function HangingTiles({ avoidBounds }: HangingTilesProps) {
   const enabled = hangingTiles?.enabled !== false;
   const tiles = useMemo<TileSpec[]>(() => {
     const chosen = hangingTiles?.icons || {};
+    const logos = hangingTiles?.logos || {};
     return TILE_SLOTS.map((slot) => ({
       ...slot,
       icon: TILE_ICONS[chosen[slot.id] || slot.defaultIcon] || TILE_ICONS[slot.defaultIcon] || Radar,
+      logo: logos[slot.id] || undefined,
     }));
   }, [hangingTiles]);
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -238,7 +240,8 @@ export function HangingTiles({ avoidBounds }: HangingTilesProps) {
         );
         const half = tileSize / 2;
         const x = clamp(pos[0] * width, half + EDGE_PAD, width - half - EDGE_PAD);
-        const desiredTop = clamp(pos[1] * height, 8, Math.max(8, height - tileSize - 12));
+        const minTop = mobile ? 92 : 8;
+        const desiredTop = clamp(pos[1] * height, minTop, Math.max(minTop, height - tileSize - 12));
         const rest = Math.max(18, desiredTop + ANCHOR_Y * -1 - SPRING_REST_OFFSET);
         const settledTop = ANCHOR_Y + rest;
 
@@ -596,10 +599,14 @@ export function HangingTiles({ avoidBounds }: HangingTilesProps) {
             key={tile.id}
             ref={(el) => { tileRefs.current[index] = el; }}
             data-tile={index}
-            className={`tc-hang__tile${tile.framed ? ' tc-hang__tile--framed' : ''}${tile.wide ? ' tc-hang__tile--wide' : ''}`}
+            className={`tc-hang__tile${tile.logo ? ' tc-hang__tile--logo' : tile.framed ? ' tc-hang__tile--framed' : ''}${tile.wide && !tile.logo ? ' tc-hang__tile--wide' : ''}`}
             style={{ color: tile.accent }}
           >
-            <Icon strokeWidth={1.8} aria-hidden="true" />
+            {tile.logo ? (
+              <img src={tile.logo} alt="" draggable={false} />
+            ) : (
+              <Icon strokeWidth={1.8} aria-hidden="true" />
+            )}
           </div>
         );
       })}

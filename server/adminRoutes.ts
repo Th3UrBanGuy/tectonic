@@ -25,11 +25,17 @@ import {
 import {
   DEFAULT_HANGING_TILES_CONFIG,
   DEFAULT_NAVBAR_CONFIG,
-  TILE_ICON_OPTIONS,
-  TILE_SLOTS,
   isKnownNavHref,
+  sanitizeHangingTilesConfig,
+  sanitizeHeroBackgroundConfig,
 } from '../src/data/siteContentData.js';
-import type { CustomScriptConfig, HangingTilesConfig, NavbarConfig, SiteProduct } from '../src/types/siteContent.js';
+import type {
+  CustomScriptConfig,
+  HangingTilesConfig,
+  HeroBackgroundConfig,
+  NavbarConfig,
+  SiteProduct,
+} from '../src/types/siteContent.js';
 
 export const adminRouter = Router();
 
@@ -187,19 +193,6 @@ function sanitizeNavbarConfig(input: unknown): NavbarConfig {
   };
 }
 
-function sanitizeHangingTilesConfig(input: unknown): HangingTilesConfig {
-  const obj = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
-  const rawIcons =
-    obj.icons && typeof obj.icons === 'object' ? (obj.icons as Record<string, unknown>) : {};
-  const allowed = new Set(TILE_ICON_OPTIONS.map((option) => option.key));
-  const icons: Record<string, string> = {};
-  for (const slot of TILE_SLOTS) {
-    const value = rawIcons[slot.id];
-    icons[slot.id] = typeof value === 'string' && allowed.has(value) ? value : slot.defaultIcon;
-  }
-  return { enabled: obj.enabled !== false, icons };
-}
-
 async function upsertSiteSetting(key: string, value: string, type = 'json', description = ''): Promise<void> {
   const existing = await pool.query(`SELECT id FROM public.site_settings WHERE key = $1 LIMIT 1`, [key]);
   if (existing.rows.length > 0) {
@@ -334,14 +327,22 @@ adminRouter.get('/admin/overview', requireAdminAuth, async (_req, res, next) => 
       if (settingsMap.hanging_tiles_config) {
         const parsed = JSON.parse(settingsMap.hanging_tiles_config);
         if (parsed && typeof parsed === 'object') {
-          hangingTiles = {
-            enabled: parsed.enabled !== false,
-            icons: { ...DEFAULT_HANGING_TILES_CONFIG.icons, ...(parsed.icons || {}) },
-          };
+          hangingTiles = sanitizeHangingTilesConfig(parsed);
         }
       }
     } catch {
       hangingTiles = DEFAULT_HANGING_TILES_CONFIG;
+    }
+
+    let heroBackground: HeroBackgroundConfig = sanitizeHeroBackgroundConfig(null);
+    try {
+      if (settingsMap.hero_background_config) {
+        heroBackground = sanitizeHeroBackgroundConfig(
+          JSON.parse(settingsMap.hero_background_config),
+        );
+      }
+    } catch {
+      heroBackground = sanitizeHeroBackgroundConfig(null);
     }
 
     let customScript: CustomScriptConfig = { enabled: false, code: '' };
@@ -379,6 +380,7 @@ adminRouter.get('/admin/overview', requireAdminAuth, async (_req, res, next) => 
         products,
         navbar,
         hangingTiles,
+        heroBackground,
         customScript,
       },
     });
@@ -950,6 +952,21 @@ adminRouter.put('/admin/settings/hanging-tiles', requireAdminAuth, async (req, r
       'Hero hanging tiles on/off switch and per-tile icon choice',
     );
     res.json({ ok: true, hangingTiles });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/admin/settings/hero-background', requireAdminAuth, async (req, res, next) => {
+  try {
+    const heroBackground = sanitizeHeroBackgroundConfig(req.body);
+    await upsertSiteSetting(
+      'hero_background_config',
+      JSON.stringify(heroBackground),
+      'json',
+      'Hero background animation on/off switch and variant choice',
+    );
+    res.json({ ok: true, heroBackground });
   } catch (err) {
     next(err);
   }

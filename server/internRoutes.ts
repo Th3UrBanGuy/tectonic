@@ -71,7 +71,8 @@ export async function ensureInternTables(): Promise<void> {
           ADD COLUMN IF NOT EXISTS mother_occupation TEXT,
           ADD COLUMN IF NOT EXISTS mother_phone TEXT,
           ADD COLUMN IF NOT EXISTS mother_nid TEXT,
-          ADD COLUMN IF NOT EXISTS interest_keywords TEXT;
+          ADD COLUMN IF NOT EXISTS interest_keywords TEXT,
+          ADD COLUMN IF NOT EXISTS photo_url TEXT;
 
         CREATE TABLE IF NOT EXISTS public.intern_profiles (
           id SERIAL PRIMARY KEY,
@@ -199,6 +200,14 @@ function safeUrl(input: unknown, allowDataUrl = false): string {
   if (t.startsWith('https://') || t.startsWith('http://')) return t.slice(0, 1000);
   if (allowDataUrl && t.startsWith('data:') && t.length <= 2_100_000) return t;
   return '';
+}
+
+/** Applicant photo: uploaded image data URL only, size-capped. */
+function safePhotoUrl(input: unknown): string {
+  if (typeof input !== 'string') return '';
+  const t = input.trim();
+  if (t.length > 700_000) return '';
+  return /^data:image\/(jpeg|png|webp);base64,/.test(t) ? t : '';
 }
 
 function makeUsername(name: string, idNum: number): string {
@@ -733,6 +742,7 @@ internRouter.post('/internships/apply', async (req, res, next) => {
     const portfolioUrl = safeUrl(b.portfolioUrl);
     const attachmentUrl = safeUrl(b.attachmentUrl, true);
     const attachmentName = sanitizePlainText(b.attachmentName, 120);
+    const photoUrl = safePhotoUrl(b.photoUrl);
     const interestKeywords = sanitizePlainText(b.interestKeywords, 120);
     const motivation = sanitizePlainText(b.motivation, 2000);
 
@@ -799,8 +809,8 @@ internRouter.post('/internships/apply', async (req, res, next) => {
          father_name, father_occupation, father_phone, father_nid,
          mother_name, mother_occupation, mother_phone, mother_nid,
          institution, department, cohort, preferred_wing, track, portfolio_url, attachment_url, attachment_name,
-         interest_keywords, motivation, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, 'Pending')
+         interest_keywords, motivation, photo_url, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, 'Pending')
        RETURNING id, reference_code, full_name, email, phone, cohort, preferred_wing, track, attachment_name, status, created_at`,
       [
         tempRef,
@@ -829,6 +839,7 @@ internRouter.post('/internships/apply', async (req, res, next) => {
         attachmentName || null,
         interestKeywords,
         motivation,
+        photoUrl || null,
       ],
     );
 
@@ -1465,9 +1476,9 @@ internRouter.post(
           existing.rows[0].profile_slug ||
           (await ensureUniqueInternSlug(appRow.full_name, targetCohort, existing.rows[0].id));
         const upd = await pool.query(
-          `UPDATE public.intern_profiles SET password_hash = $2, status = 'Active', cohort = COALESCE(NULLIF($3, ''), cohort), profile_slug = COALESCE(profile_slug, $4) WHERE id = $1
+          `UPDATE public.intern_profiles SET password_hash = $2, status = 'Active', cohort = COALESCE(NULLIF($3, ''), cohort), profile_slug = COALESCE(profile_slug, $4), avatar_url = COALESCE(avatar_url, $5) WHERE id = $1
            RETURNING id, intern_code, username, profile_slug, full_name, email, phone, wing, track, cohort, role_title, status`,
-          [existing.rows[0].id, hash, targetCohort, slug],
+          [existing.rows[0].id, hash, targetCohort, slug, appRow.photo_url || null],
         );
         internRow = upd.rows[0];
       } else {
@@ -1479,8 +1490,8 @@ internRouter.post(
 
         const ins = await pool.query(
           `INSERT INTO public.intern_profiles
-            (intern_code, username, profile_slug, full_name, email, phone, password_hash, wing, track, cohort, institution, portfolio_url, application_id)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+            (intern_code, username, profile_slug, full_name, email, phone, password_hash, wing, track, cohort, institution, portfolio_url, application_id, avatar_url)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
            RETURNING id, intern_code, username, profile_slug, full_name, email, phone, wing, track, cohort, role_title, status`,
           [
             internCode,
@@ -1496,6 +1507,7 @@ internRouter.post(
             appRow.institution,
             appRow.portfolio_url,
             appRow.id,
+            appRow.photo_url || null,
           ],
         );
         internRow = ins.rows[0];

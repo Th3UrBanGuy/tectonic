@@ -49,13 +49,15 @@ export function computeSpiralNodeState(input: SpiralGeometryInput): SpiralNodeSt
 
   const mobile = stageWidth < 700;
   const cx = stageWidth * 0.5;
-  const cy = stageHeight * 0.5;
+  // On phones the notch navbar owns the top strip; drop the orbit centre
+  // and shrink its vertical reach so tiles never collide with it.
+  const cy = stageHeight * (mobile ? 0.55 : 0.5);
 
   const theta = s * SPIRAL_TURNS * Math.PI * 2 + Math.PI * 0.35;
   const diag = Math.hypot(stageWidth, stageHeight);
 
   const rx = (mobile ? 96 : 185) + ease * diag * (mobile ? 0.44 : 0.38);
-  const ry = (mobile ? 88 : 124) + ease * stageHeight * (mobile ? 0.48 : 0.42);
+  const ry = (mobile ? 76 : 124) + ease * stageHeight * (mobile ? 0.4 : 0.42);
 
   const x = cx + Math.cos(theta) * rx;
   const y = cy + Math.sin(theta) * ry;
@@ -120,7 +122,11 @@ export function computeSpiralNodeState(input: SpiralGeometryInput): SpiralNodeSt
   );
   const propFade = clamp(Math.hypot(propGapX, propGapY) / 28, 0, 1);
 
-  opacity *= clearance * edgeFade * propFade;
+  // Mobile navbar clearance: fade tiles out before they enter the top
+  // strip the notch navbar occupies (closed ~64px + breathing padding).
+  const navFade = mobile ? clamp((y - halfH - 84) / 36, 0, 1) : 1;
+
+  opacity *= clearance * edgeFade * propFade * navFade;
 
   return {
     x,

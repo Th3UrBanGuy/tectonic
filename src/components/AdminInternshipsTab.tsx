@@ -43,6 +43,7 @@ interface ApplicationRow {
   portfolio_url: string | null;
   attachment_url: string | null;
   attachment_name: string | null;
+  photo_url?: string | null;
   interest_keywords: string | null;
   motivation: string;
   status: string;
@@ -561,7 +562,16 @@ export function AdminInternshipsTab({
                         {app.status}
                       </span>
                     </div>
-                    <div className="mt-1 text-sm font-bold">{app.full_name}</div>
+                    <div className="mt-1 flex items-center gap-2.5">
+                      {app.photo_url ? (
+                        <img
+                          src={app.photo_url}
+                          alt=""
+                          className="h-10 w-10 shrink-0 rounded-full object-cover"
+                        />
+                      ) : null}
+                      <div className="text-sm font-bold">{app.full_name}</div>
+                    </div>
                     <div className="font-mono text-[11px] text-slate-400">
                       {app.email} · {app.phone}
                     </div>

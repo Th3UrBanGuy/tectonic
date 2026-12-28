@@ -27,6 +27,9 @@ const ProjectsFanSection = lazy(() =>
 const ClientsSection = lazy(() =>
   import('./components/ClientsSection').then((m) => ({ default: m.ClientsSection })),
 );
+const ItSupportSection = lazy(() =>
+  import('./components/ItSupportSection').then((m) => ({ default: m.ItSupportSection })),
+);
 const WingsSection = lazy(() =>
   import('./components/WingsSection').then((m) => ({ default: m.WingsSection })),
 );
@@ -382,6 +385,7 @@ export default function App() {
                 <ProductsSection />
                 <ProjectsFanSection onOpenAllProjects={() => navigateToSubPage('portfolio')} />
                 <ClientsSection onNavigateContact={() => navigateToSubPage('contact')} />
+                <ItSupportSection />
                 <WingsSection
                   onNavigateCompany={() => navigateToSubPage('company')}
                   onNavigateContact={() => navigateToSubPage('contact')}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { TechStackSpiral } from './TechStackSpiral';
+import { HeroBackground } from './HeroBackground';
 import { HangingTiles } from './HangingTiles';
 import { useSiteData } from '../context/SiteDataContext';
 import { CustomButtonsBar } from './CustomButtonsBar';
@@ -543,7 +543,7 @@ export function TectonicCanvasStage({
 
       <HangingTiles avoidBounds={bounds} />
 
-      <TechStackSpiral
+      <HeroBackground
         bounds={bounds}
         stageWidth={stageSize.width}
         stageHeight={stageSize.height}

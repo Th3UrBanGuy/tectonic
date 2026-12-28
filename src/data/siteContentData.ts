@@ -1,4 +1,10 @@
-import type { CustomScriptConfig, HangingTilesConfig, NavbarConfig } from '../types/siteContent';
+import type {
+  CustomScriptConfig,
+  HangingTilesConfig,
+  HeroBackgroundConfig,
+  HeroBackgroundVariant,
+  NavbarConfig,
+} from '../types/siteContent';
 
 export const NAV_HREF_OPTIONS: { value: string; label: string }[] = [
   { value: '/', label: 'Home (top)' },
@@ -115,7 +121,78 @@ export const DEFAULT_CUSTOM_SCRIPT_CONFIG: CustomScriptConfig = {
 export const DEFAULT_HANGING_TILES_CONFIG: HangingTilesConfig = {
   enabled: true,
   icons: Object.fromEntries(TILE_SLOTS.map((slot) => [slot.id, slot.defaultIcon])),
+  logos: {},
 };
+
+/** A hanging-tile logo: hosted image URL, site path, or uploaded data URL. */
+export function isValidTileLogo(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const v = value.trim();
+  if (!v || v.length > 260_000) return false;
+  return (
+    v.startsWith('https://') ||
+    v.startsWith('/') ||
+    /^data:image\/(png|webp|jpeg|svg\+xml);base64,/.test(v)
+  );
+}
+
+export function sanitizeHangingTilesConfig(input: unknown): HangingTilesConfig {
+  const obj = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  const rawIcons =
+    obj.icons && typeof obj.icons === 'object' ? (obj.icons as Record<string, unknown>) : {};
+  const rawLogos =
+    obj.logos && typeof obj.logos === 'object' ? (obj.logos as Record<string, unknown>) : {};
+  const icons: Record<string, string> = {};
+  const logos: Record<string, string> = {};
+  for (const slot of TILE_SLOTS) {
+    const icon = rawIcons[slot.id];
+    icons[slot.id] =
+      typeof icon === 'string' && TILE_ICON_OPTIONS.some((o) => o.key === icon)
+        ? icon
+        : slot.defaultIcon;
+    const logo = rawLogos[slot.id];
+    if (isValidTileLogo(logo)) logos[slot.id] = logo.trim();
+  }
+  return { enabled: obj.enabled !== false, icons, logos };
+}
+
+/** Admin-selectable hero background animations (single source of truth:
+ *  admin dropdown + server allow-list both read this list). */
+export const HERO_BACKGROUND_VARIANTS: {
+  id: HeroBackgroundVariant;
+  label: string;
+  description: string;
+}[] = [
+  {
+    id: 'tech-spiral',
+    label: 'Tech Stack Spiral',
+    description: 'Next.js, React, Node.js and the rest of the stack orbiting the hero wordmark.',
+  },
+  {
+    id: 'none',
+    label: 'None',
+    description: 'No background animation — clean hero.',
+  },
+];
+
+export const DEFAULT_HERO_BACKGROUND_CONFIG: HeroBackgroundConfig = {
+  enabled: true,
+  variant: 'tech-spiral',
+};
+
+export function isKnownHeroBackgroundVariant(value: unknown): value is HeroBackgroundVariant {
+  return HERO_BACKGROUND_VARIANTS.some((option) => option.id === value);
+}
+
+export function sanitizeHeroBackgroundConfig(input: unknown): HeroBackgroundConfig {
+  const obj = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  return {
+    enabled: obj.enabled !== false,
+    variant: isKnownHeroBackgroundVariant(obj.variant)
+      ? obj.variant
+      : DEFAULT_HERO_BACKGROUND_CONFIG.variant,
+  };
+}
 
 export function isKnownIconKey(key: string): boolean {
   return TILE_ICON_OPTIONS.some((option) => option.key === key);

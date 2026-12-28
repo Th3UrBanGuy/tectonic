@@ -17,12 +17,20 @@ import {
 import { CONTACT_HQ } from '../utils/contactForm';
 import type { CustomButtonSpec } from '../types/customButton';
 import type { SpotlightPost } from '../types/spotlight';
-import type { CustomScriptConfig, HangingTilesConfig, NavbarConfig, SiteProduct } from '../types/siteContent';
+import type {
+  CustomScriptConfig,
+  HangingTilesConfig,
+  HeroBackgroundConfig,
+  NavbarConfig,
+  SiteProduct,
+} from '../types/siteContent';
 import { DEFAULT_SPOTLIGHT_POSTS } from '../data/spotlightData';
 import {
   DEFAULT_CUSTOM_SCRIPT_CONFIG,
   DEFAULT_HANGING_TILES_CONFIG,
+  DEFAULT_HERO_BACKGROUND_CONFIG,
   DEFAULT_NAVBAR_CONFIG,
+  sanitizeHeroBackgroundConfig,
 } from '../data/siteContentData';
 
 export interface RoadmapItem {
@@ -73,6 +81,7 @@ export interface SiteDataState {
   products: SiteProduct[];
   navbar: NavbarConfig;
   hangingTiles: HangingTilesConfig;
+  heroBackground: HeroBackgroundConfig;
   customScript: CustomScriptConfig;
   source: 'fallback' | 'database';
   refresh: () => Promise<void>;
@@ -110,6 +119,7 @@ const INITIAL_SITE_DATA: SiteDataState = {
   products: [],
   navbar: DEFAULT_NAVBAR_CONFIG,
   hangingTiles: DEFAULT_HANGING_TILES_CONFIG,
+  heroBackground: DEFAULT_HERO_BACKGROUND_CONFIG,
   customScript: DEFAULT_CUSTOM_SCRIPT_CONFIG,
   source: 'fallback',
   refresh: async () => {},
@@ -147,8 +157,14 @@ function mergeBootstrap(prev: SiteDataState, data: BootstrapPayload): SiteDataSt
         ? {
             enabled: data.hangingTiles.enabled !== false,
             icons: { ...prev.hangingTiles.icons, ...(data.hangingTiles.icons || {}) },
+            logos: { ...(data.hangingTiles.logos || {}) },
           }
         : prev.hangingTiles,
+    // Always take the server value so switching it OFF stops the animation.
+    heroBackground:
+      data.heroBackground && typeof data.heroBackground === 'object'
+        ? sanitizeHeroBackgroundConfig(data.heroBackground)
+        : prev.heroBackground,
     // Always take the server value so switching it OFF removes the snippet.
     customScript:
       data.customScript && typeof data.customScript === 'object'
