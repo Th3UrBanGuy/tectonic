@@ -56,6 +56,7 @@ import type {
   HangingTilesConfig,
   HeroBackgroundConfig,
   HeroBackgroundVariant,
+  HomeSectionSetting,
   ItSupportPartner,
   NavbarConfig,
   Testimonial,
@@ -67,12 +68,15 @@ import {
   DEFAULT_HANGING_TILES_CONFIG,
   DEFAULT_HERO_BACKGROUND_CONFIG,
   DEFAULT_NAVBAR_CONFIG,
+  DEFAULT_HOME_SECTIONS,
   HERO_BACKGROUND_VARIANTS,
+  HOME_SECTION_OPTIONS,
   NAV_HREF_OPTIONS,
   TILE_ICON_OPTIONS,
   TILE_SLOTS,
   sanitizeHangingTilesConfig,
   sanitizeHeroBackgroundConfig,
+  sanitizeHomeSections,
   sanitizeItSupportPartners,
   sanitizeTestimonials,
 } from '../data/siteContentData';
@@ -278,6 +282,8 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
   const [customScriptForm, setCustomScriptForm] =
     useState<CustomScriptConfig>(DEFAULT_CUSTOM_SCRIPT_CONFIG);
   const [partnersForm, setPartnersForm] = useState<ItSupportPartner[]>([]);
+  const [homeSectionsForm, setHomeSectionsForm] =
+    useState<HomeSectionSetting[]>(DEFAULT_HOME_SECTIONS);
   const [testimonialsForm, setTestimonialsForm] = useState<Testimonial[]>([]);
   const [adminNotifications, setAdminNotifications] = useState<
     { id: number; title: string; body: string; is_read: boolean; created_at: string }[]
@@ -401,6 +407,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
       setTilesForm(sanitizeHangingTilesConfig(d.hangingTiles));
       setHeroBackgroundForm(sanitizeHeroBackgroundConfig(d.heroBackground));
       setPartnersForm(sanitizeItSupportPartners(d.itSupportPartners));
+      setHomeSectionsForm(sanitizeHomeSections(d.homeSections));
       setTestimonialsForm(sanitizeTestimonials(d.testimonials));
       fetch('/api/admin/notifications', { credentials: 'include' })
         .then((res) => res.json())
@@ -934,6 +941,36 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
         await refresh();
       } else {
         notify('Could not save testimonials');
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const moveHomeSection = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= homeSectionsForm.length) return;
+    const next = [...homeSectionsForm];
+    [next[index], next[target]] = [next[target], next[index]];
+    setHomeSectionsForm(next);
+  };
+
+  const handleSaveHomeSections = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch('/api/admin/settings/home-sections', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ sections: homeSectionsForm }),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.ok) {
+        setHomeSectionsForm(sanitizeHomeSections(json.homeSections));
+        notify('Homepage sections saved');
+        await refresh();
+      } else {
+        notify('Could not save homepage sections');
       }
     } finally {
       setSaving(false);
@@ -3268,6 +3305,87 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                       >
                         <Save className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{saving ? 'Saving...' : 'Save Navbar'}</span>
+                      </button>
+                    </div>
+
+                    <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
+                      <div>
+                        <h2 className="font-mono text-xs font-bold uppercase">
+                          Homepage Sections
+                        </h2>
+                        <p className={`mt-1 text-xs ${portalDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                          Which sections show on the homepage, and in what order. Use the
+                          arrows to move a section up or down, switch it off to hide it.
+                        </p>
+                      </div>
+                      <ol className="space-y-2">
+                        {homeSectionsForm.map((section, index) => {
+                          const option = HOME_SECTION_OPTIONS.find((o) => o.id === section.id);
+                          return (
+                            <li
+                              key={section.id}
+                              className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 ${inputSurface} ${section.enabled ? '' : 'opacity-55'}`}
+                            >
+                              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-teal-500/10 font-mono text-[11px] font-bold text-teal-700 dark:text-teal-300">
+                                {index + 1}
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate text-[13px] font-semibold">
+                                  {option?.label || section.id}
+                                </span>
+                                <span className="block truncate text-[11px] opacity-65">
+                                  {option?.description}
+                                </span>
+                              </span>
+                              <span className="flex shrink-0 items-center gap-1">
+                                <button
+                                  type="button"
+                                  aria-label={`Move ${option?.label || section.id} up`}
+                                  disabled={index === 0}
+                                  onClick={() => moveHomeSection(index, -1)}
+                                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border text-sm disabled:opacity-30"
+                                >
+                                  ↑
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={`Move ${option?.label || section.id} down`}
+                                  disabled={index === homeSectionsForm.length - 1}
+                                  onClick={() => moveHomeSection(index, 1)}
+                                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border text-sm disabled:opacity-30"
+                                >
+                                  ↓
+                                </button>
+                              </span>
+                              <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] font-semibold">
+                                <input
+                                  type="checkbox"
+                                  checked={section.enabled}
+                                  onChange={(e) =>
+                                    setHomeSectionsForm(
+                                      homeSectionsForm.map((entry, i) =>
+                                        i === index
+                                          ? { ...entry, enabled: e.target.checked }
+                                          : entry,
+                                      ),
+                                    )
+                                  }
+                                  className="h-4 w-4 cursor-pointer accent-teal-600"
+                                />
+                                Show
+                              </label>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                      <button
+                        type="button"
+                        onClick={handleSaveHomeSections}
+                        disabled={saving}
+                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                      >
+                        <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{saving ? 'Saving...' : 'Save Homepage Sections'}</span>
                       </button>
                     </div>
 

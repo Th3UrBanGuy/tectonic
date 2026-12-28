@@ -5,6 +5,8 @@ import type {
   HeroBackgroundVariant,
   ItSupportPartner,
   NavbarConfig,
+  HomeSectionId,
+  HomeSectionSetting,
   Testimonial,
 } from '../types/siteContent';
 
@@ -338,5 +340,42 @@ export function sanitizeTestimonials(input: unknown): Testimonial[] {
       isActive: o.isActive !== false,
     });
   });
+  return out;
+}
+
+export const HOME_SECTION_OPTIONS: { id: HomeSectionId; label: string; description: string }[] = [
+  { id: 'hero', label: 'Hero (first screen)', description: 'The big TECTONIC wordmark, hanging tiles and background animation.' },
+  { id: 'products', label: 'Products', description: 'Product cards section.' },
+  { id: 'projects', label: 'Projects', description: 'Selected work / project fan.' },
+  { id: 'clients', label: 'Clients', description: 'Trusted by Clients section.' },
+  { id: 'it-support', label: 'IT Support Partners', description: 'Trusted for IT SUPPORT partner cards.' },
+  { id: 'testimonials', label: 'Testimonials', description: 'Client words (shows only when testimonials exist).' },
+  { id: 'wings', label: 'Wings', description: 'Tectonic wings / teams section.' },
+  { id: 'spotlight', label: 'Spotlight', description: 'Spotlight stories section.' },
+];
+
+export const DEFAULT_HOME_SECTIONS: HomeSectionSetting[] = HOME_SECTION_OPTIONS.map((option) => ({
+  id: option.id,
+  enabled: true,
+}));
+
+/** Ordered, de-duplicated section list; unknown ids dropped, missing
+ *  sections appended at the end (enabled) so new sections appear. */
+export function sanitizeHomeSections(input: unknown): HomeSectionSetting[] {
+  const valid = new Set(HOME_SECTION_OPTIONS.map((option) => option.id));
+  const seen = new Set<HomeSectionId>();
+  const out: HomeSectionSetting[] = [];
+  if (Array.isArray(input)) {
+    for (const item of input) {
+      const o = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+      const id = o.id as HomeSectionId;
+      if (!valid.has(id) || seen.has(id)) continue;
+      seen.add(id);
+      out.push({ id, enabled: o.enabled !== false });
+    }
+  }
+  for (const option of HOME_SECTION_OPTIONS) {
+    if (!seen.has(option.id)) out.push({ id: option.id, enabled: true });
+  }
   return out;
 }

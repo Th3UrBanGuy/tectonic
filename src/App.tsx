@@ -245,6 +245,65 @@ function ThemeDefaultSync({
   return null;
 }
 
+/**
+ * Homepage sections in the admin-chosen order
+ * (Admin → Navbar, Tiles & Script → Homepage Sections).
+ * Hidden sections are not rendered at all.
+ */
+function HomeSections({
+  themeTokens,
+  onNavigateContact,
+  onNavigateCompany,
+  onNavigatePortfolio,
+  onNavigateSpotlight,
+}: {
+  themeTokens: ReturnType<typeof computeDerivedThemeTokens>;
+  onNavigateContact: () => void;
+  onNavigateCompany: () => void;
+  onNavigatePortfolio: () => void;
+  onNavigateSpotlight: () => void;
+}) {
+  const { homeSections } = useSiteData();
+  return (
+    <>
+      {homeSections
+        .filter((section) => section.enabled)
+        .map((section) => {
+          switch (section.id) {
+            case 'hero':
+              return <TectonicCanvasStage key={section.id} themeTokens={themeTokens} />;
+            case 'products':
+              return <ProductsSection key={section.id} />;
+            case 'projects':
+              return (
+                <ProjectsFanSection key={section.id} onOpenAllProjects={onNavigatePortfolio} />
+              );
+            case 'clients':
+              return <ClientsSection key={section.id} onNavigateContact={onNavigateContact} />;
+            case 'it-support':
+              return <ItSupportSection key={section.id} />;
+            case 'testimonials':
+              return <TestimonialsSection key={section.id} />;
+            case 'wings':
+              return (
+                <WingsSection
+                  key={section.id}
+                  onNavigateCompany={onNavigateCompany}
+                  onNavigateContact={onNavigateContact}
+                />
+              );
+            case 'spotlight':
+              return (
+                <SpotlightSection key={section.id} onOpenSpotlightPage={onNavigateSpotlight} />
+              );
+            default:
+              return null;
+          }
+        })}
+    </>
+  );
+}
+
 export default function App() {
   const [activePage, setActivePage] = useState<ActivePage>(resolvePageFromLocation);
   const [theme, setTheme] = useState<TectonicThemeConfig>(loadSavedThemeConfig);
@@ -426,17 +485,13 @@ export default function App() {
               />
             ) : (
               <>
-                <TectonicCanvasStage themeTokens={themeTokens} />
-                <ProductsSection />
-                <ProjectsFanSection onOpenAllProjects={() => navigateToSubPage('portfolio')} />
-                <ClientsSection onNavigateContact={() => navigateToSubPage('contact')} />
-                <ItSupportSection />
-                <TestimonialsSection />
-                <WingsSection
-                  onNavigateCompany={() => navigateToSubPage('company')}
+                <HomeSections
+                  themeTokens={themeTokens}
                   onNavigateContact={() => navigateToSubPage('contact')}
+                  onNavigateCompany={() => navigateToSubPage('company')}
+                  onNavigatePortfolio={() => navigateToSubPage('portfolio')}
+                  onNavigateSpotlight={() => navigateToSubPage('spotlight')}
                 />
-                <SpotlightSection onOpenSpotlightPage={() => navigateToSubPage('spotlight')} />
 
                 {/* Quiet Minimal Footer — Always at the very bottom */}
                 <footer className="overflow-hidden border-t border-[var(--tc-border)] bg-[var(--tc-bg)] pt-8 pb-1">

@@ -21,6 +21,7 @@ import type {
   CustomScriptConfig,
   HangingTilesConfig,
   HeroBackgroundConfig,
+  HomeSectionSetting,
   ItSupportPartner,
   NavbarConfig,
   Testimonial,
@@ -31,9 +32,11 @@ import {
   DEFAULT_CUSTOM_SCRIPT_CONFIG,
   DEFAULT_HANGING_TILES_CONFIG,
   DEFAULT_HERO_BACKGROUND_CONFIG,
+  DEFAULT_HOME_SECTIONS,
   DEFAULT_IT_SUPPORT_PARTNERS,
   DEFAULT_NAVBAR_CONFIG,
   sanitizeHeroBackgroundConfig,
+  sanitizeHomeSections,
   sanitizeItSupportPartners,
   sanitizeTestimonials,
 } from '../data/siteContentData';
@@ -87,6 +90,7 @@ export interface SiteDataState {
   navbar: NavbarConfig;
   hangingTiles: HangingTilesConfig;
   heroBackground: HeroBackgroundConfig;
+  homeSections: HomeSectionSetting[];
   itSupportPartners: ItSupportPartner[];
   testimonials: Testimonial[];
   customScript: CustomScriptConfig;
@@ -127,6 +131,7 @@ const INITIAL_SITE_DATA: SiteDataState = {
   navbar: DEFAULT_NAVBAR_CONFIG,
   hangingTiles: DEFAULT_HANGING_TILES_CONFIG,
   heroBackground: DEFAULT_HERO_BACKGROUND_CONFIG,
+  homeSections: DEFAULT_HOME_SECTIONS,
   itSupportPartners: DEFAULT_IT_SUPPORT_PARTNERS,
   testimonials: [],
   customScript: DEFAULT_CUSTOM_SCRIPT_CONFIG,
@@ -174,6 +179,9 @@ function mergeBootstrap(prev: SiteDataState, data: BootstrapPayload): SiteDataSt
       data.heroBackground && typeof data.heroBackground === 'object'
         ? sanitizeHeroBackgroundConfig(data.heroBackground)
         : prev.heroBackground,
+    homeSections: Array.isArray(data.homeSections)
+      ? sanitizeHomeSections(data.homeSections)
+      : prev.homeSections,
     // Database-driven; an empty array from the server hides the section.
     itSupportPartners: Array.isArray(data.itSupportPartners)
       ? sanitizeItSupportPartners(data.itSupportPartners)

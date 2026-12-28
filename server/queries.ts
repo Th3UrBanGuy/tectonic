@@ -15,6 +15,7 @@ import type {
   CustomScriptConfig,
   HangingTilesConfig,
   HeroBackgroundConfig,
+  HomeSectionSetting,
   ItSupportPartner,
   NavbarConfig,
   Testimonial,
@@ -26,6 +27,7 @@ import {
   sanitizeHangingTilesConfig,
   sanitizeHeroBackgroundConfig,
   sanitizeItSupportPartners,
+  sanitizeHomeSections,
   sanitizeTestimonials,
 } from '../src/data/siteContentData.js';
 
@@ -212,6 +214,7 @@ export interface DbBootstrapPayload {
   customScript?: CustomScriptConfig;
   itSupportPartners?: ItSupportPartner[];
   testimonials?: Testimonial[];
+  homeSections?: HomeSectionSetting[];
 }
 
 let siteContentSeeded: Promise<void> | null = null;
@@ -744,6 +747,9 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
   const heroBackground = sanitizeHeroBackgroundConfig(
     safeJsonParse<HeroBackgroundConfig>(settingsMap.get('hero_background_config')),
   );
+  const homeSections = sanitizeHomeSections(
+    safeJsonParse<HomeSectionSetting[]>(settingsMap.get('home_sections_config')),
+  );
   const rawCustomScript = safeJsonParse<CustomScriptConfig>(
     settingsMap.get('custom_script_config'),
   );
@@ -1070,6 +1076,7 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
     navbar,
     hangingTiles,
     heroBackground,
+    homeSections,
     customScript,
     itSupportPartners: sanitizeItSupportPartners(
       itSupportRes.rows.map((r) => mapItSupportPartnerRow(r as Record<string, unknown>)),

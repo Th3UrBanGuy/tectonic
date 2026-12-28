@@ -77,6 +77,22 @@ export interface Testimonial {
   isActive?: boolean;
 }
 
+/** Homepage section ids the admin can show/hide and reorder. */
+export type HomeSectionId =
+  | 'hero'
+  | 'products'
+  | 'projects'
+  | 'clients'
+  | 'it-support'
+  | 'testimonials'
+  | 'wings'
+  | 'spotlight';
+
+export interface HomeSectionSetting {
+  id: HomeSectionId;
+  enabled: boolean;
+}
+
 /** Admin-managed custom embed snippet (e.g. a chat widget <script> tag). */
 export interface CustomScriptConfig {
   enabled: boolean;

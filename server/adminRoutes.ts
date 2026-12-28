@@ -38,6 +38,7 @@ import {
   isKnownNavHref,
   sanitizeHangingTilesConfig,
   sanitizeHeroBackgroundConfig,
+  sanitizeHomeSections,
 } from '../src/data/siteContentData.js';
 import type {
   CustomScriptConfig,
@@ -369,6 +370,15 @@ adminRouter.get('/admin/overview', requireAdminAuth, async (_req, res, next) => 
       heroBackground = sanitizeHeroBackgroundConfig(null);
     }
 
+    let homeSections = sanitizeHomeSections(null);
+    try {
+      if (settingsMap.home_sections_config) {
+        homeSections = sanitizeHomeSections(JSON.parse(settingsMap.home_sections_config));
+      }
+    } catch {
+      homeSections = sanitizeHomeSections(null);
+    }
+
     let customScript: CustomScriptConfig = { enabled: false, code: '' };
     try {
       if (settingsMap.custom_script_config) {
@@ -405,6 +415,7 @@ adminRouter.get('/admin/overview', requireAdminAuth, async (_req, res, next) => 
         navbar,
         hangingTiles,
         heroBackground,
+        homeSections,
         customScript,
         itSupportPartners: await fetchItSupportPartners(false).catch(() => []),
         testimonials: await fetchTestimonials(false).catch(() => []),
@@ -1041,6 +1052,22 @@ adminRouter.get('/admin/backup/export', requireAdminAuth, async (_req, res, next
       `attachment; filename="tectonic-backup-${new Date().toISOString().slice(0, 10)}.json"`,
     );
     res.send(JSON.stringify(dump, null, 2));
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/admin/settings/home-sections', requireAdminAuth, async (req, res, next) => {
+  try {
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const homeSections = sanitizeHomeSections(b.sections);
+    await upsertSiteSetting(
+      'home_sections_config',
+      JSON.stringify(homeSections),
+      'json',
+      'Homepage section visibility and order',
+    );
+    res.json({ ok: true, homeSections });
   } catch (err) {
     next(err);
   }
