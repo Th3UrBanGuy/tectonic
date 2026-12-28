@@ -126,3 +126,25 @@ test('visible spiral tiles never overlap the hero proposition copy (desktop swee
     }
   }
 });
+
+test('spiral pills fade out before reaching a hanging tile', () => {
+  const bounds = computeWordBounds(1280, 800, 620);
+  const base = {
+    index: 10,
+    count: 30,
+    offset: 0.2,
+    hoverAmount: 0,
+    isHovered: false,
+    stageWidth: 1280,
+    stageHeight: 800,
+    bounds,
+    propositionTop: 512,
+  };
+  const clear = computeSpiralNodeState(base);
+  const blocked = computeSpiralNodeState({
+    ...base,
+    avoidPoints: [{ x: clear.x, y: clear.y, r: 72 }],
+  });
+  assert.ok(clear.opacity > 0.01, 'fixture tile should start visible');
+  assert.equal(blocked.opacity, 0);
+});

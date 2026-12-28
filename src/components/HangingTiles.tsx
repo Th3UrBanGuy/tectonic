@@ -210,7 +210,7 @@ export function HangingTiles({ avoidBounds }: HangingTilesProps) {
       if (!width || !height) return;
 
       const mobile = width < 640;
-      const baseSize = width < 640 ? 42 : width < 1100 ? 52 : width < 1440 ? 58 : 66;
+      const baseSize = width < 640 ? 42 : width < 1100 ? 46 : width < 1440 ? 54 : 62;
       const bounds = avoidRef.current;
       const avoid = bounds
         ? {
@@ -253,7 +253,15 @@ export function HangingTiles({ avoidBounds }: HangingTilesProps) {
           settledTop + tileSize > avoid.top &&
           settledTop < avoid.bottom;
 
-        if (overlaps) {
+        // Never start two tiles collapsed on top of each other.
+        const collides = threads.some(
+          (other) =>
+            Math.abs(other.bx - x) < other.half + half + 10 &&
+            Math.abs(other.by + other.half - (settledTop + half)) <
+              other.half + half + 10,
+        );
+
+        if (overlaps || collides) {
           el.style.display = 'none';
           path.style.display = 'none';
           return;
@@ -330,7 +338,7 @@ export function HangingTiles({ avoidBounds }: HangingTilesProps) {
 
       const sub = dt / 4;
       const damp = 1 - 0.7 * sub;
-      const sway = reduced ? 0 : 26 * Math.sin(0.8 * time + thread.phase);
+      const sway = reduced ? 0 : 13 * Math.sin(0.8 * time + thread.phase);
 
       for (let step = 0; step < 4; step++) {
         let fx = sway;
@@ -446,6 +454,79 @@ export function HangingTiles({ avoidBounds }: HangingTilesProps) {
       thread.path.setAttribute('d', d);
     };
 
+    const resolveCollisions = () => {
+      const bounds = avoidRef.current;
+      const avoid = bounds
+        ? {
+            left: bounds.startX - 10,
+            right: bounds.startX + bounds.totalWidth + 10,
+            top: bounds.topY - 10,
+            bottom: bounds.botY + 10,
+          }
+        : null;
+
+      for (let pass = 0; pass < 3; pass++) {
+        for (let i = 0; i < threads.length; i++) {
+          const a = threads[i];
+          if (a.hidden || a.wait > 0) continue;
+          const aDragged = drag?.thread === a;
+
+          // Keep every tile fully inside the hero.
+          a.bx = clamp(a.bx, a.half + 6, Math.max(a.half + 6, size.width - a.half - 6));
+          a.by = clamp(a.by, 6, Math.max(6, size.height - a.half * 2 - 6));
+
+          // Keep tiles off the TECTONIC wordmark (dragged tile excepted).
+          if (avoid && !aDragged) {
+            const cx = a.bx;
+            const cy = a.by + a.half;
+            if (
+              cx + a.half > avoid.left &&
+              cx - a.half < avoid.right &&
+              cy + a.half > avoid.top &&
+              cy - a.half < avoid.bottom
+            ) {
+              const pushLeft = cx + a.half - avoid.left;
+              const pushRight = avoid.right - (cx - a.half);
+              const pushUp = cy + a.half - avoid.top;
+              const pushDown = avoid.bottom - (cy - a.half);
+              const min = Math.min(pushLeft, pushRight, pushUp, pushDown);
+              if (min === pushUp) a.by -= pushUp;
+              else if (min === pushDown) a.by += pushDown;
+              else if (min === pushLeft) a.bx -= pushLeft;
+              else a.bx += pushRight;
+            }
+          }
+
+          // Tile-to-tile separation so skills never collapse into each other.
+          for (let j = i + 1; j < threads.length; j++) {
+            const b = threads[j];
+            if (b.hidden || b.wait > 0) continue;
+            const dx = b.bx - a.bx;
+            const dy = b.by + b.half - (a.by + a.half);
+            const minDist = a.half + b.half + 8;
+            const dist = Math.hypot(dx, dy);
+            if (dist >= minDist) continue;
+            const ux = dist > 0.01 ? dx / dist : 1;
+            const uy = dist > 0.01 ? dy / dist : 0;
+            const push = minDist - dist;
+            const bDragged = drag?.thread === b;
+            if (aDragged && !bDragged) {
+              b.bx += ux * push;
+              b.by += uy * push;
+            } else if (bDragged && !aDragged) {
+              a.bx -= ux * push;
+              a.by -= uy * push;
+            } else if (!aDragged && !bDragged) {
+              a.bx -= (ux * push) / 2;
+              a.by -= (uy * push) / 2;
+              b.bx += (ux * push) / 2;
+              b.by += (uy * push) / 2;
+            }
+          }
+        }
+      }
+    };
+
     const frame = (now: number) => {
       if (!running) return;
       rafId = requestAnimationFrame(frame);
@@ -457,12 +538,16 @@ export function HangingTiles({ avoidBounds }: HangingTilesProps) {
       lastTime = now;
       const time = now / 1000;
       for (const thread of threads) {
+        if (thread.hidden || thread.wait > 0) continue;
+        integrate(thread, dt, time);
+      }
+      resolveCollisions();
+      for (const thread of threads) {
         if (thread.hidden) continue;
         if (thread.wait > 0) {
           thread.wait -= dt;
           continue;
         }
-        integrate(thread, dt, time);
         simulateRope(thread, dt);
         updateTilt(thread, dt);
         paint(thread);
@@ -564,7 +649,7 @@ export function HangingTiles({ avoidBounds }: HangingTilesProps) {
     const resizeObserver = new ResizeObserver(() => {
       if (!running || !host.isConnected) return;
       const rect = host.getBoundingClientRect();
-      if (Math.abs(rect.width - size.width) > 1) {
+      if (Math.abs(rect.width - size.width) > 1 || Math.abs(rect.height - size.height) > 1) {
         layout(!reduced);
       }
     });

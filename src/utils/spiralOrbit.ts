@@ -10,6 +10,8 @@ export interface SpiralGeometryInput {
   stageHeight: number;
   bounds: WordBounds;
   propositionTop: number;
+  /** Hanging-tile centres the spiral pills must not collapse into. */
+  avoidPoints?: { x: number; y: number; r: number }[];
 }
 
 export interface SpiralNodeState {
@@ -41,6 +43,7 @@ export function computeSpiralNodeState(input: SpiralGeometryInput): SpiralNodeSt
     stageHeight,
     bounds,
     propositionTop,
+    avoidPoints,
   } = input;
 
   const base = index / Math.max(1, count);
@@ -126,7 +129,18 @@ export function computeSpiralNodeState(input: SpiralGeometryInput): SpiralNodeSt
   // strip the notch navbar occupies (closed ~64px + breathing padding).
   const navFade = mobile ? clamp((y - halfH - 84) / 36, 0, 1) : 1;
 
-  opacity *= clearance * edgeFade * propFade * navFade;
+  // Fade out before a spiral pill reaches a hanging tile, so the two
+  // floating systems never visually collapse into each other.
+  let tileFade = 1;
+  if (avoidPoints && !isHovered) {
+    for (const point of avoidPoints) {
+      const dist = Math.hypot(x - point.x, y - point.y);
+      tileFade = Math.min(tileFade, clamp((dist - point.r) / 26, 0, 1));
+      if (tileFade <= 0) break;
+    }
+  }
+
+  opacity *= clearance * edgeFade * propFade * navFade * tileFade;
 
   return {
     x,

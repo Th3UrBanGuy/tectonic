@@ -3,6 +3,8 @@ import { SPIRAL_SLOT_COUNT, TECH_STACK_ITEMS, type TechStackItem } from '../data
 import type { WordBounds } from '../utils/halftoneEngine';
 import { computeSpiralNodeState } from '../utils/spiralOrbit';
 import { TechStackIcon } from './TechStackIcons';
+import { TILE_SLOTS } from '../data/siteContentData';
+import { useSiteData } from '../context/SiteDataContext';
 
 interface TechStackSpiralProps {
   bounds: WordBounds | null;
@@ -31,6 +33,8 @@ export function TechStackSpiral({
     [],
   );
 
+  const { hangingTiles } = useSiteData();
+  const hangingEnabled = hangingTiles?.enabled !== false;
   const itemRefs = useRef<(HTMLAnchorElement | null)[]>([]);
   const tipRef = useRef<HTMLDivElement | null>(null);
   const tipTitleRef = useRef<HTMLSpanElement | null>(null);
@@ -105,6 +109,14 @@ export function TechStackSpiral({
 
       if (b) {
         const isSmallViewport = w < 768;
+        const mobileTiles = w < 640;
+        const avoidPoints = hangingEnabled
+          ? TILE_SLOTS.flatMap((slot) => {
+              const pos = mobileTiles ? slot.m : slot.d;
+              if (!pos) return [];
+              return [{ x: pos[0] * w, y: pos[1] * h, r: mobileTiles ? 58 : 86 }];
+            })
+          : undefined;
         for (let i = 0; i < SPIRAL_SLOT_COUNT; i++) {
           const el = itemRefs.current[i];
           if (!el) continue;
@@ -122,6 +134,7 @@ export function TechStackSpiral({
             stageHeight: h,
             bounds: b,
             propositionTop: propTop,
+            avoidPoints,
           });
 
           if (state.opacity <= 0.01) {
@@ -165,7 +178,7 @@ export function TechStackSpiral({
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, []);
+  }, [hangingEnabled]);
 
   const showTip = (slotIndex: number, tech: TechStackItem) => {
     simRef.current.hovered = slotIndex;
