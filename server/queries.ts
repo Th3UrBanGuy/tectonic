@@ -168,6 +168,7 @@ export interface DbBootstrapPayload {
   partners: EcosystemPartner[];
   industries: IndustryVertical[];
   clientProfiles: Record<string, ClientProfileDetail>;
+  clientsHidden: string[];
   wings: TectonicWing[];
   company: {
     about: {
@@ -270,31 +271,50 @@ export async function ensureSpotlightTable(): Promise<void> {
         published_date TEXT NOT NULL DEFAULT '',
         featured BOOLEAN NOT NULL DEFAULT false,
         embeds JSONB NOT NULL DEFAULT '[]'::jsonb,
+        gallery JSONB NOT NULL DEFAULT '[]'::jsonb,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
     `);
-    const countRes = await pool.query<{ cnt: number }>(`SELECT COUNT(*)::int AS cnt FROM public.spotlight_posts`);
-    if ((countRes.rows[0]?.cnt ?? 0) === 0) {
-      for (const post of DEFAULT_SPOTLIGHT_POSTS) {
-        await pool.query(
-          `INSERT INTO public.spotlight_posts
-            (slug, title, category, summary, body, cover_image_url, published_date, featured, embeds)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)
-           ON CONFLICT (slug) DO NOTHING`,
-          [
-            post.slug,
-            post.title,
-            post.category,
-            post.summary,
-            post.body,
-            post.coverImageUrl || null,
-            post.publishedDate,
-            Boolean(post.featured),
-            JSON.stringify(post.embeds || []),
-          ],
-        );
-      }
+    // Seed code-defined default posts once each. A seed log records which
+    // defaults were already inserted, so a post deleted later from the
+    // admin panel is never resurrected, while a newly added default post
+    // still reaches databases that already hold older posts.
+    await pool.query(
+      `ALTER TABLE public.spotlight_posts ADD COLUMN IF NOT EXISTS gallery JSONB NOT NULL DEFAULT '[]'::jsonb`,
+    );
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS public.spotlight_seed_log (
+        slug TEXT PRIMARY KEY,
+        seeded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    for (const post of DEFAULT_SPOTLIGHT_POSTS) {
+      const logged = await pool.query(
+        `INSERT INTO public.spotlight_seed_log (slug) VALUES ($1)
+         ON CONFLICT (slug) DO NOTHING
+         RETURNING slug`,
+        [post.slug],
+      );
+      if (logged.rowCount === 0) continue;
+      await pool.query(
+        `INSERT INTO public.spotlight_posts
+          (slug, title, category, summary, body, cover_image_url, published_date, featured, embeds, gallery)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb)
+         ON CONFLICT (slug) DO NOTHING`,
+        [
+          post.slug,
+          post.title,
+          post.category,
+          post.summary,
+          post.body,
+          post.coverImageUrl || null,
+          post.publishedDate,
+          Boolean(post.featured),
+          JSON.stringify(post.embeds || []),
+          JSON.stringify(post.gallery || []),
+        ],
+      );
     }
   })().catch((err) => {
     spotlightTableReady = null;
@@ -323,6 +343,9 @@ export function mapSpotlightRow(row: Record<string, unknown>): SpotlightPost {
     summary: String(row.summary ?? ''),
     body: String(row.body ?? ''),
     coverImageUrl: row.cover_image_url ? String(row.cover_image_url) : undefined,
+    gallery: Array.isArray(row.gallery)
+      ? (row.gallery as unknown[]).filter((g): g is string => typeof g === 'string' && g.length > 0)
+      : [],
     publishedDate: String(row.published_date ?? ''),
     featured: Boolean(row.featured),
     embeds: rawEmbeds,
@@ -707,7 +730,7 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
        ORDER BY order_index ASC, id ASC`,
     ),
     pool.query(
-      `SELECT id, slug, title, category, summary, body, cover_image_url, published_date, featured, embeds, updated_at
+      `SELECT id, slug, title, category, summary, body, cover_image_url, published_date, featured, embeds, gallery, updated_at
        FROM public.spotlight_posts
        ORDER BY featured DESC, published_date DESC, id DESC`,
     ),
@@ -758,6 +781,10 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
 
   const clientProfiles =
     safeJsonParse<Record<string, ClientProfileDetail>>(settingsMap.get('clients_profiles')) || {};
+  const clientsHidden =
+    safeJsonParse<string[]>(settingsMap.get('clients_hidden'))?.filter(
+      (x): x is string => typeof x === 'string',
+    ) || [];
 
   const products: SiteProduct[] = productsRes.rows.map((row) =>
     mapProductRow(row as Record<string, unknown>),
@@ -1036,6 +1063,7 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
     partners,
     industries,
     clientProfiles,
+    clientsHidden,
     wings,
     company: {
       about: {

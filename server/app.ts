@@ -14,6 +14,7 @@ import { adminRouter } from './adminRoutes.js';
 import { ensureInternTables, internRouter } from './internRoutes.js';
 import { ensureLoginGuardTable } from './loginGuard.js';
 import { passkeyRouter } from './passkeyRoutes.js';
+import { tectoIdRouter } from './tectoIdRoutes.js';
 import { aiCrawlerPageMiddleware, aiSeoRouter } from './aiSeoRoutes.js';
 import {
   apiRateLimiter,
@@ -31,7 +32,7 @@ app.set('trust proxy', 1);
 
 app.use(securityHeaders);
 app.use(corsMiddleware);
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '8mb' }));
 app.use('/api', apiRateLimiter);
 
 app.get('/api/health', async (_req, res, next) => {
@@ -112,6 +113,7 @@ app.post('/api/contact', contactRateLimiter, async (req, res, next) => {
 app.use('/api', adminRouter);
 app.use('/api', internRouter);
 app.use('/api', passkeyRouter);
+app.use('/api', tectoIdRouter);
 app.use(aiSeoRouter);
 app.use(aiCrawlerPageMiddleware);
 
@@ -124,7 +126,7 @@ if (!process.env.VERCEL && process.env.NODE_ENV === 'production') {
     // Known SPA routes get 200; anything else still serves the app shell
     // (which renders the not-found view) but with a real 404 status.
     const knownRoute =
-      /^\/(projects|clients|wings|products|company|contact)?\/?$|^\/(admin|internship|spotlight|portfolio)(\/.*)?$/;
+      /^\/(projects|clients|wings|products|company|contact)?\/?$|^\/(admin|login|intern|internship|spotlight|portfolio)(\/.*)?$/;
     app.get('/{*splat}', (req, res) => {
       if (!knownRoute.test(req.path.toLowerCase())) res.status(404);
       res.sendFile(path.join(distDir, 'index.html'));

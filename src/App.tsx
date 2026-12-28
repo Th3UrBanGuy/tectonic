@@ -51,9 +51,6 @@ const ContactPage = lazy(() =>
 const AdminPortalPage = lazy(() =>
   import('./components/AdminPortalPage').then((m) => ({ default: m.AdminPortalPage })),
 );
-const LoginPage = lazy(() =>
-  import('./components/LoginPage').then((m) => ({ default: m.LoginPage })),
-);
 const InternPortalPage = lazy(() =>
   import('./components/InternPortalPage').then((m) => ({ default: m.InternPortalPage })),
 );
@@ -413,7 +410,7 @@ export default function App() {
             }
           >
             {activePage === 'login' ? (
-              <LoginPage onNavigateHome={() => navigateToHome('#top')} />
+              <AdminPortalPage onNavigateHome={() => navigateToHome('#top')} />
             ) : (
               <InternPortalPage onNavigateHome={() => navigateToHome('#top')} />
             )}

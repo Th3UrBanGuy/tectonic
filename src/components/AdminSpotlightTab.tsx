@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { useSiteData } from '../context/SiteDataContext';
+import { fileToDataUrl } from '../utils/imageUpload';
 import type {
   SpotlightCategory,
   SpotlightEmbed,
@@ -67,6 +68,7 @@ export function AdminSpotlightTab({
   const [publishedDate, setPublishedDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [featured, setFeatured] = useState(true);
   const [coverImageUrl, setCoverImageUrl] = useState('');
+  const [galleryText, setGalleryText] = useState('');
   const [summary, setSummary] = useState('');
   const [body, setBody] = useState('');
   const [embeds, setEmbeds] = useState<SpotlightEmbed[]>([createEmptyEmbed()]);
@@ -98,6 +100,7 @@ export function AdminSpotlightTab({
     setPublishedDate(new Date().toISOString().slice(0, 10));
     setFeatured(true);
     setCoverImageUrl('');
+    setGalleryText('');
     setSummary('');
     setBody('');
     setEmbeds([createEmptyEmbed()]);
@@ -110,6 +113,7 @@ export function AdminSpotlightTab({
     setPublishedDate(post.publishedDate || new Date().toISOString().slice(0, 10));
     setFeatured(Boolean(post.featured));
     setCoverImageUrl(post.coverImageUrl || '');
+    setGalleryText((post.gallery || []).join('\n'));
     setSummary(post.summary || '');
     setBody(post.body || '');
     setEmbeds(
@@ -154,6 +158,10 @@ export function AdminSpotlightTab({
           publishedDate: publishedDate.trim(),
           featured,
           coverImageUrl: coverImageUrl.trim() || undefined,
+          gallery: galleryText
+            .split('\n')
+            .map((line) => line.trim())
+            .filter(Boolean),
           summary: summary.trim(),
           body: body.trim(),
           embeds: cleanEmbeds,
@@ -283,9 +291,76 @@ export function AdminSpotlightTab({
               type="url"
               value={coverImageUrl}
               onChange={(e) => setCoverImageUrl(e.target.value)}
-              placeholder="https://..."
+              placeholder="https://... or upload below"
               className={`mt-1.5 w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none focus:border-teal-500 ${inputSurface}`}
             />
+            <div className="mt-2 flex items-center gap-3">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--tc-border)] px-3 py-1 text-[11px] font-semibold hover:border-teal-500">
+                Upload cover image
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!file) return;
+                    try {
+                      setCoverImageUrl(await fileToDataUrl(file));
+                      onNotify('Cover image ready.');
+                    } catch {
+                      onNotify('Cover image upload failed.');
+                    }
+                  }}
+                />
+              </label>
+              {coverImageUrl && (
+                <img
+                  src={coverImageUrl}
+                  alt="Cover preview"
+                  className="h-10 w-14 rounded-md border border-[var(--tc-border)] object-cover"
+                />
+              )}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium opacity-80">
+              Gallery Cards (optional, one image URL per line)
+            </label>
+            <textarea
+              rows={3}
+              value={galleryText}
+              onChange={(e) => setGalleryText(e.target.value)}
+              placeholder={'/spotlight/card-1.jpg\n/spotlight/card-2.jpg'}
+              className={`mt-1.5 w-full rounded-xl border px-3.5 py-2.5 font-mono text-xs outline-none focus:border-teal-500 ${inputSurface}`}
+            />
+            <p className="mt-1 text-[11px] opacity-60">
+              2+ cards hole story khulle swipeable multi-card gallery dekhabe.
+            </p>
+            <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--tc-border)] px-3 py-1 text-[11px] font-semibold hover:border-teal-500">
+              Upload gallery cards
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                className="hidden"
+                onChange={async (e) => {
+                  const files = Array.from(e.target.files || []);
+                  e.target.value = '';
+                  if (files.length === 0) return;
+                  try {
+                    const urls = await Promise.all(files.map((f) => fileToDataUrl(f)));
+                    setGalleryText((prev) =>
+                      [prev.trim(), ...urls].filter(Boolean).join('\n'),
+                    );
+                    onNotify(`${urls.length} gallery card(s) ready.`);
+                  } catch {
+                    onNotify('Gallery upload failed.');
+                  }
+                }}
+              />
+            </label>
           </div>
 
           <div>

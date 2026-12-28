@@ -13,6 +13,7 @@ export interface WingStat {
 }
 
 export interface WingResourceLinks {
+  logoUrl?: string;
   websiteUrl?: string;
   docsUrl?: string;
   fileUrl?: string;

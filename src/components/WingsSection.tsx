@@ -307,10 +307,19 @@ export function WingsSection({ onNavigateCompany, onNavigateContact }: WingsSect
                       }
                       className="will-change-transform"
                     >
-                      <WingLogoEmblem
-                        variant={wing.markVariant}
-                        accentColor={wing.accentColor}
-                      />
+                      {wing.resources?.logoUrl ? (
+                        <img
+                          src={wing.resources.logoUrl}
+                          alt={`${wing.name} logo`}
+                          loading="lazy"
+                          className="h-[110px] w-[110px] rounded-3xl object-contain sm:h-[130px] sm:w-[130px]"
+                        />
+                      ) : (
+                        <WingLogoEmblem
+                          variant={wing.markVariant}
+                          accentColor={wing.accentColor}
+                        />
+                      )}
                     </motion.div>
 
                     {/* Soft Ambient Ground Shadow */}
@@ -469,12 +478,20 @@ export function WingsSection({ onNavigateCompany, onNavigateContact }: WingsSect
                         transition={{ duration: 4.4, repeat: Infinity, ease: 'easeInOut' }}
                         className="relative z-10"
                       >
-                        <WingLogoEmblem
-                          variant={activeWing.markVariant}
-                          accentColor={activeWing.accentColor}
-                          sizeClass="h-[130px] w-[130px] sm:h-[168px] sm:w-[168px]"
-                          inverted
-                        />
+                        {activeWing.resources?.logoUrl ? (
+                          <img
+                            src={activeWing.resources.logoUrl}
+                            alt={`${activeWing.name} logo`}
+                            className="h-[130px] w-[130px] rounded-[28px] object-contain sm:h-[168px] sm:w-[168px]"
+                          />
+                        ) : (
+                          <WingLogoEmblem
+                            variant={activeWing.markVariant}
+                            accentColor={activeWing.accentColor}
+                            sizeClass="h-[130px] w-[130px] sm:h-[168px] sm:w-[168px]"
+                            inverted
+                          />
+                        )}
                       </motion.div>
                     </div>
 

@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
+  ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   BookOpen,
@@ -102,6 +103,82 @@ export function SpotlightEmbedCard({ embed }: { embed: SpotlightEmbed }) {
   );
 }
 
+/** Swipeable multi-card gallery: scroll-snap slides with arrows, dots and counter. */
+export function SpotlightGallery({ images, title }: { images: string[]; title: string }) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [index, setIndex] = useState(0);
+
+  const goTo = (i: number) => {
+    const track = trackRef.current;
+    if (!track) return;
+    const next = Math.max(0, Math.min(images.length - 1, i));
+    track.scrollTo({ left: next * track.clientWidth, behavior: 'smooth' });
+    setIndex(next);
+  };
+
+  return (
+    <div className="mt-5">
+      <div className="relative overflow-hidden rounded-xl border border-[var(--tc-border)] bg-[var(--tc-card)]">
+        <div
+          ref={trackRef}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            if (el.clientWidth > 0) setIndex(Math.round(el.scrollLeft / el.clientWidth));
+          }}
+          className="flex snap-x snap-mandatory overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {images.map((src, i) => (
+            <div key={src} className="flex w-full shrink-0 snap-center items-center justify-center">
+              <img
+                src={src}
+                alt={`${title} — card ${i + 1} of ${images.length}`}
+                loading={i === 0 ? 'eager' : 'lazy'}
+                className="max-h-[62vh] w-full object-contain"
+              />
+            </div>
+          ))}
+        </div>
+        <span className="absolute top-3 right-3 rounded-full bg-black/60 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-white tabular-nums">
+          {index + 1} / {images.length}
+        </span>
+        {index > 0 && (
+          <button
+            type="button"
+            aria-label="Previous card"
+            onClick={() => goTo(index - 1)}
+            className="absolute top-1/2 left-3 inline-flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/55 text-white transition-colors hover:bg-black/75"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+        )}
+        {index < images.length - 1 && (
+          <button
+            type="button"
+            aria-label="Next card"
+            onClick={() => goTo(index + 1)}
+            className="absolute top-1/2 right-3 inline-flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/55 text-white transition-colors hover:bg-black/75"
+          >
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+      <div className="mt-3 flex items-center justify-center gap-1.5">
+        {images.map((src, i) => (
+          <button
+            key={src}
+            type="button"
+            aria-label={`Go to card ${i + 1}`}
+            onClick={() => goTo(i)}
+            className={`h-1.5 cursor-pointer rounded-full transition-all ${
+              i === index ? 'w-6 bg-[var(--tc-accent)]' : 'w-1.5 bg-[var(--tc-border)]'
+            }`}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function SpotlightReaderModal({
   post,
   onClose,
@@ -116,7 +193,7 @@ export function SpotlightReaderModal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-md sm:p-5"
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-3 backdrop-blur-md sm:p-5"
           onClick={onClose}
         >
           <motion.div
@@ -170,14 +247,18 @@ export function SpotlightReaderModal({
                 {post.title}
               </h3>
 
-              {post.coverImageUrl && (
-                <div className="mt-5 overflow-hidden rounded-xl border border-[var(--tc-border)] bg-[var(--tc-card)]">
-                  <img
-                    src={post.coverImageUrl}
-                    alt={post.title}
-                    className="max-h-80 w-full object-cover"
-                  />
-                </div>
+              {post.gallery && post.gallery.length > 1 ? (
+                <SpotlightGallery images={post.gallery} title={post.title} />
+              ) : (
+                post.coverImageUrl && (
+                  <div className="mt-5 overflow-hidden rounded-xl border border-[var(--tc-border)] bg-[var(--tc-card)]">
+                    <img
+                      src={post.coverImageUrl}
+                      alt={post.title}
+                      className="max-h-80 w-full object-cover"
+                    />
+                  </div>
+                )
               )}
 
               {post.summary && (

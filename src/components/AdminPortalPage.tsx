@@ -14,6 +14,8 @@ import {
   ChevronRight,
   ChevronUp,
   Compass,
+  Eye,
+  EyeOff,
   FileText,
   Fingerprint,
   Globe,
@@ -81,6 +83,7 @@ import {
   sanitizeTestimonials,
 } from '../data/siteContentData';
 import { TILE_ICONS } from './HangingTiles';
+import { fileToDataUrl } from '../utils/imageUpload';
 import { THEME_PRESETS, type ThemeCornerStyle } from '../utils/themeSystem';
 import {
   isBiometricSupported,
@@ -101,6 +104,8 @@ type AdminTab =
   | 'wings'
   | 'leadership'
   | 'settings'
+  | 'content'
+  | 'company'
   | 'products'
   | 'sitechrome'
   | 'theme'
@@ -181,6 +186,61 @@ async function readFileAsDataUrl(file: File): Promise<string> {
   });
 }
 
+function ImageUploadField({
+  label,
+  value,
+  onChange,
+  inputSurface,
+  onNotify,
+}: {
+  label: string;
+  value: string;
+  onChange: (next: string) => void;
+  inputSurface: string;
+  onNotify: (msg: string) => void;
+}) {
+  return (
+    <label className="block text-xs font-semibold">
+      {label}
+      <input
+        value={value.startsWith('data:') ? '' : value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={value.startsWith('data:') ? 'Uploaded image (paste URL to replace)' : 'https://... or upload below'}
+        className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+      />
+      <span className="mt-2 flex items-center gap-3">
+        <span className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-300 px-3 py-1 font-mono text-[11px] font-semibold dark:border-white/15">
+          <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+          Upload image
+          <input
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (!file) return;
+              try {
+                onChange(await fileToDataUrl(file));
+                onNotify('Image ready — save to publish.');
+              } catch {
+                onNotify('Image upload failed.');
+              }
+            }}
+          />
+        </span>
+        {value && (
+          <img
+            src={value}
+            alt=""
+            className="h-10 w-14 rounded-md border border-slate-200 object-cover dark:border-white/10"
+          />
+        )}
+      </span>
+    </label>
+  );
+}
+
 export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
   const { refresh, themeDefaults } = useSiteData();
 
@@ -195,7 +255,21 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
   const [password, setPassword] = useState('');
   const [activateMode, setActivateMode] = useState(false);
   const [referenceCode, setReferenceCode] = useState('');
-  const [loginError, setLoginError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(() => {
+    const code = new URLSearchParams(window.location.search).get('error');
+    const messages: Record<string, string> = {
+      'tecto-denied': 'Tecto ID sign-in was cancelled. You can try again or use email and password.',
+      'tecto-not-enrolled':
+        'This Tecto ID account is not enrolled in the Tectonic portal yet. Ask an admin to add you first.',
+      'tecto-no-email': 'Your Tecto ID account has no email, so the portal cannot match your account.',
+      'tecto-not-configured': 'Tecto ID sign-in is not configured yet. Use email and password.',
+      'tecto-unavailable': 'Tecto ID is unreachable right now. Use email and password.',
+      'tecto-state': 'That Tecto ID sign-in link expired. Please try again.',
+      'tecto-failed': 'Tecto ID sign-in failed. Please try again.',
+    };
+    return code ? messages[code] || null : null;
+  });
   const [loggingIn, setLoggingIn] = useState(false);
   const [biometricSupported, setBiometricSupported] = useState(false);
   const [biometricLoggingIn, setBiometricLoggingIn] = useState(false);
@@ -230,10 +304,12 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
     Record<
       string,
       {
+        name?: string;
         location?: string;
         engagementType?: string;
         companyOverview?: string;
         whatWeBuilt?: string;
+        deliverables?: string[];
         logoUrl?: string;
         websiteUrl?: string;
         customButtons?: CustomButtonSpec[];
@@ -241,12 +317,31 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
     >
   >({});
   const [selectedClientKey, setSelectedClientKey] = useState<string>('');
+  const [clientsHidden, setClientsHidden] = useState<string[]>([]);
+  const [newClientName, setNewClientName] = useState('');
+  const [companyForm, setCompanyForm] = useState({
+    eyebrow: '', headlinePrefix: '', headlineHighlight: '', lead: '', story: '',
+    statsText: '', achievementsText: '', missionsText: '',
+    city: '', country: '', coordinates: '', email: '', phone: '',
+    facebook: '', linkedin: '', whatsapp: '',
+  });
+  const [roadmapItems, setRoadmapItems] = useState<
+    { id: number; quarter: string; year: number; title: string; description: string; progress: number; status: string }[]
+  >([]);
+  const [tectoTokenInput, setTectoTokenInput] = useState('');
+  const [tectoSecretInput, setTectoSecretInput] = useState('');
+  const [tectoTokenStatus, setTectoTokenStatus] = useState<{
+    configured: boolean;
+    source: string;
+    masked: string;
+  } | null>(null);
 
   const [wings, setWings] = useState<RawWingRow[]>([]);
   const [wingsResources, setWingsResources] = useState<
     Record<
       string,
       {
+        logoUrl?: string;
         websiteUrl?: string;
         docsUrl?: string;
         fileUrl?: string;
@@ -386,15 +481,17 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
       const d = json.data;
       setProjects(d.projects || []);
       if (d.projects?.length > 0) {
-        selectProjectForEdit(d.projects[0]);
+        const keep = d.projects.find((row: RawProjectRow) => row.id === selectedProjectId);
+        selectProjectForEdit(keep || d.projects[0]);
       }
       setClientsProfiles(d.clientsProfiles || {});
-      if (d.projects?.length > 0) {
+      setClientsHidden(Array.isArray(d.clientsHidden) ? d.clientsHidden : []);
+      if (!selectedClientKey && d.projects?.length > 0) {
         setSelectedClientKey(String(d.projects[0].client_name || '').toLowerCase());
       }
       setWings(d.wings || []);
       setWingsResources(d.wingsResources || {});
-      if (d.wings?.length > 0) {
+      if (d.wings?.length > 0 && !d.wings.some((w: RawWingRow) => w.id === selectedWingId)) {
         setSelectedWingId(d.wings[0].id);
       }
       setLeadership(d.leadership || []);
@@ -447,6 +544,12 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
         const res = await fetch('/api/auth/me', { credentials: 'include' });
         const json = await res.json();
         if (json.authenticated && json.user) {
+          if (window.location.pathname === '/login') {
+            const next = new URLSearchParams(window.location.search).get('next');
+            const fallback = json.user.role === 'intern' ? '/intern' : '/admin';
+            window.location.assign(next && next.startsWith('/') ? next : fallback);
+            return;
+          }
           setUser(json.user);
           await loadAdminOverview();
         }
@@ -506,8 +609,14 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
         );
         return;
       }
-      setUser(json.user);
       setPassword('');
+      if (window.location.pathname === '/login') {
+        const next = new URLSearchParams(window.location.search).get('next');
+        const fallback = json.user.role === 'intern' ? '/intern' : '/admin';
+        window.location.assign(next && next.startsWith('/') ? next : fallback);
+        return;
+      }
+      setUser(json.user);
       if (json.user?.role !== 'intern') {
         await loadAdminOverview();
       }
@@ -536,9 +645,9 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
         credentials: 'include',
         body: JSON.stringify(projForm),
       });
-      const json = await res.json();
-      if (!res.ok || !json.ok) {
-        notify(json.error || 'Failed to save project');
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.ok) {
+        notify(json?.error || `Failed to save project (HTTP ${res.status})`);
         return;
       }
       notify(isNew ? 'Project added to Neon DB' : 'Project updated');
@@ -557,11 +666,14 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
         method: 'DELETE',
         credentials: 'include',
       });
-      if (res.ok) {
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.ok) {
         notify('Project deleted');
         resetProjectNew();
         await loadAdminOverview();
         await refresh();
+      } else {
+        notify(json?.error || `Failed to delete project (HTTP ${res.status})`);
       }
     } finally {
       setSaving(false);
@@ -584,22 +696,159 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
     }
   };
 
-  const handleSaveClients = async () => {
+  const saveClients = async (
+    profiles: typeof clientsProfiles,
+    hidden: string[],
+    message: string,
+  ) => {
     setSaving(true);
     try {
       const res = await fetch('/api/admin/clients', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ profiles: clientsProfiles }),
+        body: JSON.stringify({ profiles, hidden }),
       });
-      if (res.ok) {
-        notify('Client profile saved');
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.ok) {
+        setClientsProfiles(json.clientsProfiles || profiles);
+        setClientsHidden(json.clientsHidden || hidden);
+        notify(message);
         await refresh();
+        return true;
+      }
+      notify(json?.error || `Failed to save clients (HTTP ${res.status})`);
+      return false;
+    } catch {
+      notify('Could not reach the server to save clients.');
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveClients = () => saveClients(clientsProfiles, clientsHidden, 'Client profile saved');
+
+  const loadCompanyForm = async () => {
+    const res = await fetch('/api/admin/company', { credentials: 'include' });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json?.ok) return;
+    const c = json.company?.content || {};
+    const contact = json.contact || {};
+    setCompanyForm({
+      eyebrow: c.hero?.badge || '',
+      headlinePrefix: c.hero?.title?.prefix || '',
+      headlineHighlight: c.hero?.title?.highlight || '',
+      lead: c.hero?.description || '',
+      story: [c.mission?.text1, c.mission?.highlight, c.mission?.text2].filter(Boolean).join(' '),
+      statsText: (c.stats || []).map((x: any) => `${x.label} | ${x.value}`).join('\n'),
+      achievementsText: (json.company?.achievements || [])
+        .map((x: any) => `${x.title} | ${x.issuer} | ${x.year}`).join('\n'),
+      missionsText: (json.missions || []).map((m: any) => `${m.title} | ${m.description || ''}`).join('\n'),
+      city: contact.address?.street || '',
+      country: contact.address?.sector || '',
+      coordinates: contact.address?.coordinates || '',
+      email: contact.contact?.email || '',
+      phone: contact.contact?.phone || '',
+      facebook: contact.socials?.facebook || '',
+      linkedin: contact.socials?.linkedin || '',
+      whatsapp: contact.socials?.whatsapp || '',
+    });
+    setRoadmapItems(json.roadmap || []);
+  };
+
+  const handleSaveCompany = async () => {
+    setSaving(true);
+    try {
+      const parseLines = (text: string) =>
+        text.split('\n').map((l) => l.split('|').map((x) => x.trim())).filter((parts) => parts[0]);
+      const res = await fetch('/api/admin/company', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          ...companyForm,
+          stats: parseLines(companyForm.statsText).map(([label, value]) => ({ label, value: value || '' })),
+          achievements: parseLines(companyForm.achievementsText).map(([title, issuer, year]) => ({ title, issuer: issuer || '', year: year || '' })),
+          missions: parseLines(companyForm.missionsText).map(([title, description]) => ({ title, description: description || '' })),
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.ok) {
+        notify('Company & contact saved');
+        await refresh();
+      } else notify(json?.error || 'Failed to save company content');
+    } finally { setSaving(false); }
+  };
+
+  const loadTectoTokenStatus = async () => {
+    const res = await fetch('/api/admin/tecto-token', { credentials: 'include' });
+    const json = await res.json().catch(() => null);
+    if (res.ok && json?.ok) setTectoTokenStatus(json);
+  };
+
+  const handleSaveTectoToken = async () => {
+    const token = tectoTokenInput.trim();
+    if (!token) return;
+    setSaving(true);
+    try {
+      const res = await fetch('/api/admin/tecto-token', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ token }),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.ok) {
+        setTectoTokenInput('');
+        notify(`Tecto ID token saved & verified${json.verifiedAs ? ` (${json.verifiedAs})` : ''}`);
+        await loadTectoTokenStatus();
+      } else {
+        notify(json?.error || 'Failed to save token');
       }
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleAddClient = async (e: FormEvent) => {
+    e.preventDefault();
+    const name = newClientName.trim();
+    if (!name) return;
+    const key = name.toLowerCase();
+    const profiles = {
+      ...clientsProfiles,
+      [key]: { ...(clientsProfiles[key] || {}), name },
+    };
+    const hidden = clientsHidden.filter((h) => h.toLowerCase() !== key);
+    if (await saveClients(profiles, hidden, `Client ${name} added`)) {
+      setNewClientName('');
+      setSelectedClientKey(key);
+    }
+  };
+
+  const handleDeleteClient = async (name: string) => {
+    const key = name.toLowerCase();
+    const projectCount = projects.filter(
+      (row) => (row.client_name || '').trim().toLowerCase() === key,
+    ).length;
+    const warning =
+      projectCount > 0
+        ? `Remove "${name}" from the public site? Their ${projectCount} project(s) stay in Projects but the client will no longer appear under Clients.`
+        : `Delete client "${name}"?`;
+    if (!window.confirm(warning)) return;
+    const profiles = { ...clientsProfiles };
+    delete profiles[key];
+    const hidden = [...new Set([...clientsHidden, key])];
+    if (await saveClients(profiles, hidden, `Client ${name} removed`)) {
+      setSelectedClientKey('');
+    }
+  };
+
+  const handleRestoreClient = async (name: string) => {
+    const key = name.toLowerCase();
+    const hidden = clientsHidden.filter((h) => h.toLowerCase() !== key);
+    await saveClients(clientsProfiles, hidden, `Client ${name} restored`);
   };
 
   const handleSaveWing = async (wing: RawWingRow) => {
@@ -615,9 +864,12 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
           customButtons: wingsResources[wing.slug]?.customButtons || [],
         }),
       });
-      if (res.ok) {
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.ok) {
         notify(`${wing.team_name || wing.name} updated`);
         await refresh();
+      } else {
+        notify(json?.error || `Failed to save wing (HTTP ${res.status})`);
       }
     } finally {
       setSaving(false);
@@ -1177,7 +1429,37 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
               Secure authentication required
             </p>
 
-            <form onSubmit={handleLogin} className="mt-6 space-y-4">
+            {!activateMode && (
+              <>
+                <a
+                  href={`/api/auth/tecto/login${window.location.search.includes('next=') ? window.location.search : ''}`}
+                  className={`mt-6 flex min-h-[46px] w-full items-center justify-center gap-2.5 rounded-xl border px-4 py-2.5 text-xs font-semibold transition-all ${
+                    portalDark
+                      ? 'border-teal-400/40 bg-teal-400/10 text-teal-200 hover:bg-teal-400/20'
+                      : 'border-teal-700/30 bg-[#E6F7F5] text-[#0B4F47] hover:bg-[#D5F3EF]'
+                  }`}
+                >
+                  <img
+                    src="/tecto-id-logo.svg"
+                    alt=""
+                    aria-hidden="true"
+                    className="h-6 w-6 shrink-0"
+                  />
+                  Continue with Tecto ID
+                </a>
+                <div
+                  className={`mt-5 flex items-center gap-3 font-mono text-[10px] tracking-[0.12em] uppercase ${
+                    portalDark ? 'text-slate-500' : 'text-slate-400'
+                  }`}
+                >
+                  <span className={`h-px flex-1 ${portalDark ? 'bg-white/10' : 'bg-slate-200'}`} />
+                  or with email
+                  <span className={`h-px flex-1 ${portalDark ? 'bg-white/10' : 'bg-slate-200'}`} />
+                </div>
+              </>
+            )}
+
+            <form onSubmit={handleLogin} className="mt-5 space-y-4">
               <div>
                 <label
                   htmlFor="portal-email"
@@ -1258,7 +1540,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                   <Lock className="h-4 w-4 shrink-0 opacity-45" aria-hidden="true" />
                   <input
                     id="portal-password"
-                    type="password"
+                    type={showPassword ? 'text' : 'password'}
                     required
                     autoComplete="current-password"
                     placeholder="Enter your password"
@@ -1266,6 +1548,14 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                     onChange={(e) => setPassword(e.target.value)}
                     className="w-full bg-transparent text-sm focus:outline-none"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="shrink-0 cursor-pointer opacity-50 transition-opacity hover:opacity-100"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
                 </div>
               </div>
 
@@ -1331,6 +1621,25 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                   : 'Approved Intern? Set / Generate Password'}
               </button>
             </form>
+
+            <div
+              className={`mt-5 flex items-center justify-between border-t pt-4 text-[11px] ${
+                portalDark ? 'border-white/10' : 'border-slate-200'
+              }`}
+            >
+              <a
+                href="/internship"
+                className={`inline-flex items-center gap-1.5 font-semibold ${
+                  portalDark ? 'text-teal-300 hover:text-teal-200' : 'text-teal-700 hover:text-teal-800'
+                }`}
+              >
+                <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
+                Apply for internship
+              </a>
+              <span className={portalDark ? 'text-slate-500' : 'text-slate-400'}>
+                Admins & interns, one door
+              </span>
+            </div>
           </div>
         </div>
       </div>
@@ -1352,8 +1661,19 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
   // ─── DERIVED ADMIN STATE & DESIGN TOKENS ───────────────────────────────────
   const activeWing = wings.find((w) => w.id === selectedWingId) || wings[0];
   const uniqueClients = Array.from(
-    new Set(projects.map((p) => (p.client_name || '').trim()).filter(Boolean)),
-  );
+    new Map(
+      [
+        ...projects.map((p) => (p.client_name || '').trim()),
+        ...Object.values(clientsProfiles).map((profile) => (profile.name || '').trim()),
+      ]
+        .filter(Boolean)
+        .map((name) => [name.toLowerCase(), name] as const),
+    ).values(),
+  ).sort((a, b) => {
+    const aHidden = clientsHidden.includes(a.toLowerCase()) ? 1 : 0;
+    const bHidden = clientsHidden.includes(b.toLowerCase()) ? 1 : 0;
+    return aHidden - bHidden || a.localeCompare(b);
+  });
   const currentClientProfile = clientsProfiles[selectedClientKey.toLowerCase()] || {};
 
   const newContactsCount = contacts.filter((c) => (c.status || 'New') === 'New').length;
@@ -1421,6 +1741,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
       items: [
         { id: 'internships', label: 'Internships', icon: GraduationCap },
         { id: 'leadership', label: 'Operatives', icon: Users },
+        { id: 'company', label: 'Company & Contact', icon: Building2 },
         { id: 'account-management', label: 'Account Management', icon: Shield },
       ],
     },
@@ -1428,9 +1749,10 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
       group: 'SITE & COPY',
       dotColor: 'bg-emerald-400',
       items: [
-        { id: 'settings', label: 'Hero & Copy', icon: Sparkles },
-        { id: 'sitechrome', label: 'Navbar, Tiles & Script', icon: Menu },
+        { id: 'content', label: 'Home Content', icon: Sparkles },
+        { id: 'sitechrome', label: 'Navbar & Script', icon: Menu },
         { id: 'theme', label: 'Theme & Defaults', icon: Palette },
+        { id: 'settings', label: 'System Settings', icon: Shield },
       ],
     },
     {
@@ -1450,7 +1772,9 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
     wings: { title: 'Wings', icon: Layers },
     leadership: { title: 'Operatives', icon: Users },
     'account-management': { title: 'Account Management', icon: Shield },
-    settings: { title: 'Hero & Copy', icon: Sparkles },
+    settings: { title: 'System Settings', icon: Shield },
+    content: { title: 'Home Content', icon: Sparkles },
+    company: { title: 'Company & Contact', icon: Building2 },
     products: { title: 'Products', icon: ShoppingBag },
     sitechrome: { title: 'Navbar, Tiles & Script', icon: Menu },
     theme: { title: 'Primary Theme & Defaults', icon: Palette },
@@ -1982,6 +2306,66 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                         </div>
                       </div>
                     </div>
+                    <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <h2 className="font-mono text-xs font-bold uppercase">
+                            Notifications
+                            {adminNotifications.some((n) => !n.is_read)
+                              ? ` · ${adminNotifications.filter((n) => !n.is_read).length} new`
+                              : ''}
+                          </h2>
+                          <p className={`mt-1 text-xs ${portalDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                            New internship applications and portal events land here.
+                          </p>
+                        </div>
+                        <div className="flex gap-2">
+                          {adminNotifications.some((n) => !n.is_read) && (
+                            <button
+                              type="button"
+                              className={`inline-flex cursor-pointer items-center rounded-xl border px-3.5 py-2 text-xs font-semibold ${inputSurface}`}
+                              onClick={async () => {
+                                await fetch('/api/admin/notifications/read', {
+                                  method: 'POST',
+                                  credentials: 'include',
+                                }).catch(() => undefined);
+                                setAdminNotifications(
+                                  adminNotifications.map((n) => ({ ...n, is_read: true })),
+                                );
+                              }}
+                            >
+                              Mark all read
+                            </button>
+                          )}
+                          <a
+                            href="/api/admin/backup/export"
+                            className={`inline-flex items-center rounded-xl border px-3.5 py-2 text-xs font-semibold ${inputSurface}`}
+                          >
+                            Download database backup
+                          </a>
+                        </div>
+                      </div>
+                      {adminNotifications.length === 0 ? (
+                        <p className="text-xs opacity-70">Nothing yet.</p>
+                      ) : (
+                        <ul className="space-y-2.5">
+                          {adminNotifications.slice(0, 8).map((n) => (
+                            <li key={n.id} className="flex gap-2.5 text-[13px]">
+                              <span
+                                className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.is_read ? 'bg-slate-300 dark:bg-white/20' : 'bg-teal-500'}`}
+                              />
+                              <span>
+                                <span className="font-semibold">{n.title}</span>
+                                {n.body ? (
+                                  <span className="block text-[12px] opacity-70">{n.body}</span>
+                                ) : null}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+
                   </div>
                 )}
 
@@ -2078,17 +2462,15 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                             className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
                           />
                         </label>
-                        <label className="block text-xs font-semibold">
-                          Cover Image URL
-                          <input
-                            value={projForm.image_url}
-                            onChange={(e) =>
-                              setProjForm({ ...projForm, image_url: e.target.value })
-                            }
-                            placeholder="https://..."
-                            className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
-                          />
-                        </label>
+                        <ImageUploadField
+                          label="Cover Image"
+                          value={projForm.image_url}
+                          onChange={(next) =>
+                            setProjForm((prev) => ({ ...prev, image_url: next }))
+                          }
+                          inputSurface={inputSurface}
+                          onNotify={notify}
+                        />
                       </div>
 
                       <label className="block text-xs font-semibold">
@@ -2123,6 +2505,18 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                           onChange={(e) =>
                             setProjForm({ ...projForm, impact_desc: e.target.value })
                           }
+                          className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                        />
+                      </label>
+
+                      <label className="block text-xs font-semibold">
+                        Approach / How We Did It
+                        <textarea
+                          rows={2}
+                          value={projForm.approach_desc}
+                          onChange={(e) => {
+                            setProjForm({ ...projForm, approach_desc: e.target.value });
+                          }}
                           className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
                         />
                       </label>
@@ -2204,23 +2598,75 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                 {activeTab === 'clients' && (
                   <div className="grid gap-5 lg:grid-cols-12">
                     <div className="space-y-2 lg:col-span-4">
+                      <form onSubmit={handleAddClient} className="flex gap-2">
+                        <input
+                          value={newClientName}
+                          onChange={(e) => setNewClientName(e.target.value)}
+                          placeholder="New client name"
+                          aria-label="New client name"
+                          className={`min-w-0 flex-1 rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                        />
+                        <button
+                          type="submit"
+                          disabled={saving || !newClientName.trim()}
+                          className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl bg-[#0B1220] px-3 py-2 font-mono text-[11px] font-semibold text-white disabled:opacity-50 dark:bg-teal-500 dark:text-[#070B12]"
+                        >
+                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                          Add Client
+                        </button>
+                      </form>
                       {uniqueClients.map((name) => {
                         const key = name.toLowerCase();
+                        const isHidden = clientsHidden.includes(key);
                         return (
-                          <button
+                          <div
                             key={key}
-                            type="button"
-                            onClick={() => setSelectedClientKey(key)}
-                            className={`flex w-full cursor-pointer items-center justify-between rounded-xl border px-4 py-3 text-left text-sm font-bold ${
+                            className={`flex w-full items-center justify-between gap-2 rounded-xl border px-4 py-3 ${
                               selectedClientKey === key
                                 ? 'border-teal-500 bg-teal-500/12'
                                 : subSurface
-                            }`}
+                            } ${isHidden ? 'opacity-55' : ''}`}
                           >
-                            <span>{name}</span>
-                          </button>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedClientKey(key)}
+                              className="min-w-0 flex-1 cursor-pointer text-left text-sm font-bold"
+                            >
+                              <span className="block truncate">{name}</span>
+                              {isHidden && (
+                                <span className="font-mono text-[10px] font-semibold text-rose-500 uppercase">
+                                  Removed from site
+                                </span>
+                              )}
+                            </button>
+                            {isHidden ? (
+                              <button
+                                type="button"
+                                onClick={() => handleRestoreClient(name)}
+                                disabled={saving}
+                                className="shrink-0 cursor-pointer rounded-full border border-teal-600/40 px-2.5 py-1 font-mono text-[10px] font-semibold text-teal-700 dark:text-teal-300"
+                              >
+                                Restore
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteClient(name)}
+                                disabled={saving}
+                                aria-label={`Delete client ${name}`}
+                                className="shrink-0 cursor-pointer rounded-full border border-rose-500/30 bg-rose-500/10 p-1.5 text-rose-500 hover:bg-rose-500/20"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                            )}
+                          </div>
                         );
                       })}
+                      {uniqueClients.length === 0 && (
+                        <p className="text-xs text-slate-400">
+                          No clients yet. Add one above, or create a project with a client name.
+                        </p>
+                      )}
                     </div>
 
                     <div className={`space-y-4 rounded-xl border p-4 sm:p-5 lg:col-span-8 ${subSurface}`}>
@@ -2237,7 +2683,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                               setClientsProfiles((prev) => ({
                                 ...prev,
                                 [selectedClientKey]: {
-                                  ...currentClientProfile,
+                                  ...(prev[selectedClientKey] || {}),
                                   location: e.target.value,
                                 },
                               }))
@@ -2246,16 +2692,57 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                             className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
                           />
                         </label>
+                        <ImageUploadField
+                          label="Client Logo"
+                          value={currentClientProfile.logoUrl || ''}
+                          onChange={(next) =>
+                            setClientsProfiles((prev) => ({
+                              ...prev,
+                              [selectedClientKey]: {
+                                ...(prev[selectedClientKey] || {}),
+                                name:
+                                  prev[selectedClientKey]?.name ||
+                                  uniqueClients.find(
+                                    (n) => n.toLowerCase() === selectedClientKey,
+                                  ) ||
+                                  selectedClientKey,
+                                logoUrl: next,
+                              },
+                            }))
+                          }
+                          inputSurface={inputSurface}
+                          onNotify={notify}
+                        />
+                      </div>
+
+                      <div className="grid gap-3 sm:grid-cols-2">
                         <label className="block text-xs font-semibold">
-                          Client Logo URL
+                          Engagement Type
                           <input
-                            value={currentClientProfile.logoUrl || ''}
+                            value={currentClientProfile.engagementType || ''}
                             onChange={(e) =>
                               setClientsProfiles((prev) => ({
                                 ...prev,
                                 [selectedClientKey]: {
-                                  ...currentClientProfile,
-                                  logoUrl: e.target.value,
+                                  ...(prev[selectedClientKey] || {}),
+                                  engagementType: e.target.value,
+                                },
+                              }))
+                            }
+                            placeholder="e.g. Official IT Partner"
+                            className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                          />
+                        </label>
+                        <label className="block text-xs font-semibold">
+                          Website URL
+                          <input
+                            value={currentClientProfile.websiteUrl || ''}
+                            onChange={(e) =>
+                              setClientsProfiles((prev) => ({
+                                ...prev,
+                                [selectedClientKey]: {
+                                  ...(prev[selectedClientKey] || {}),
+                                  websiteUrl: e.target.value,
                                 },
                               }))
                             }
@@ -2266,6 +2753,27 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                       </div>
 
                       <label className="block text-xs font-semibold">
+                        Deliverables (one per line)
+                        <textarea
+                          rows={3}
+                          value={(currentClientProfile.deliverables || []).join('\n')}
+                          onChange={(e) =>
+                            setClientsProfiles((prev) => ({
+                              ...prev,
+                              [selectedClientKey]: {
+                                ...(prev[selectedClientKey] || {}),
+                                deliverables: e.target.value
+                                  .split('\n')
+                                  .map((line) => line.trim())
+                                  .filter(Boolean),
+                              },
+                            }))
+                          }
+                          className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                        />
+                      </label>
+
+                      <label className="block text-xs font-semibold">
                         What This Company Does
                         <textarea
                           rows={3}
@@ -2274,7 +2782,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                             setClientsProfiles((prev) => ({
                               ...prev,
                               [selectedClientKey]: {
-                                ...currentClientProfile,
+                                ...(prev[selectedClientKey] || {}),
                                 companyOverview: e.target.value,
                               },
                             }))
@@ -2292,7 +2800,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                             setClientsProfiles((prev) => ({
                               ...prev,
                               [selectedClientKey]: {
-                                ...currentClientProfile,
+                                ...(prev[selectedClientKey] || {}),
                                 whatWeBuilt: e.target.value,
                               },
                             }))
@@ -2308,7 +2816,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                           setClientsProfiles((prev) => ({
                             ...prev,
                             [selectedClientKey]: {
-                              ...currentClientProfile,
+                              ...(prev[selectedClientKey] || {}),
                               customButtons: next,
                             },
                           }))
@@ -2687,6 +3195,136 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                         className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
                       />
                     </label>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <ImageUploadField
+                        label="Wing Logo / Image"
+                        value={wingsResources[activeWing.slug]?.logoUrl || ''}
+                        onChange={(next) =>
+                          setWingsResources((prev) => ({
+                            ...prev,
+                            [activeWing.slug]: { ...prev[activeWing.slug], logoUrl: next },
+                          }))
+                        }
+                        inputSurface={inputSurface}
+                        onNotify={notify}
+                      />
+                      <label className="block text-xs font-semibold">
+                        Wing Name (public)
+                        <input
+                          value={activeWing.name || ''}
+                          onChange={(e) =>
+                            setWings((prev) =>
+                              prev.map((w) =>
+                                w.id === activeWing.id ? { ...w, name: e.target.value } : w,
+                              ),
+                            )
+                          }
+                          className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                        />
+                      </label>
+                      <label className="block text-xs font-semibold">
+                        Tagline
+                        <input
+                          value={activeWing.tagline || ''}
+                          onChange={(e) =>
+                            setWings((prev) =>
+                              prev.map((w) =>
+                                w.id === activeWing.id ? { ...w, tagline: e.target.value } : w,
+                              ),
+                            )
+                          }
+                          className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                        />
+                      </label>
+                      <label className="block text-xs font-semibold">
+                        Tech Stack (comma separated)
+                        <input
+                          value={(activeWing.tech_stack || []).join(', ')}
+                          onChange={(e) =>
+                            setWings((prev) =>
+                              prev.map((w) =>
+                                w.id === activeWing.id
+                                  ? {
+                                      ...w,
+                                      tech_stack: e.target.value
+                                        .split(',')
+                                        .map((x) => x.trim())
+                                        .filter(Boolean),
+                                    }
+                                  : w,
+                              ),
+                            )
+                          }
+                          className={`mt-1 w-full rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`}
+                        />
+                      </label>
+                    </div>
+
+                    <label className="block text-xs font-semibold">
+                      Description
+                      <textarea
+                        rows={2}
+                        value={activeWing.description || ''}
+                        onChange={(e) =>
+                          setWings((prev) =>
+                            prev.map((w) =>
+                              w.id === activeWing.id ? { ...w, description: e.target.value } : w,
+                            ),
+                          )
+                        }
+                        className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                      />
+                    </label>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <label className="block text-xs font-semibold">
+                        Capabilities (one per line)
+                        <textarea
+                          rows={3}
+                          value={(activeWing.features || []).join('\n')}
+                          onChange={(e) =>
+                            setWings((prev) =>
+                              prev.map((w) =>
+                                w.id === activeWing.id
+                                  ? {
+                                      ...w,
+                                      features: e.target.value
+                                        .split('\n')
+                                        .map((x) => x.trim())
+                                        .filter(Boolean),
+                                    }
+                                  : w,
+                              ),
+                            )
+                          }
+                          className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                        />
+                      </label>
+                      <label className="block text-xs font-semibold">
+                        Achievements (one per line)
+                        <textarea
+                          rows={3}
+                          value={(activeWing.team_achievements || []).join('\n')}
+                          onChange={(e) =>
+                            setWings((prev) =>
+                              prev.map((w) =>
+                                w.id === activeWing.id
+                                  ? {
+                                      ...w,
+                                      team_achievements: e.target.value
+                                        .split('\n')
+                                        .map((x) => x.trim())
+                                        .filter(Boolean),
+                                    }
+                                  : w,
+                              ),
+                            )
+                          }
+                          className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                        />
+                      </label>
+                    </div>
 
                     <div className="grid gap-3 border-t border-slate-200/70 pt-3 sm:grid-cols-2 dark:border-white/10">
                       <label className="block text-xs font-semibold">
@@ -3386,180 +4024,45 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                   </div>
                 )}
 
-                {/* ─── 7B. NAVBAR & HERO TILES TAB ────────────────────────── */}
-                {activeTab === 'sitechrome' && (
+                {/* Home Content: hero, sections, partners, testimonials */}
+                {activeTab === 'content' && (
                   <div className="space-y-5">
                     <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
-                      <div>
-                        <h2 className="font-mono text-xs font-bold uppercase">
-                          Navbar · Brand, Links &amp; Contact Button
-                        </h2>
-                        <p className={`mt-1 text-xs ${portalDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                          Links are stored in the navbar menu (database). Desktop shows all
-                          links; tick “Mobile only” to keep a link inside the phone menu only.
-                        </p>
-                      </div>
-
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <label className="block text-xs font-semibold">
-                          Brand name
-                          <input
-                            value={navbarForm.brandName}
-                            onChange={(e) =>
-                              setNavbarForm({ ...navbarForm, brandName: e.target.value })
-                            }
-                            className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
-                          />
-                        </label>
-                        <label className="block text-xs font-semibold">
-                          Contact button label
-                          <input
-                            value={navbarForm.ctaLabel}
-                            onChange={(e) =>
-                              setNavbarForm({ ...navbarForm, ctaLabel: e.target.value })
-                            }
-                            className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
-                          />
-                        </label>
-                      </div>
-
-                      <div className="space-y-2.5">
-                        <div className="font-mono text-[10px] font-semibold tracking-[0.1em] uppercase opacity-60">
-                          Navigation links
-                        </div>
-                        {navbarForm.links.map((link, index) => {
-                          const known = NAV_HREF_OPTIONS.some((option) => option.value === link.href);
-                          const patch = (partial: Partial<SiteNavLink>) =>
-                            setNavbarForm((prev) => ({
-                              ...prev,
-                              links: prev.links.map((item, i) =>
-                                i === index ? { ...item, ...partial } : item,
-                              ),
-                            }));
-                          const move = (delta: -1 | 1) =>
-                            setNavbarForm((prev) => {
-                              const target = index + delta;
-                              if (target < 0 || target >= prev.links.length) return prev;
-                              const next = [...prev.links];
-                              [next[index], next[target]] = [next[target], next[index]];
-                              return { ...prev, links: next };
-                            });
-                          return (
-                            <div
-                              key={`${link.id}-${index}`}
-                              className={`grid gap-2 rounded-xl border p-2.5 sm:grid-cols-12 sm:items-center ${inputSurface}`}
-                            >
-                              <input
-                                aria-label="Link label"
-                                value={link.label}
-                                onChange={(e) => patch({ label: e.target.value })}
-                                placeholder="Label"
-                                className={`rounded-lg border px-2.5 py-1.5 text-xs sm:col-span-3 ${inputSurface}`}
-                              />
-                              <select
-                                aria-label="Link destination"
-                                value={known ? link.href : 'custom'}
-                                onChange={(e) =>
-                                  patch({
-                                    href: e.target.value === 'custom' ? '' : e.target.value,
-                                  })
-                                }
-                                className={`rounded-lg border px-2 py-1.5 text-xs sm:col-span-4 ${inputSurface}`}
-                              >
-                                {NAV_HREF_OPTIONS.map((option) => (
-                                  <option key={option.value} value={option.value}>
-                                    {option.label}
-                                  </option>
-                                ))}
-                                <option value="custom">Custom external URL…</option>
-                              </select>
-                              {!known && (
-                                <input
-                                  aria-label="Custom URL"
-                                  value={link.href}
-                                  onChange={(e) => patch({ href: e.target.value })}
-                                  placeholder="https://example.com"
-                                  className={`rounded-lg border px-2.5 py-1.5 text-xs sm:col-span-5 ${inputSurface}`}
-                                />
-                              )}
-                              <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold sm:col-span-2">
-                                <input
-                                  type="checkbox"
-                                  checked={link.mobileOnly}
-                                  onChange={(e) => patch({ mobileOnly: e.target.checked })}
-                                />
-                                Mobile only
-                              </label>
-                              <div className="flex items-center gap-1 sm:col-span-3 sm:justify-end">
-                                <button
-                                  type="button"
-                                  onClick={() => move(-1)}
-                                  disabled={index === 0}
-                                  aria-label="Move link up"
-                                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-slate-300/60 disabled:opacity-30 dark:border-white/15"
-                                >
-                                  <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => move(1)}
-                                  disabled={index === navbarForm.links.length - 1}
-                                  aria-label="Move link down"
-                                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-slate-300/60 disabled:opacity-30 dark:border-white/15"
-                                >
-                                  <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setNavbarForm((prev) => ({
-                                      ...prev,
-                                      links: prev.links.filter((_, i) => i !== index),
-                                    }))
-                                  }
-                                  aria-label="Remove link"
-                                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-red-500/30 text-red-500"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setNavbarForm((prev) => ({
-                              ...prev,
-                              links: [
-                                ...prev.links,
-                                {
-                                  id: `new-${Date.now().toString(36)}`,
-                                  label: 'New Link',
-                                  href: '/',
-                                  mobileOnly: false,
-                                },
-                              ],
-                            }))
-                          }
-                          className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border border-teal-500/40 bg-teal-500/10 px-3 py-1.5 text-xs font-semibold text-teal-700 dark:text-teal-300"
-                        >
-                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Add Link</span>
-                        </button>
-                      </div>
-
+                      <h2 className="font-mono text-xs font-bold uppercase">
+                        Hero Copy &amp; Custom Buttons
+                      </h2>
+                      <label className="block text-xs font-semibold">
+                        Tagline
+                        <input
+                          value={heroForm.tagline}
+                          onChange={(e) => setHeroForm({ ...heroForm, tagline: e.target.value })}
+                          className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                        />
+                      </label>
+                      <label className="block text-xs font-semibold">
+                        Hero Description
+                        <textarea
+                          rows={2}
+                          value={heroForm.description}
+                          onChange={(e) => setHeroForm({ ...heroForm, description: e.target.value })}
+                          className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                        />
+                      </label>
+                      <CustomButtonBuilder
+                        title="Hero Custom Buttons"
+                        buttons={heroForm.customButtons}
+                        onChange={(next) => setHeroForm({ ...heroForm, customButtons: next })}
+                      />
                       <button
                         type="button"
-                        onClick={handleSaveNavbar}
+                        onClick={handleSaveHero}
                         disabled={saving}
                         className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
                       >
                         <Save className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{saving ? 'Saving...' : 'Save Navbar'}</span>
+                        <span>Save Hero</span>
                       </button>
                     </div>
-
                     <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
                       <div>
                         <h2 className="font-mono text-xs font-bold uppercase">
@@ -4082,66 +4585,6 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                     </div>
 
                     <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                          <h2 className="font-mono text-xs font-bold uppercase">
-                            Notifications
-                            {adminNotifications.some((n) => !n.is_read)
-                              ? ` · ${adminNotifications.filter((n) => !n.is_read).length} new`
-                              : ''}
-                          </h2>
-                          <p className={`mt-1 text-xs ${portalDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                            New internship applications and portal events land here.
-                          </p>
-                        </div>
-                        <div className="flex gap-2">
-                          {adminNotifications.some((n) => !n.is_read) && (
-                            <button
-                              type="button"
-                              className={`inline-flex cursor-pointer items-center rounded-xl border px-3.5 py-2 text-xs font-semibold ${inputSurface}`}
-                              onClick={async () => {
-                                await fetch('/api/admin/notifications/read', {
-                                  method: 'POST',
-                                  credentials: 'include',
-                                }).catch(() => undefined);
-                                setAdminNotifications(
-                                  adminNotifications.map((n) => ({ ...n, is_read: true })),
-                                );
-                              }}
-                            >
-                              Mark all read
-                            </button>
-                          )}
-                          <a
-                            href="/api/admin/backup/export"
-                            className={`inline-flex items-center rounded-xl border px-3.5 py-2 text-xs font-semibold ${inputSurface}`}
-                          >
-                            Download database backup
-                          </a>
-                        </div>
-                      </div>
-                      {adminNotifications.length === 0 ? (
-                        <p className="text-xs opacity-70">Nothing yet.</p>
-                      ) : (
-                        <ul className="space-y-2.5">
-                          {adminNotifications.slice(0, 8).map((n) => (
-                            <li key={n.id} className="flex gap-2.5 text-[13px]">
-                              <span
-                                className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.is_read ? 'bg-slate-300 dark:bg-white/20' : 'bg-teal-500'}`}
-                              />
-                              <span>
-                                <span className="font-semibold">{n.title}</span>
-                                {n.body ? (
-                                  <span className="block text-[12px] opacity-70">{n.body}</span>
-                                ) : null}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-
-                    <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
                       <div>
                         <h2 className="font-mono text-xs font-bold uppercase">Testimonials</h2>
                         <p className={`mt-1 text-xs ${portalDark ? 'text-slate-400' : 'text-slate-500'}`}>
@@ -4215,6 +4658,19 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                               className={`rounded-lg border px-2.5 py-2 text-xs ${inputSurface}`}
                             />
                           </div>
+                          <ImageUploadField
+                            label="Author Photo"
+                            value={item.avatarSrc || ''}
+                            onChange={(next) =>
+                              setTestimonialsForm((prev) =>
+                                prev.map((entry, i) =>
+                                  i === index ? { ...entry, avatarSrc: next } : entry,
+                                ),
+                              )
+                            }
+                            inputSurface={inputSurface}
+                            onNotify={notify}
+                          />
                           <div className="flex items-center gap-4">
                             <label className="flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold">
                               <input
@@ -4280,6 +4736,183 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                       </div>
                     </div>
 
+                  </div>
+                )}
+
+                {/* Navbar & Script */}
+                {activeTab === 'sitechrome' && (
+                  <div className="space-y-5">
+                    <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
+                      <div>
+                        <h2 className="font-mono text-xs font-bold uppercase">
+                          Navbar · Brand, Links &amp; Contact Button
+                        </h2>
+                        <p className={`mt-1 text-xs ${portalDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                          Links are stored in the navbar menu (database). Desktop shows all
+                          links; tick “Mobile only” to keep a link inside the phone menu only.
+                        </p>
+                      </div>
+
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <label className="block text-xs font-semibold">
+                          Brand name
+                          <input
+                            value={navbarForm.brandName}
+                            onChange={(e) =>
+                              setNavbarForm({ ...navbarForm, brandName: e.target.value })
+                            }
+                            className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                          />
+                        </label>
+                        <label className="block text-xs font-semibold">
+                          Contact button label
+                          <input
+                            value={navbarForm.ctaLabel}
+                            onChange={(e) =>
+                              setNavbarForm({ ...navbarForm, ctaLabel: e.target.value })
+                            }
+                            className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                          />
+                        </label>
+                      </div>
+
+                      <div className="space-y-2.5">
+                        <div className="font-mono text-[10px] font-semibold tracking-[0.1em] uppercase opacity-60">
+                          Navigation links
+                        </div>
+                        {navbarForm.links.map((link, index) => {
+                          const known = NAV_HREF_OPTIONS.some((option) => option.value === link.href);
+                          const patch = (partial: Partial<SiteNavLink>) =>
+                            setNavbarForm((prev) => ({
+                              ...prev,
+                              links: prev.links.map((item, i) =>
+                                i === index ? { ...item, ...partial } : item,
+                              ),
+                            }));
+                          const move = (delta: -1 | 1) =>
+                            setNavbarForm((prev) => {
+                              const target = index + delta;
+                              if (target < 0 || target >= prev.links.length) return prev;
+                              const next = [...prev.links];
+                              [next[index], next[target]] = [next[target], next[index]];
+                              return { ...prev, links: next };
+                            });
+                          return (
+                            <div
+                              key={`${link.id}-${index}`}
+                              className={`grid gap-2 rounded-xl border p-2.5 sm:grid-cols-12 sm:items-center ${inputSurface}`}
+                            >
+                              <input
+                                aria-label="Link label"
+                                value={link.label}
+                                onChange={(e) => patch({ label: e.target.value })}
+                                placeholder="Label"
+                                className={`rounded-lg border px-2.5 py-1.5 text-xs sm:col-span-3 ${inputSurface}`}
+                              />
+                              <select
+                                aria-label="Link destination"
+                                value={known ? link.href : 'custom'}
+                                onChange={(e) =>
+                                  patch({
+                                    href: e.target.value === 'custom' ? '' : e.target.value,
+                                  })
+                                }
+                                className={`rounded-lg border px-2 py-1.5 text-xs sm:col-span-4 ${inputSurface}`}
+                              >
+                                {NAV_HREF_OPTIONS.map((option) => (
+                                  <option key={option.value} value={option.value}>
+                                    {option.label}
+                                  </option>
+                                ))}
+                                <option value="custom">Custom external URL…</option>
+                              </select>
+                              {!known && (
+                                <input
+                                  aria-label="Custom URL"
+                                  value={link.href}
+                                  onChange={(e) => patch({ href: e.target.value })}
+                                  placeholder="https://example.com"
+                                  className={`rounded-lg border px-2.5 py-1.5 text-xs sm:col-span-5 ${inputSurface}`}
+                                />
+                              )}
+                              <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold sm:col-span-2">
+                                <input
+                                  type="checkbox"
+                                  checked={link.mobileOnly}
+                                  onChange={(e) => patch({ mobileOnly: e.target.checked })}
+                                />
+                                Mobile only
+                              </label>
+                              <div className="flex items-center gap-1 sm:col-span-3 sm:justify-end">
+                                <button
+                                  type="button"
+                                  onClick={() => move(-1)}
+                                  disabled={index === 0}
+                                  aria-label="Move link up"
+                                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-slate-300/60 disabled:opacity-30 dark:border-white/15"
+                                >
+                                  <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => move(1)}
+                                  disabled={index === navbarForm.links.length - 1}
+                                  aria-label="Move link down"
+                                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-slate-300/60 disabled:opacity-30 dark:border-white/15"
+                                >
+                                  <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setNavbarForm((prev) => ({
+                                      ...prev,
+                                      links: prev.links.filter((_, i) => i !== index),
+                                    }))
+                                  }
+                                  aria-label="Remove link"
+                                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-red-500/30 text-red-500"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setNavbarForm((prev) => ({
+                              ...prev,
+                              links: [
+                                ...prev.links,
+                                {
+                                  id: `new-${Date.now().toString(36)}`,
+                                  label: 'New Link',
+                                  href: '/',
+                                  mobileOnly: false,
+                                },
+                              ],
+                            }))
+                          }
+                          className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border border-teal-500/40 bg-teal-500/10 px-3 py-1.5 text-xs font-semibold text-teal-700 dark:text-teal-300"
+                        >
+                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Add Link</span>
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleSaveNavbar}
+                        disabled={saving}
+                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                      >
+                        <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{saving ? 'Saving...' : 'Save Navbar'}</span>
+                      </button>
+                    </div>
+
                     <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
                       <div>
                         <h2 className="font-mono text-xs font-bold uppercase">
@@ -4342,43 +4975,172 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                   </div>
                 )}
 
-                {/* ─── 7. HERO & COPY TAB ─────────────────────────────────── */}
+                {/* System Settings */}
                 {activeTab === 'settings' && (
                   <div className="space-y-5">
-                    <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
+                    <div className={`space-y-3 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
                       <h2 className="font-mono text-xs font-bold uppercase">
-                        Hero Copy &amp; Custom Buttons
+                        Tecto ID Admin Token
                       </h2>
-                      <label className="block text-xs font-semibold">
-                        Tagline
+                      <p className={`text-xs ${portalDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                        Used to allot tectomail mailboxes and sync them with Tecto ID.
+                        Create/rotate it in Tecto ID → Developer panel (admin scope), paste
+                        the new one here — it is verified with Tecto ID before saving and
+                        stored encrypted. Current:{' '}
+                        <strong>
+                          {tectoTokenStatus
+                            ? tectoTokenStatus.configured
+                              ? `${tectoTokenStatus.masked} (${tectoTokenStatus.source})`
+                              : 'not configured'
+                            : 'loading…'}
+                        </strong>
+                      </p>
+                      <div className="flex flex-wrap gap-2">
                         <input
-                          value={heroForm.tagline}
-                          onChange={(e) => setHeroForm({ ...heroForm, tagline: e.target.value })}
-                          className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                          type="password"
+                          value={tectoTokenInput}
+                          onFocus={() => {
+                            if (!tectoTokenStatus) loadTectoTokenStatus();
+                          }}
+                          onChange={(e) => setTectoTokenInput(e.target.value)}
+                          placeholder="Paste new token (tecto_pat_…)"
+                          aria-label="Tecto ID admin token"
+                          autoComplete="off"
+                          className={`min-w-[260px] flex-1 rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`}
                         />
-                      </label>
-                      <label className="block text-xs font-semibold">
-                        Hero Description
-                        <textarea
-                          rows={2}
-                          value={heroForm.description}
-                          onChange={(e) => setHeroForm({ ...heroForm, description: e.target.value })}
-                          className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
+                        <button
+                          type="button"
+                          onClick={handleSaveTectoToken}
+                          disabled={saving || !tectoTokenInput.trim()}
+                          className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white disabled:opacity-50 dark:bg-teal-500 dark:text-[#070B12]"
+                        >
+                          <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Verify & Save Token</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={loadTectoTokenStatus}
+                          className={`inline-flex min-h-[42px] cursor-pointer items-center rounded-xl border px-4 py-2 text-xs font-semibold ${inputSurface}`}
+                        >
+                          Check status
+                        </button>
+                      </div>
+                      <p className={`text-xs ${portalDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                        Continue with Tecto ID client secret — stored encrypted, used only
+                        server-side for the login handshake.
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <input
+                          type="password"
+                          value={tectoSecretInput}
+                          onChange={(e) => setTectoSecretInput(e.target.value)}
+                          placeholder="Paste Tecto ID client secret"
+                          aria-label="Tecto ID client secret"
+                          autoComplete="off"
+                          className={`min-w-[260px] flex-1 rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`}
                         />
+                        <button
+                          type="button"
+                          disabled={saving || !tectoSecretInput.trim()}
+                          onClick={async () => {
+                            const res = await fetch('/api/admin/tecto-client-secret', {
+                              method: 'PUT',
+                              headers: { 'Content-Type': 'application/json' },
+                              credentials: 'include',
+                              body: JSON.stringify({ secret: tectoSecretInput.trim() }),
+                            });
+                            const json = await res.json().catch(() => null);
+                            if (res.ok && json?.ok) {
+                              setTectoSecretInput('');
+                              notify('Tecto ID client secret saved');
+                            } else notify(json?.error || 'Failed to save client secret');
+                          }}
+                          className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white disabled:opacity-50 dark:bg-teal-500 dark:text-[#070B12]"
+                        >
+                          <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Save Client Secret</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {activeTab === 'company' && (
+                  <div className="space-y-5">
+                    <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h2 className="font-mono text-xs font-bold uppercase">Company Page Content</h2>
+                        <button type="button" onClick={loadCompanyForm} className={`cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-semibold ${inputSurface}`}>
+                          Load current
+                        </button>
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        {([
+                          ['eyebrow', 'Eyebrow'], ['headlinePrefix', 'Headline (first part)'], ['headlineHighlight', 'Headline (highlight)'],
+                        ] as const).map(([key, label]) => (
+                          <label key={key} className="block text-xs font-semibold">{label}
+                            <input value={companyForm[key]} onChange={(e) => setCompanyForm({ ...companyForm, [key]: e.target.value })} className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`} />
+                          </label>
+                        ))}
+                      </div>
+                      <label className="block text-xs font-semibold">Lead
+                        <textarea rows={2} value={companyForm.lead} onChange={(e) => setCompanyForm({ ...companyForm, lead: e.target.value })} className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`} />
                       </label>
-                      <CustomButtonBuilder
-                        title="Hero Custom Buttons"
-                        buttons={heroForm.customButtons}
-                        onChange={(next) => setHeroForm({ ...heroForm, customButtons: next })}
-                      />
-                      <button
-                        type="button"
-                        onClick={handleSaveHero}
-                        disabled={saving}
-                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
-                      >
+                      <label className="block text-xs font-semibold">Story / Mission
+                        <textarea rows={3} value={companyForm.story} onChange={(e) => setCompanyForm({ ...companyForm, story: e.target.value })} className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`} />
+                      </label>
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        <label className="block text-xs font-semibold">Stats (Label | Value, one per line)
+                          <textarea rows={4} value={companyForm.statsText} onChange={(e) => setCompanyForm({ ...companyForm, statsText: e.target.value })} className={`mt-1 w-full rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`} />
+                        </label>
+                        <label className="block text-xs font-semibold">Pillars (Title | Description)
+                          <textarea rows={4} value={companyForm.missionsText} onChange={(e) => setCompanyForm({ ...companyForm, missionsText: e.target.value })} className={`mt-1 w-full rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`} />
+                        </label>
+                        <label className="block text-xs font-semibold">Achievements (Title | Issuer | Year)
+                          <textarea rows={4} value={companyForm.achievementsText} onChange={(e) => setCompanyForm({ ...companyForm, achievementsText: e.target.value })} className={`mt-1 w-full rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`} />
+                        </label>
+                      </div>
+                    </div>
+
+                    <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
+                      <h2 className="font-mono text-xs font-bold uppercase">Contact & Socials</h2>
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        {([
+                          ['city', 'City'], ['country', 'Country'], ['coordinates', 'Coordinates'],
+                          ['email', 'Email'], ['phone', 'Phone'], ['whatsapp', 'WhatsApp URL'],
+                          ['facebook', 'Facebook URL'], ['linkedin', 'LinkedIn URL'],
+                        ] as const).map(([key, label]) => (
+                          <label key={key} className="block text-xs font-semibold">{label}
+                            <input value={companyForm[key]} onChange={(e) => setCompanyForm({ ...companyForm, [key]: e.target.value })} className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`} />
+                          </label>
+                        ))}
+                      </div>
+                      <button type="button" onClick={handleSaveCompany} disabled={saving} className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl bg-[#0B1220] px-6 py-2.5 text-xs font-semibold text-white dark:bg-teal-500 dark:text-[#070B12]">
                         <Save className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Save Hero</span>
+                        <span>{saving ? 'Saving...' : 'Save Company & Contact'}</span>
+                      </button>
+                    </div>
+
+                    <div className={`space-y-3 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
+                      <h2 className="font-mono text-xs font-bold uppercase">Roadmap</h2>
+                      {roadmapItems.map((item) => (
+                        <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs">
+                          <span><strong>{item.quarter} {item.year}</strong> · {item.title} · {item.status} · {item.progress}%</span>
+                          <button type="button" aria-label={`Delete roadmap ${item.title}`} onClick={async () => {
+                            const res = await fetch(`/api/admin/roadmap/${item.id}`, { method: 'DELETE', credentials: 'include' });
+                            if (res.ok) { notify('Roadmap item deleted'); loadCompanyForm(); refresh(); }
+                          }} className="cursor-pointer rounded-full border border-rose-500/30 bg-rose-500/10 p-1.5 text-rose-500">
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      ))}
+                      <button type="button" onClick={async () => {
+                        const title = window.prompt('Roadmap item title');
+                        if (!title) return;
+                        const res = await fetch('/api/admin/roadmap', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify({ title }) });
+                        if (res.ok) { notify('Roadmap item added'); loadCompanyForm(); refresh(); }
+                      }} className={`inline-flex cursor-pointer items-center gap-1 rounded-xl border px-4 py-2 text-xs font-semibold ${inputSurface}`}>
+                        <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add roadmap item
                       </button>
                     </div>
                   </div>

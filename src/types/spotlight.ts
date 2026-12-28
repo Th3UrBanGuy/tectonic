@@ -20,6 +20,7 @@ export interface SpotlightPost {
   summary: string;
   body: string;
   coverImageUrl?: string;
+  gallery?: string[];
   publishedDate: string;
   featured: boolean;
   embeds: SpotlightEmbed[];

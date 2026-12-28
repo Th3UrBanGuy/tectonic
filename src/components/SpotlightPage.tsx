@@ -98,7 +98,7 @@ export function SpotlightPage({
   );
 
   return (
-    <div className="min-h-screen bg-[var(--tc-bg)] pb-16 pt-10 text-[var(--tc-ink)] sm:pt-14">
+    <div className="min-h-screen bg-[var(--tc-bg)] pb-16 pt-28 text-[var(--tc-ink)] sm:pt-32">
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
         {/* Top Back Navigation */}
         <button

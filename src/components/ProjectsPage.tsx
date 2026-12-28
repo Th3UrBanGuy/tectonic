@@ -123,7 +123,7 @@ export function ProjectsPage({ onNavigateHome, onNavigateContact }: ProjectsPage
 
   return (
     <div className="min-h-screen bg-[var(--tc-bg)] text-[var(--tc-ink)]">
-      <div className="mx-auto w-full max-w-[1200px] px-4 pt-10 pb-4 sm:px-6 sm:pt-14">
+      <div className="mx-auto w-full max-w-[1200px] px-4 pt-28 pb-4 sm:px-6 sm:pt-32">
         <button
           type="button"
           onClick={() => onNavigateHome('#projects')}

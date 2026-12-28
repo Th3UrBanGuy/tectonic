@@ -2,6 +2,30 @@ import type { SpotlightPost } from '../types/spotlight';
 
 export const DEFAULT_SPOTLIGHT_POSTS: SpotlightPost[] = [
   {
+    id: 'spotlight-entity-csvc-it-partner',
+    slug: 'tectonic-official-it-partner-entity-csvc',
+    title: 'Alhamdulillah — Tectonic is now the Official IT Partner of Entity & CSVC',
+    category: 'Partnership',
+    summary:
+      'Trust earned, responsibility accepted. Tectonic is now the official IT & digital partner of Entity Veterinary Hospital, Entity Pet Care and CSVC, Chattogram.',
+    body: [
+      'Alhamdulillah. Tectonic has officially signed an agreement to serve as the IT Department partner of Entity Veterinary Hospital, Entity Pet Care and CSVC.',
+      'Both teams met in Chattogram to finalise the scope of IT support and digital systems for the coming months, and the agreement was formally signed and handed over on 27 December 2026.',
+      'As their official IT & digital partner, Tectonic will look after their IT support and digital systems — so their teams can focus on caring for animals while we take care of the technology behind it.',
+      'Thank you for trusting Tectonic. A new partnership begins.',
+    ].join('\n\n'),
+    coverImageUrl: '/spotlight/entity-slide-1.jpg',
+    gallery: [
+      '/spotlight/entity-slide-1.jpg',
+      '/spotlight/entity-slide-2.jpg',
+      '/spotlight/entity-slide-3.jpg',
+      '/spotlight/entity-slide-4.jpg',
+    ],
+    publishedDate: '2026-12-27',
+    featured: true,
+    embeds: [],
+  },
+  {
     id: 'spotlight-chakaria-tutor-media',
     slug: 'chakaria-tutor-media-digital-platform',
     title: 'চকরিয়া টিউটর মিডিয়াকে পূর্ণাঙ্গ ডিজিটাল প্ল্যাটফর্মে রূপ দেওয়ার উদ্যোগ',

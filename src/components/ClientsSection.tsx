@@ -148,7 +148,7 @@ function ClientLogoMark({
 }
 
 export function ClientsSection({ onNavigateContact }: ClientsSectionProps) {
-  const { projects, partners, industries, clientProfiles } = useSiteData();
+  const { projects, partners, industries, clientProfiles, clientsHidden } = useSiteData();
   const prefersReducedMotion = useReducedMotion();
 
   const [activeSector, setActiveSector] = useState<ClientSectorGroup>('All');
@@ -166,8 +166,8 @@ export function ClientsSection({ onNavigateContact }: ClientsSectionProps) {
   const closeSheetBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const clients = useMemo(
-    () => buildClientsFromProjects(projects, clientProfiles),
-    [projects, clientProfiles],
+    () => buildClientsFromProjects(projects, clientProfiles, clientsHidden),
+    [projects, clientProfiles, clientsHidden],
   );
 
   const projectImageById = useMemo(() => {

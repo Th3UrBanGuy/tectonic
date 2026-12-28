@@ -14,6 +14,7 @@ import {
   type AuthenticatedRequest,
 } from './auth.js';
 import { sanitizePlainText } from './security.js';
+import { getSecretSetting, getTectoAdminToken, setSecretSetting } from './secretSettings.js';
 import {
   checkLoginLock,
   clientIp,
@@ -220,6 +221,89 @@ async function upsertSiteSetting(key: string, value: string, type = 'json', desc
   }
 }
 
+
+// ─── Tecto ID Admin Token (Settings, rotatable by owner) ────────────────────
+
+adminRouter.get('/admin/tecto-token', requireAdminAuth, async (_req, res, next) => {
+  try {
+    const fromDb = await getSecretSetting('tecto_id_admin_token').catch(() => '');
+    const token = fromDb || process.env.TECTO_ID_ADMIN_TOKEN || '';
+    res.json({
+      ok: true,
+      configured: Boolean(token),
+      source: fromDb ? 'settings' : token ? 'environment' : 'none',
+      masked: token ? `${token.slice(0, 11)}…${token.slice(-4)}` : '',
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/admin/tecto-token', requireAdminAuth, async (req, res, next) => {
+  try {
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const token = typeof b.token === 'string' ? b.token.trim() : '';
+    if (token && token.length < 20) {
+      res.status(400).json({ ok: false, error: 'That does not look like a Tecto ID token.' });
+      return;
+    }
+    // Verify against Tecto ID before saving, so a wrong/expired token
+    // never replaces a working one.
+    let verifiedAs = '';
+    if (token) {
+      const issuer = (process.env.TECTO_ID_ISSUER || 'https://id.tect0nic.com').replace(/\/$/, '');
+      const check = await fetch(`${issuer}/api/v1/status`, {
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => null);
+      const json = check ? ((await check.json().catch(() => null)) as {
+        me?: { email?: string; scopes?: string[] };
+      } | null) : null;
+      if (!check?.ok || !json?.me) {
+        res.status(400).json({ ok: false, error: 'Tecto ID rejected this token. Nothing was saved.' });
+        return;
+      }
+      if (!json.me.scopes?.includes('admin')) {
+        res.status(400).json({
+          ok: false,
+          error: 'This token has no admin scope. Create one with admin scope in Tecto ID Developer panel.',
+        });
+        return;
+      }
+      verifiedAs = json.me.email || '';
+    }
+    await setSecretSetting(
+      'tecto_id_admin_token',
+      token,
+      'Tecto ID admin token for tectomail allotment sync (encrypted)',
+    );
+    res.json({ ok: true, configured: Boolean(token), verifiedAs });
+  } catch (err) {
+    next(err);
+  }
+});
+
+
+adminRouter.get('/admin/tecto-client-secret', requireAdminAuth, async (_req, res, next) => {
+  try {
+    const fromDb = await getSecretSetting('tecto_id_client_secret').catch(() => '');
+    const secret = fromDb || process.env.TECTO_ID_CLIENT_SECRET || '';
+    res.json({ ok: true, configured: Boolean(secret), source: fromDb ? 'settings' : secret ? 'environment' : 'none' });
+  } catch (err) { next(err); }
+});
+
+adminRouter.put('/admin/tecto-client-secret', requireAdminAuth, async (req, res, next) => {
+  try {
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const secret = typeof b.secret === 'string' ? b.secret.trim() : '';
+    if (secret && secret.length < 16) {
+      res.status(400).json({ ok: false, error: 'That does not look like a client secret.' });
+      return;
+    }
+    await setSecretSetting('tecto_id_client_secret', secret, 'Tecto ID OIDC client secret (encrypted)');
+    res.json({ ok: true, configured: Boolean(secret) });
+  } catch (err) { next(err); }
+});
+
 // ─── Auth Routes ─────────────────────────────────────────────────────────────
 
 adminRouter.get('/auth/me', (req: AuthenticatedRequest, res: Response) => {
@@ -330,6 +414,14 @@ adminRouter.get('/admin/overview', requireAdminAuth, async (_req, res, next) => 
       clientsProfiles = {};
     }
 
+    let clientsHidden: string[] = [];
+    try {
+      const parsed = settingsMap.clients_hidden ? JSON.parse(settingsMap.clients_hidden) : [];
+      if (Array.isArray(parsed)) clientsHidden = parsed.filter((x) => typeof x === 'string');
+    } catch {
+      clientsHidden = [];
+    }
+
     let wingsResources: Record<string, unknown> = {};
     try {
       if (settingsMap.wings_resources) wingsResources = JSON.parse(settingsMap.wings_resources);
@@ -404,6 +496,7 @@ adminRouter.get('/admin/overview', requireAdminAuth, async (_req, res, next) => 
         wingsResources,
         leadership: leadership.rows,
         clientsProfiles,
+        clientsHidden,
         contacts: contacts.rows,
         counts: countsRes.rows[0] || { partners_count: 6, industries_count: 8, users_count: 4 },
         hero: {
@@ -440,8 +533,12 @@ adminRouter.post('/admin/projects', requireAdminAuth, async (req, res, next) => 
       return;
     }
 
-    const maxSlugRes = await pool.query(`SELECT COUNT(*)::int AS cnt FROM public.projects`);
-    const nextSlug = sanitizePlainText(b.slug, 40) || String((maxSlugRes.rows[0]?.cnt || 0) + 1);
+    const maxSlugRes = await pool.query(
+      `SELECT COALESCE(MAX(NULLIF(regexp_replace(slug, '[^0-9]', '', 'g'), '')::int), 0) AS mx
+       FROM public.projects`,
+    );
+    const nextSlug =
+      sanitizePlainText(b.slug, 40) || String(Number(maxSlugRes.rows[0]?.mx || 0) + 1);
     const category = sanitizePlainText(b.category, 60) || 'Software';
     const clientName = sanitizePlainText(b.client_name, 120) || 'Tectonic Client';
     const challenge = sanitizePlainText(b.challenge_desc, 1500);
@@ -507,7 +604,17 @@ adminRouter.put('/admin/projects/:id', requireAdminAuth, async (req, res, next) 
     const approach = sanitizePlainText(b.approach_desc, 1500);
     const imageUrl = safeUrl(b.image_url, true) || null;
 
+    const existingMetricsRes = await pool.query(
+      `SELECT results_metrics FROM public.projects WHERE id = $1`,
+      [id],
+    );
+    const existingMetrics =
+      existingMetricsRes.rows[0]?.results_metrics &&
+      typeof existingMetricsRes.rows[0].results_metrics === 'object'
+        ? (existingMetricsRes.rows[0].results_metrics as Record<string, unknown>)
+        : {};
     const metricsObj = {
+      ...existingMetrics,
       liveUrl: safeUrl(b.liveUrl) || '',
       docsUrl: safeUrl(b.docsUrl) || '',
       repoUrl: safeUrl(b.repoUrl) || '',
@@ -586,12 +693,16 @@ adminRouter.put('/admin/clients', requireAdminAuth, async (req, res, next) => {
     for (const [key, val] of Object.entries(profiles)) {
       if (!val || typeof val !== 'object') continue;
       cleaned[key.trim().toLowerCase()] = {
+        name: sanitizePlainText(val.name, 120),
         location: sanitizePlainText(val.location, 100),
         engagementType: sanitizePlainText(val.engagementType, 120),
         companyOverview: sanitizePlainText(val.companyOverview, 1200),
         whatWeBuilt: sanitizePlainText(val.whatWeBuilt, 1200),
         logoUrl: safeUrl(val.logoUrl, true) || '',
         websiteUrl: safeUrl(val.websiteUrl) || '',
+        deliverables: Array.isArray(val.deliverables)
+          ? val.deliverables.map((x) => sanitizePlainText(x, 160)).filter(Boolean)
+          : [],
         customButtons: sanitizeCustomButtons(val.customButtons),
       };
     }
@@ -603,7 +714,17 @@ adminRouter.put('/admin/clients', requireAdminAuth, async (req, res, next) => {
       'Client company profiles & custom logos',
     );
 
-    res.json({ ok: true, clientsProfiles: cleaned });
+    const hidden = Array.isArray(b.hidden)
+      ? [...new Set(b.hidden.map((x) => sanitizePlainText(x, 120).toLowerCase()).filter(Boolean))]
+      : [];
+    await upsertSiteSetting(
+      'clients_hidden',
+      JSON.stringify(hidden),
+      'json',
+      'Clients removed from the public site by admin',
+    );
+
+    res.json({ ok: true, clientsProfiles: cleaned, clientsHidden: hidden });
   } catch (err) {
     next(err);
   }
@@ -686,6 +807,7 @@ adminRouter.put('/admin/wings/:id', requireAdminAuth, async (req, res, next) => 
     }
 
     wingsResMap[wingSlug] = {
+      logoUrl: safeUrl(resourcesInput.logoUrl, true) || '',
       websiteUrl: safeUrl(resourcesInput.websiteUrl) || '',
       docsUrl: safeUrl(resourcesInput.docsUrl) || '',
       fileUrl: safeUrl(resourcesInput.fileUrl, true) || '',
@@ -1187,6 +1309,106 @@ adminRouter.put('/admin/settings/custom-script', requireAdminAuth, async (req, r
   } catch (err) {
     next(err);
   }
+});
+
+
+// ─── Company & Contact content (fully admin-dynamic) ────────────────────────
+
+adminRouter.get('/admin/company', requireAdminAuth, async (_req, res, next) => {
+  try {
+    const settings = await pool.query(
+      `SELECT key, value FROM public.site_settings WHERE key IN ('company_content','contact_info')`,
+    );
+    const map: Record<string, unknown> = {};
+    for (const row of settings.rows) {
+      try { map[row.key] = JSON.parse(row.value); } catch { map[row.key] = {}; }
+    }
+    const missions = await pool
+      .query(`SELECT id, title, description, order_index FROM public.company_missions ORDER BY order_index ASC, id ASC`)
+      .catch(() => ({ rows: [] as unknown[] }));
+    const roadmap = await pool
+      .query(`SELECT id, quarter, year, title, description, progress, status FROM public.roadmap_items ORDER BY order_index ASC, id ASC`)
+      .catch(() => ({ rows: [] as unknown[] }));
+    res.json({ ok: true, company: map.company_content || {}, contact: map.contact_info || {}, missions: missions.rows, roadmap: roadmap.rows });
+  } catch (err) { next(err); }
+});
+
+adminRouter.put('/admin/company', requireAdminAuth, async (req, res, next) => {
+  try {
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, any>;
+    const cleanStats = Array.isArray(b.stats)
+      ? b.stats.map((x: any) => ({ label: sanitizePlainText(x?.label, 60), value: sanitizePlainText(x?.value, 60) })).filter((x: any) => x.label || x.value)
+      : [];
+    const achievements = Array.isArray(b.achievements)
+      ? b.achievements.map((x: any) => ({ title: sanitizePlainText(x?.title, 160), issuer: sanitizePlainText(x?.issuer, 160), year: sanitizePlainText(x?.year, 20) })).filter((x: any) => x.title)
+      : [];
+    const company = {
+      content: {
+        hero: {
+          badge: sanitizePlainText(b.eyebrow, 80),
+          title: { prefix: sanitizePlainText(b.headlinePrefix, 80), highlight: sanitizePlainText(b.headlineHighlight, 80) },
+          description: sanitizePlainText(b.lead, 600),
+        },
+        mission: { text1: sanitizePlainText(b.story, 1500), highlight: '', text2: '' },
+        stats: cleanStats,
+      },
+      achievements,
+    };
+    const contact = {
+      address: {
+        street: sanitizePlainText(b.city, 120),
+        sector: sanitizePlainText(b.country, 80),
+        coordinates: sanitizePlainText(b.coordinates, 80),
+      },
+      contact: { email: sanitizePlainText(b.email, 160), phone: sanitizePlainText(b.phone, 40) },
+      socials: {
+        facebook: safeUrl(b.facebook) || '',
+        linkedin: safeUrl(b.linkedin) || '',
+        whatsapp: safeUrl(b.whatsapp) || '',
+      },
+    };
+    await upsertSiteSetting('company_content', JSON.stringify(company), 'json', 'Company page content');
+    await upsertSiteSetting('contact_info', JSON.stringify(contact), 'json', 'Contact details & socials');
+
+    if (Array.isArray(b.missions)) {
+      await pool.query(`DELETE FROM public.company_missions`).catch(() => {});
+      let i = 0;
+      for (const m of b.missions) {
+        const title = sanitizePlainText(m?.title, 160);
+        if (!title) continue;
+        await pool.query(
+          `INSERT INTO public.company_missions (title, description, order_index) VALUES ($1,$2,$3)`,
+          [title, sanitizePlainText(m?.description, 600), i++],
+        ).catch(() => {});
+      }
+    }
+    res.json({ ok: true });
+  } catch (err) { next(err); }
+});
+
+adminRouter.post('/admin/roadmap', requireAdminAuth, async (req, res, next) => {
+  try {
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const title = sanitizePlainText(b.title, 120);
+    if (!title) { res.status(400).json({ ok: false, error: 'Title required.' }); return; }
+    const inserted = await pool.query(
+      `INSERT INTO public.roadmap_items (quarter, year, title, description, progress, status, order_index)
+       VALUES ($1,$2,$3,$4,$5,$6, COALESCE((SELECT MAX(order_index) FROM public.roadmap_items),-1)+1) RETURNING *`,
+      [sanitizePlainText(b.quarter, 40) || 'Q1', Number(b.year) || 2026, title,
+       sanitizePlainText(b.description, 500), Math.max(0, Math.min(100, Number(b.progress) || 0)),
+       sanitizePlainText(b.status, 40) || 'SCHEDULED'],
+    );
+    res.status(201).json({ ok: true, item: inserted.rows[0] });
+  } catch (err) { next(err); }
+});
+
+adminRouter.delete('/admin/roadmap/:id', requireAdminAuth, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const del = await pool.query(`DELETE FROM public.roadmap_items WHERE id = $1 RETURNING id`, [id]);
+    if (!del.rows.length) { res.status(404).json({ ok: false, error: 'Roadmap item not found.' }); return; }
+    res.json({ ok: true, deletedId: id });
+  } catch (err) { next(err); }
 });
 
 adminRouter.put('/admin/roadmap/:id', requireAdminAuth, async (req, res, next) => {
@@ -1705,6 +1927,16 @@ function cleanTrackingParams(rawUrl: string): string {
   }
 }
 
+function sanitizeSpotlightGallery(input: unknown): string[] {
+  if (!Array.isArray(input)) return [];
+  const out: string[] = [];
+  for (const item of input.slice(0, 12)) {
+    const url = safeUrl(item, true);
+    if (url) out.push(url);
+  }
+  return out;
+}
+
 function sanitizeSpotlightEmbeds(input: unknown): Record<string, unknown>[] {
   if (!Array.isArray(input)) return [];
   const out: Record<string, unknown>[] = [];
@@ -1753,7 +1985,7 @@ adminRouter.get('/admin/spotlight', requireAdminAuth, async (_req, res, next) =>
   try {
     await ensureSpotlightTable();
     const result = await pool.query(
-      `SELECT id, slug, title, category, summary, body, cover_image_url, published_date, featured, embeds, updated_at
+      `SELECT id, slug, title, category, summary, body, cover_image_url, published_date, featured, embeds, gallery, updated_at
        FROM public.spotlight_posts
        ORDER BY featured DESC, published_date DESC, id DESC`,
     );
@@ -1791,9 +2023,9 @@ adminRouter.post('/admin/spotlight', requireAdminAuth, async (req, res, next) =>
 
     const inserted = await pool.query(
       `INSERT INTO public.spotlight_posts
-        (slug, title, category, summary, body, cover_image_url, published_date, featured, embeds, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, NOW())
-       RETURNING id, slug, title, category, summary, body, cover_image_url, published_date, featured, embeds, updated_at`,
+        (slug, title, category, summary, body, cover_image_url, published_date, featured, embeds, gallery, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, NOW())
+       RETURNING id, slug, title, category, summary, body, cover_image_url, published_date, featured, embeds, gallery, updated_at`,
       [
         slug,
         title,
@@ -1804,6 +2036,7 @@ adminRouter.post('/admin/spotlight', requireAdminAuth, async (req, res, next) =>
         publishedDate,
         featured,
         JSON.stringify(embeds),
+        JSON.stringify(sanitizeSpotlightGallery(b.gallery)),
       ],
     );
 
@@ -1854,9 +2087,10 @@ adminRouter.put('/admin/spotlight/:id', requireAdminAuth, async (req, res, next)
            published_date = $6,
            featured = $7,
            embeds = $8::jsonb,
+           gallery = $9::jsonb,
            updated_at = NOW()
-       WHERE id = $9
-       RETURNING id, slug, title, category, summary, body, cover_image_url, published_date, featured, embeds, updated_at`,
+       WHERE id = $10
+       RETURNING id, slug, title, category, summary, body, cover_image_url, published_date, featured, embeds, gallery, updated_at`,
       [
         title,
         category,
@@ -1866,6 +2100,7 @@ adminRouter.put('/admin/spotlight/:id', requireAdminAuth, async (req, res, next)
         publishedDate,
         featured,
         JSON.stringify(embeds),
+        JSON.stringify(sanitizeSpotlightGallery(b.gallery)),
         id,
       ],
     );
