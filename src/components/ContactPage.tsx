@@ -35,13 +35,13 @@ interface ContactPageProps {
 
 const WING_SCOPES: Record<ContactWingTarget, string[]> = {
   CODEX: ['SaaS & Cloud Architecture', 'Custom ERP Solutions', 'Cloud Migration'],
-  'Robo Avengers': ['Autonomous Drones & IoT', 'Industrial Automation', 'Smart Manufacturing'],
+  'Logic Lab': ['Autonomous Drones & IoT', 'Industrial Automation', 'Smart Manufacturing'],
   'General Inquiry': ['Multi-Wing Partnership', 'Technical Advisory', 'Press & Events'],
 };
 
 const WING_OPTIONS: { id: ContactWingTarget; subtitle: string }[] = [
   { id: 'CODEX', subtitle: 'Software & Cloud' },
-  { id: 'Robo Avengers', subtitle: 'IoT & Robotics' },
+  { id: 'Logic Lab', subtitle: 'IoT & Robotics' },
   { id: 'General Inquiry', subtitle: 'Executive Desk' },
 ];
 

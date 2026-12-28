@@ -479,10 +479,6 @@ export default function App() {
                   <div className="mx-auto flex max-w-[1200px] flex-col items-start justify-between gap-4 px-4 text-xs text-[var(--tc-muted)] sm:flex-row sm:items-center sm:px-6">
                     <div className="flex flex-wrap items-center gap-3">
                       <TectonicBrandLogo variant="footer" />
-                      <span aria-hidden="true" className="opacity-35">
-                        ·
-                      </span>
-                      <span>Powered by CODEX &amp; Robo Avengers.</span>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px] sm:gap-5">

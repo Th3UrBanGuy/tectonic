@@ -65,7 +65,7 @@ const FALLBACK_TRACKS: Record<string, string[]> = {
     'Cloud DevOps & SaaS',
     'UI/UX & Product Interfaces',
   ],
-  'Robo Avengers': [
+  'Logic Lab': [
     'Embedded IoT & Firmware',
     'Autonomous Robotics & ROS',
     'Computer Vision & Edge AI',
@@ -287,7 +287,7 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
 
   const wingOptions = useMemo(() => {
     const dbWings = wings.map((w) => w.name).filter((n) => n && n.toLowerCase() !== 'tect0nic');
-    return ['Tect0nic', ...(dbWings.length > 0 ? dbWings : ['CODEX', 'Robo Avengers'])];
+    return ['Tect0nic', ...(dbWings.length > 0 ? dbWings : ['CODEX', 'Logic Lab'])];
   }, [wings]);
 
   const [form, setForm] = useState({

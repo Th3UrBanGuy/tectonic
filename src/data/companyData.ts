@@ -37,9 +37,9 @@ export const COMPANY_ABOUT = {
   eyebrow: 'About Tect0nic · Dual-Wing Engineering Collective',
   headline: 'Software precision meets intelligent robotics.',
   lead:
-    'Tect0nic operates as a multidisciplinary software and robotics engineering collective headquartered around two specialized autonomous wings: CODEX and Robo Avengers.',
+    'Tect0nic operates as a multidisciplinary software and robotics engineering collective headquartered around two specialized autonomous wings: CODEX and Logic Lab.',
   story:
-    'Founded by four engineers and builders, Tect0nic bridges enterprise cloud architecture with physical IoT automation. Whether shipping custom ERP & SaaS platforms under CODEX or prototyping autonomous drones and smart manufacturing systems under Robo Avengers, every system is engineered to perform reliably outside the lab.',
+    'Founded by four engineers and builders, Tect0nic bridges enterprise cloud architecture with physical IoT automation. Whether shipping custom ERP & SaaS platforms under CODEX or prototyping autonomous drones and smart manufacturing systems under Logic Lab, every system is engineered to perform reliably outside the lab.',
   stats: [
     { label: 'Founded', value: '2025' },
     { label: 'Active Wings', value: '02' },
@@ -57,7 +57,7 @@ export const COMPANY_PILLARS: CompanyPillar[] = [
   },
   {
     index: '02',
-    title: 'IoT & Applied Robotics (Robo Avengers)',
+    title: 'IoT & Applied Robotics (Logic Lab)',
     description:
       'ROS, C++, Computer Vision, and embedded IoT automation spanning autonomous drones, smart assistive hardware, and industrial robotics.',
   },
@@ -77,7 +77,7 @@ export const COMPANY_MEMBERS: CompanyMember[] = [
     quote: '“Vision, decision, leadership”',
     roleColor: '#38BDF8',
     wingFocus: 'Executive Direction · Tect0nic',
-    bio: 'Leads strategic direction, institutional partnerships, and long-horizon roadmap alignment across both CODEX and Robo Avengers.',
+    bio: 'Leads strategic direction, institutional partnerships, and long-horizon roadmap alignment across both CODEX and Logic Lab.',
     portraitCrop: { x: 24, y: 14, width: 390, height: 386 },
   },
   {
@@ -86,7 +86,7 @@ export const COMPANY_MEMBERS: CompanyMember[] = [
     role: 'CO-FOUNDER & COO',
     quote: '“Operations, management, execution”',
     roleColor: '#A78BFA',
-    wingFocus: 'Delivery Operations · CODEX & Robo Avengers',
+    wingFocus: 'Delivery Operations · CODEX & Logic Lab',
     bio: 'Oversees engineering delivery cadence, cross-wing sprint execution, and operational readiness from prototype to deployment.',
     portraitCrop: { x: 482, y: 14, width: 390, height: 386 },
   },

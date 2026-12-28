@@ -4,10 +4,10 @@ import { COMPANY_MEMBERS } from '../data/companyData.ts';
 import { TECTONIC_WINGS } from '../data/wingsData.ts';
 import { computeFloatingLogoMotion, stepWingIndex } from './wingGeometry.ts';
 
-test('wings data holds CODEX and Robo Avengers with timeline, capabilities, and stack', () => {
+test('wings data holds CODEX and Logic Lab with timeline, capabilities, and stack', () => {
   assert.equal(TECTONIC_WINGS.length, 2);
   assert.equal(TECTONIC_WINGS[0].name, 'CODEX');
-  assert.equal(TECTONIC_WINGS[1].name, 'Robo Avengers');
+  assert.equal(TECTONIC_WINGS[1].name, 'Logic Lab');
   assert.ok(TECTONIC_WINGS[0].timeline.length === 2);
   assert.ok(TECTONIC_WINGS[1].timeline.length === 4);
   assert.equal(COMPANY_MEMBERS.length, 4);

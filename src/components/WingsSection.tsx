@@ -35,7 +35,7 @@ function WingLogoEmblem({
   const softInk = inverted ? 'rgba(248,247,244,0.34)' : 'var(--tc-border)';
 
   if (variant === 'robo') {
-    // Robo Avengers: Sleek aerodynamic rotor-wing geometric mark
+    // Logic Lab: Sleek aerodynamic rotor-wing geometric mark
     return (
       <svg
         viewBox="0 0 220 220"
