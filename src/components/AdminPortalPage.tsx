@@ -329,6 +329,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
     { id: number; quarter: string; year: number; title: string; description: string; progress: number; status: string }[]
   >([]);
   const [tectoTokenInput, setTectoTokenInput] = useState('');
+  const [tectoSecretInput, setTectoSecretInput] = useState('');
   const [tectoTokenStatus, setTectoTokenStatus] = useState<{
     configured: boolean;
     source: string;
@@ -5022,6 +5023,42 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                           className={`inline-flex min-h-[42px] cursor-pointer items-center rounded-xl border px-4 py-2 text-xs font-semibold ${inputSurface}`}
                         >
                           Check status
+                        </button>
+                      </div>
+                      <p className={`text-xs ${portalDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                        Continue with Tecto ID client secret — stored encrypted, used only
+                        server-side for the login handshake.
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <input
+                          type="password"
+                          value={tectoSecretInput}
+                          onChange={(e) => setTectoSecretInput(e.target.value)}
+                          placeholder="Paste Tecto ID client secret"
+                          aria-label="Tecto ID client secret"
+                          autoComplete="off"
+                          className={`min-w-[260px] flex-1 rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`}
+                        />
+                        <button
+                          type="button"
+                          disabled={saving || !tectoSecretInput.trim()}
+                          onClick={async () => {
+                            const res = await fetch('/api/admin/tecto-client-secret', {
+                              method: 'PUT',
+                              headers: { 'Content-Type': 'application/json' },
+                              credentials: 'include',
+                              body: JSON.stringify({ secret: tectoSecretInput.trim() }),
+                            });
+                            const json = await res.json().catch(() => null);
+                            if (res.ok && json?.ok) {
+                              setTectoSecretInput('');
+                              notify('Tecto ID client secret saved');
+                            } else notify(json?.error || 'Failed to save client secret');
+                          }}
+                          className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white disabled:opacity-50 dark:bg-teal-500 dark:text-[#070B12]"
+                        >
+                          <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Save Client Secret</span>
                         </button>
                       </div>
                     </div>

@@ -282,6 +282,28 @@ adminRouter.put('/admin/tecto-token', requireAdminAuth, async (req, res, next) =
   }
 });
 
+
+adminRouter.get('/admin/tecto-client-secret', requireAdminAuth, async (_req, res, next) => {
+  try {
+    const fromDb = await getSecretSetting('tecto_id_client_secret').catch(() => '');
+    const secret = fromDb || process.env.TECTO_ID_CLIENT_SECRET || '';
+    res.json({ ok: true, configured: Boolean(secret), source: fromDb ? 'settings' : secret ? 'environment' : 'none' });
+  } catch (err) { next(err); }
+});
+
+adminRouter.put('/admin/tecto-client-secret', requireAdminAuth, async (req, res, next) => {
+  try {
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const secret = typeof b.secret === 'string' ? b.secret.trim() : '';
+    if (secret && secret.length < 16) {
+      res.status(400).json({ ok: false, error: 'That does not look like a client secret.' });
+      return;
+    }
+    await setSecretSetting('tecto_id_client_secret', secret, 'Tecto ID OIDC client secret (encrypted)');
+    res.json({ ok: true, configured: Boolean(secret) });
+  } catch (err) { next(err); }
+});
+
 // ─── Auth Routes ─────────────────────────────────────────────────────────────
 
 adminRouter.get('/auth/me', (req: AuthenticatedRequest, res: Response) => {

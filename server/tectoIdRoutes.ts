@@ -30,8 +30,10 @@ const ALLOWED_HOSTS = new Set([
   'localhost:3137',
 ]);
 
-function clientSecret(): string {
-  return process.env.TECTO_ID_CLIENT_SECRET || '';
+async function clientSecret(): Promise<string> {
+  const { getSecretSetting } = await import('./secretSettings.js');
+  const fromDb = await getSecretSetting('tecto_id_client_secret').catch(() => '');
+  return fromDb || process.env.TECTO_ID_CLIENT_SECRET || '';
 }
 
 function requestOrigin(req: Request): string | null {
@@ -137,7 +139,7 @@ function safeNext(next: unknown): string {
 
 tectoIdRouter.get('/auth/tecto/login', async (req: Request, res: Response) => {
   const origin = requestOrigin(req);
-  if (!origin || !clientSecret()) {
+  if (!origin || !(await clientSecret())) {
     res.redirect('/login?error=tecto-not-configured');
     return;
   }
@@ -185,7 +187,7 @@ tectoIdRouter.get('/auth/tecto/callback', async (req: Request, res: Response) =>
     res.redirect(`/login?error=${code}`);
   };
   const origin = requestOrigin(req);
-  if (!origin || !clientSecret()) return fail('tecto-not-configured');
+  if (!origin || !(await clientSecret())) return fail('tecto-not-configured');
   if (typeof req.query.error === 'string') {
     return fail(req.query.error === 'access_denied' ? 'tecto-denied' : 'tecto-failed');
   }
@@ -205,7 +207,7 @@ tectoIdRouter.get('/auth/tecto/callback', async (req: Request, res: Response) =>
         redirect_uri: `${origin}/api/auth/tecto/callback`,
         code_verifier: String(pending.verifier),
         client_id: CLIENT_ID,
-        client_secret: clientSecret(),
+        client_secret: await clientSecret(),
       }),
     });
     const tokens = (await tokenRes.json().catch(() => ({}))) as {
