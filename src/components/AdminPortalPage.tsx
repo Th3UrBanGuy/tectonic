@@ -549,9 +549,15 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
         if (json.authenticated && json.user) {
           if (window.location.pathname === '/login') {
             const next = new URLSearchParams(window.location.search).get('next');
-            const fallback = json.user.role === 'intern' ? '/intern' : '/login';
-            window.location.assign(next && next.startsWith('/') ? next : fallback);
-            return;
+            if (next && next.startsWith('/') && next !== '/login') {
+              window.location.assign(next);
+              return;
+            }
+            if (json.user.role === 'intern') {
+              window.location.assign('/intern');
+              return;
+            }
+            // Admin already on /login: the portal lives here, stay put.
           }
           setUser(json.user);
           await loadAdminOverview();
@@ -615,9 +621,15 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
       setPassword('');
       if (window.location.pathname === '/login') {
         const next = new URLSearchParams(window.location.search).get('next');
-        const fallback = json.user.role === 'intern' ? '/intern' : '/login';
-        window.location.assign(next && next.startsWith('/') ? next : fallback);
-        return;
+        if (next && next.startsWith('/') && next !== '/login') {
+          window.location.assign(next);
+          return;
+        }
+        if (json.user.role === 'intern') {
+          window.location.assign('/intern');
+          return;
+        }
+        // Admin: portal is this page, no redirect (avoids reload loop).
       }
       setUser(json.user);
       if (json.user?.role !== 'intern') {
