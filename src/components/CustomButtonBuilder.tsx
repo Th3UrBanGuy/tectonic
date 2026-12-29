@@ -1,5 +1,6 @@
 import { Plus, Trash2, Upload } from 'lucide-react';
 import type { CustomButtonActionType, CustomButtonSpec } from '../types/customButton';
+import { uploadHostedFile } from '../utils/imageUpload';
 
 interface CustomButtonBuilderProps {
   buttons: CustomButtonSpec[];
@@ -18,15 +19,7 @@ const ACTION_OPTIONS: { value: CustomButtonActionType; label: string; placeholde
 ];
 
 async function readSmallFile(file: File): Promise<string> {
-  if (file.size > 1_500_000) {
-    throw new Error('File must be under 1.5 MB');
-  }
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(new Error('Failed to read file'));
-    reader.readAsDataURL(file);
-  });
+  return uploadHostedFile(file, { endpoint: '/api/admin/upload' });
 }
 
 export function CustomButtonBuilder({

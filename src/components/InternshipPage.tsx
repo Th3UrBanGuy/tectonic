@@ -21,6 +21,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useSiteData } from '../context/SiteDataContext';
+import { processImageToDataUrl, uploadHostedFile } from '../utils/imageUpload';
 import { TectonicBrandLogo } from './TectonicBrandLogo';
 import { TectonicInlineLoader } from './TectonicPreloader';
 
@@ -408,52 +409,33 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
     }));
   };
 
-  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 1_500_000) {
-      setError('Attached file must be under 1.5 MB.');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
+    try {
+      // Images compress small; documents up to 15 MB chunk to hosting.
+      const url = await uploadHostedFile(file, { endpoint: '/api/public/upload' });
       setError(null);
-      setForm((prev) => ({
-        ...prev,
-        attachmentUrl: String(reader.result || ''),
-        attachmentName: file.name,
-      }));
-    };
-    reader.readAsDataURL(file);
+      setForm((prev) => ({ ...prev, attachmentUrl: url, attachmentName: file.name }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'File upload failed.');
+    }
   };
 
-  const handlePhotoChange = (e: ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) {
       setError('Photo must be an image file (JPG, PNG or WebP).');
       return;
     }
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      const max = 512;
-      const scale = Math.min(1, max / Math.max(img.width, img.height));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(img.width * scale));
-      canvas.height = Math.max(1, Math.round(img.height * scale));
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    try {
+      const dataUrl = await processImageToDataUrl(file, 512);
       setError(null);
-      setForm((prev) => ({ ...prev, photoUrl: canvas.toDataURL('image/jpeg', 0.85) }));
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
+      setForm((prev) => ({ ...prev, photoUrl: dataUrl }));
+    } catch {
       setError('Could not read that photo file.');
-    };
-    img.src = url;
+    }
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -969,7 +951,7 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
 
               <div>
                 <div className="mb-1 text-xs font-semibold">
-                  Attach CV / Resume / Project File (PDF, DOCX, PNG — Max 1.5 MB)
+                  Attach CV / Resume / Project File (PDF, DOCX, PNG — up to 15 MB)
                 </div>
                 <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-[var(--tectonic-border)] bg-[var(--tectonic-bg)] px-4 py-3 text-xs transition-colors hover:border-[var(--tectonic-ink)]">
                   <span className="flex items-center gap-2">

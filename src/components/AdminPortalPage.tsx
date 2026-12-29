@@ -83,7 +83,7 @@ import {
   sanitizeTestimonials,
 } from '../data/siteContentData';
 import { TILE_ICONS } from './HangingTiles';
-import { uploadImageFile } from '../utils/imageUpload';
+import { uploadHostedFile, uploadImageFile } from '../utils/imageUpload';
 import { THEME_PRESETS, type ThemeCornerStyle } from '../utils/themeSystem';
 import {
   isBiometricSupported,
@@ -175,15 +175,8 @@ interface RawContactRow {
 }
 
 async function readFileAsDataUrl(file: File): Promise<string> {
-  if (file.size > 1_500_000) {
-    throw new Error('File must be under 1.5 MB for serverless storage.');
-  }
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(new Error('Failed to read file.'));
-    reader.readAsDataURL(file);
-  });
+  // Process + host: images compress small, documents chunk to Urban Cloud.
+  return uploadHostedFile(file, { endpoint: '/api/admin/upload' });
 }
 
 function ImageUploadField({
@@ -1111,7 +1104,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
     if (!file) return;
     const applyLogo = (dataUrl: string) => {
       if (dataUrl.length > 260_000) {
-        notify('Logo is too large — use a smaller transparent PNG/WebP/SVG');
+        notify('Logo could not be processed — use a transparent PNG/WebP/SVG');
         return;
       }
       setTilesForm((prev) => ({
@@ -1200,7 +1193,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
     if (!file) return;
     const applyLogo = (dataUrl: string) => {
       if (dataUrl.length > 260_000) {
-        notify('Logo is too large — use a smaller transparent PNG/WebP/SVG');
+        notify('Logo could not be processed — use a transparent PNG/WebP/SVG');
         return;
       }
       setPartnersForm((prev) =>
@@ -2602,7 +2595,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                             </div>
                             <div className="font-mono text-[10.5px] text-slate-400">
                               {projForm.architectureFileName ||
-                                'No file attached (PDF, PNG, SVG, MD <= 1.5MB)'}
+                                'No file attached (PDF, PNG, SVG, MD — up to 15 MB, hosted automatically)'}
                             </div>
                           </div>
                           <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-300 px-3.5 py-1.5 font-mono text-[11px] font-semibold dark:border-white/15">
