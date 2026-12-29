@@ -1,5 +1,6 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { motion } from 'motion/react';
+import { uploadHostedFile } from '../utils/imageUpload';
 import {
   ArrowUpRight,
   Award,
@@ -324,17 +325,8 @@ export function InternWorkspace({
     })();
   }, []);
 
-  const readFileAsDataUrl = (file: File, maxBytes = 1_500_000): Promise<string> =>
-    new Promise((resolve, reject) => {
-      if (file.size > maxBytes) {
-        reject(new Error(`File must be under ${(maxBytes / 1_000_000).toFixed(1)} MB.`));
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result || ''));
-      reader.onerror = () => reject(new Error('Failed to read file.'));
-      reader.readAsDataURL(file);
-    });
+  const readFileAsDataUrl = (file: File): Promise<string> =>
+    uploadHostedFile(file, { endpoint: '/api/intern/upload', maxSide: 1200 });
 
   const persistProfile = async (
     overrides?: {
@@ -420,12 +412,12 @@ export function InternWorkspace({
     setAnalyzing(true);
     setMsg(null);
     try {
-      const dataUrl = await readFileAsDataUrl(file, 1_500_000);
+      const fileUrl = await readFileAsDataUrl(file);
       const res = await fetch('/api/intern/analyze-cv', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ fileDataUrl: dataUrl, fileName: file.name }),
+        body: JSON.stringify({ fileUrl, fileName: file.name }),
       });
       const json = await res.json();
       if (res.ok && json.ok && json.profile) {
@@ -1600,7 +1592,7 @@ export function InternWorkspace({
                         <div className="mb-1 text-xs font-semibold">Profile Photo</div>
                         <label className="inline-flex min-h-[38px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 px-3 py-2 text-xs font-semibold dark:border-white/20">
                           <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Upload Photo (&le; 1.5 MB)</span>
+                          <span>Upload Photo (auto-compressed)</span>
                           <input
                             type="file"
                             accept="image/*"
@@ -1609,7 +1601,7 @@ export function InternWorkspace({
                               const file = e.target.files?.[0];
                               if (!file) return;
                               try {
-                                const url = await readFileAsDataUrl(file, 1_500_000);
+                                const url = await readFileAsDataUrl(file);
                                 setAvatarUrl(url);
                                 setMsg({ type: 'ok', text: 'Photo ready — click Save Changes.' });
                               } catch (err) {
@@ -1723,7 +1715,7 @@ export function InternWorkspace({
                             const file = e.target.files?.[0];
                             if (!file) return;
                             try {
-                              const url = await readFileAsDataUrl(file, 1_500_000);
+                              const url = await readFileAsDataUrl(file);
                               setNewItem((p) => ({ ...p, image_url: url }));
                             } catch (err) {
                               setMsg({
@@ -1927,7 +1919,7 @@ export function InternWorkspace({
                       <div className="flex flex-col justify-end">
                         <label className="inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 px-3 py-2 text-xs font-semibold dark:border-white/20">
                           <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Upload New Photo (&le; 1.5 MB)</span>
+                          <span>Upload New Photo (auto-compressed)</span>
                           <input
                             type="file"
                             accept="image/*"
@@ -1936,7 +1928,7 @@ export function InternWorkspace({
                               const file = e.target.files?.[0];
                               if (!file) return;
                               try {
-                                const url = await readFileAsDataUrl(file, 1_500_000);
+                                const url = await readFileAsDataUrl(file);
                                 setAvatarUrl(url);
                                 setMsg({ type: 'ok', text: 'Photo ready — click Save Settings.' });
                               } catch (err) {

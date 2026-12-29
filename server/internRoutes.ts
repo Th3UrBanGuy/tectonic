@@ -16,6 +16,9 @@ import {
 import { sanitizePlainText } from './security.js';
 import { checkLoginLock, clientIp, recordLoginAttempt } from './loginGuard.js';
 import { analyzeCvWithGemini } from './cvAnalyzer.js';
+import { makeUploadChunkHandler, makeUploadHandler } from './uploadHandler.js';
+import { PUBLIC_UPLOAD_ALLOWED_TYPES } from '../src/utils/imageUploadCore.js';
+import { contactRateLimiter } from './security.js';
 import { invalidateBootstrapCache, warmBootstrapCache } from './bootstrapCache.js';
 
 export const internRouter = Router();
@@ -250,7 +253,7 @@ async function getTracksByWing(): Promise<Record<string, string[]>> {
 function safeUrl(input: unknown, allowDataUrl = false): string {
   if (typeof input !== 'string') return '';
   const t = input.trim();
-  if (t.startsWith('https://') || t.startsWith('http://')) return t.slice(0, 1000);
+  if (t.startsWith('https://') || t.startsWith('http://') || t.startsWith('/api/media/')) return t.slice(0, 1000);
   if (allowDataUrl && t.startsWith('data:') && t.length <= 2_100_000) return t;
   return '';
 }
@@ -259,6 +262,9 @@ function safeUrl(input: unknown, allowDataUrl = false): string {
 function safePhotoUrl(input: unknown): string {
   if (typeof input !== 'string') return '';
   const t = input.trim();
+  if (t.startsWith('https://') || t.startsWith('http://') || t.startsWith('/api/media/')) {
+    return t.slice(0, 1000);
+  }
   if (t.length > 700_000) return '';
   return /^data:image\/(jpeg|png|webp);base64,/.test(t) ? t : '';
 }
@@ -1247,6 +1253,31 @@ internRouter.put('/intern/me', async (req: AuthenticatedRequest, res: Response, 
   }
 });
 
+// Hosted uploads: images are processed small in the browser; documents up
+// to 15MB arrive chunked (serverless body limit) and land on Urban Cloud
+// or the local media store. Intern surface needs an intern session; the
+// public surface (internship CV attach) is rate-limited + type-allowlisted.
+const internUploadSurface = {
+  ownerKey: (req: AuthenticatedRequest) => {
+    const cookies = parseCookieHeader(req.headers.cookie);
+    const session = verifySessionToken(cookies[SESSION_COOKIE_NAME]);
+    return `intern:${session?.uid ?? 'anon'}`;
+  },
+};
+const requireInternUpload = (req: AuthenticatedRequest, res: Response, next: () => void) => {
+  if (!getInternSession(req, res)) return;
+  next();
+};
+internRouter.post('/intern/upload', requireInternUpload, makeUploadHandler(internUploadSurface));
+internRouter.post('/intern/upload/chunk', requireInternUpload, makeUploadChunkHandler(internUploadSurface));
+
+const publicUploadSurface = {
+  ownerKey: (req: { ip?: string }) => `public:${req.ip || 'unknown'}`,
+  allowedTypes: PUBLIC_UPLOAD_ALLOWED_TYPES,
+};
+internRouter.post('/public/upload', contactRateLimiter, makeUploadHandler(publicUploadSurface));
+internRouter.post('/public/upload/chunk', contactRateLimiter, makeUploadChunkHandler(publicUploadSurface));
+
 internRouter.post('/intern/analyze-cv', async (req: AuthenticatedRequest, res: Response, next) => {
   try {
     await ensureInternTables();
@@ -1256,6 +1287,33 @@ internRouter.post('/intern/analyze-cv', async (req: AuthenticatedRequest, res: R
     const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
     let fileDataUrl = safeUrl(b.fileDataUrl, true);
     let fileName = sanitizePlainText(b.fileName, 140) || 'cv.pdf';
+    // Large CVs are hosted first (chunked upload) and analyzed by URL:
+    // fetch only from our own media store or Urban Cloud, never arbitrary.
+    const fileUrl = safeUrl(b.fileUrl);
+    if (!fileDataUrl && fileUrl) {
+      const mediaMatch = /^\/api\/media\/([a-f0-9]{64})$/.exec(fileUrl);
+      const cloudMatch = /^https?:\/\/osama\.totalh\.net\/files\//.test(fileUrl);
+      if (mediaMatch) {
+        const { fetchMedia } = await import('./mediaStore.js');
+        const media = await fetchMedia(mediaMatch[1]);
+        if (media) {
+          fileDataUrl = `data:${media.contentType};base64,${media.bytes.toString('base64')}`;
+        }
+      } else if (cloudMatch) {
+        const fetched = await fetch(fileUrl).catch(() => null);
+        if (fetched?.ok) {
+          const buf = Buffer.from(await fetched.arrayBuffer());
+          if (buf.length <= 15 * 1024 * 1024) {
+            const mime = fetched.headers.get('content-type') || 'application/pdf';
+            fileDataUrl = `data:${mime};base64,${buf.toString('base64')}`;
+          }
+        }
+      }
+      if (fileDataUrl) {
+        // Store the hosted URL on the profile, not the bulky data URL.
+        (b as Record<string, unknown>).__hostedCvUrl = fileUrl;
+      }
+    }
 
     if (!fileDataUrl) {
       const existing = await pool.query(
@@ -1293,7 +1351,7 @@ internRouter.post('/intern/analyze-cv', async (req: AuthenticatedRequest, res: R
        WHERE id = $1`,
       [
         session.uid,
-        fileDataUrl,
+        (b as Record<string, unknown>).__hostedCvUrl || fileDataUrl,
         fileName,
         parsed.bio,
         JSON.stringify(parsed.skills),

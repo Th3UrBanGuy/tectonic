@@ -16,6 +16,7 @@ import {
 import { sanitizePlainText } from './security.js';
 import { getSecretSetting, getTectoAdminToken, getUrbanCloudPin, setSecretSetting } from './secretSettings.js';
 import { uploadToUrbanCloud, verifyUrbanCloudPin, invalidateUrbanCloudAuth } from './urbanCloud.js';
+import { makeUploadChunkHandler, makeUploadHandler } from './uploadHandler.js';
 import { persistMedia } from './mediaStore.js';
 import { storeUploadedImage, validateUploadDataUrl } from '../src/utils/imageUploadCore.js';
 import {
@@ -340,25 +341,16 @@ adminRouter.put('/admin/urban-cloud-pin', requireAdminAuth, async (req, res, nex
   } catch (err) { next(err); }
 });
 
-adminRouter.post('/admin/upload', requireAdminAuth, async (req, res, next) => {
-  try {
-    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
-    const validation = validateUploadDataUrl(b.dataUrl);
-    if (!validation.ok) {
-      res.status(validation.status).json({ ok: false, error: validation.error });
-      return;
-    }
-    const outcome = await storeUploadedImage(validation.media, validation.ext, {
-      getPin: getUrbanCloudPin,
-      uploadToCloud: (pin, buffer, filename, mime) => uploadToUrbanCloud(pin, buffer, filename, mime),
-      persistFallback: async (media) => {
-        await persistMedia([media]);
-        return `/api/media/${media.hash}`;
-      },
-    });
-    res.json({ ok: true, url: outcome.url, hosted: outcome.hosted, size: outcome.size });
-  } catch (err) { next(err); }
-});
+adminRouter.post(
+  '/admin/upload',
+  requireAdminAuth,
+  makeUploadHandler({ ownerKey: () => 'admin' }),
+);
+adminRouter.post(
+  '/admin/upload/chunk',
+  requireAdminAuth,
+  makeUploadChunkHandler({ ownerKey: () => 'admin' }),
+);
 
 // ─── Auth Routes ─────────────────────────────────────────────────────────────
 

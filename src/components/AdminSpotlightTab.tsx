@@ -306,7 +306,7 @@ export function AdminSpotlightTab({
                     e.target.value = '';
                     if (!file) return;
                     try {
-                      setCoverImageUrl(await uploadImageFile(file));
+                      setCoverImageUrl(await uploadImageFile(file, 1600));
                       onNotify('Cover image ready.');
                     } catch {
                       onNotify('Cover image upload failed.');
@@ -350,7 +350,7 @@ export function AdminSpotlightTab({
                   e.target.value = '';
                   if (files.length === 0) return;
                   try {
-                    const urls = await Promise.all(files.map((f) => uploadImageFile(f)));
+                    const urls = await Promise.all(files.map((f) => uploadImageFile(f, 1600)));
                     setGalleryText((prev) =>
                       [prev.trim(), ...urls].filter(Boolean).join('\n'),
                     );

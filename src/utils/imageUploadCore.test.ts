@@ -87,3 +87,43 @@ test('storeUploadedImage falls back when PIN not configured', async () => {
   assert.equal(cloudCalled, false);
   assert.equal(outcome.hosted, 'media');
 });
+
+import {
+  PUBLIC_UPLOAD_ALLOWED_TYPES,
+  validateUploadChunk,
+} from './imageUploadCore.js';
+
+test('validateUploadDataUrl accepts documents up to 15MB, rejects over', () => {
+  const pdf = `data:application/pdf;base64,${'A'.repeat(1024)}`;
+  const v = validateUploadDataUrl(pdf);
+  assert.equal(v.ok, true);
+  if (v.ok) assert.equal(v.ext, 'pdf');
+  const bigPdf = `data:application/pdf;base64,${'A'.repeat(22 * 1024 * 1024)}`;
+  const big = validateUploadDataUrl(bigPdf);
+  assert.equal(big.ok, false);
+  if (!big.ok) assert.equal(big.status, 413);
+});
+
+test('public upload allowlist excludes svg/html, accepts cv types', () => {
+  const svg = 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=';
+  assert.equal(validateUploadDataUrl(svg, PUBLIC_UPLOAD_ALLOWED_TYPES).ok, false);
+  const docx =
+    'data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,AAAA';
+  assert.equal(validateUploadDataUrl(docx, PUBLIC_UPLOAD_ALLOWED_TYPES).ok, true);
+});
+
+test('validateUploadChunk accepts a valid chunk, rejects bad shapes', () => {
+  const good = validateUploadChunk({
+    uploadId: 'abc12345-def6',
+    index: 0,
+    total: 3,
+    header: 'data:application/pdf;base64,',
+    data: 'QUJD',
+  });
+  assert.equal(good.ok, true);
+  assert.equal(validateUploadChunk({ uploadId: 'x', index: 0, total: 1, header: 'data:application/pdf;base64,', data: 'QUJD' }).ok, false);
+  assert.equal(validateUploadChunk({ uploadId: 'abc12345', index: 3, total: 3, header: 'data:application/pdf;base64,', data: 'QUJD' }).ok, false);
+  assert.equal(validateUploadChunk({ uploadId: 'abc12345', index: 0, total: 99, header: 'data:application/pdf;base64,', data: 'QUJD' }).ok, false);
+  assert.equal(validateUploadChunk({ uploadId: 'abc12345', index: 0, total: 1, header: 'evil', data: 'QUJD' }).ok, false);
+  assert.equal(validateUploadChunk({ uploadId: 'abc12345', index: 0, total: 1, header: 'data:application/pdf;base64,', data: 'not base64!' }).ok, false);
+});
