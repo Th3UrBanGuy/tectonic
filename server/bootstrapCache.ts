@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { fetchBootstrapData } from './queries.js';
+import { persistMedia } from './mediaStore.js';
+import { replaceDataImageUrls } from '../src/utils/dataUrlMedia.js';
 
 export interface CachedBootstrapEntry {
   jsonBuffer: Buffer;
@@ -21,7 +23,18 @@ async function refreshBootstrapCache(): Promise<CachedBootstrapEntry> {
 
   inflightRefresh = (async () => {
     try {
-      const data = await fetchBootstrapData();
+      const rawData = await fetchBootstrapData();
+      // Rewrite inline base64 images to /api/media/<hash> URLs (was ~1.93MB
+      // of the 1.95MB payload). Persist first; on any failure serve the
+      // original payload so images never break.
+      let data: unknown = rawData;
+      try {
+        const replaced = replaceDataImageUrls(rawData);
+        await persistMedia(replaced.media);
+        data = replaced.payload;
+      } catch (err) {
+        console.error('[bootstrap] media rewrite failed, serving inline:', err);
+      }
       const jsonStr = JSON.stringify({ ok: true, data });
       const jsonBuffer = Buffer.from(jsonStr, 'utf8');
       const gzipBuffer = zlib.gzipSync(jsonBuffer, { level: 6 });

@@ -23,7 +23,7 @@ function FounderPortrait({ member }: { member: CompanyMember }) {
         <img
           src={member.imageUrl}
           alt={`${member.name} — ${member.role}`}
-          loading="lazy"
+          decoding="async" loading="lazy"
           className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
         />
       </div>

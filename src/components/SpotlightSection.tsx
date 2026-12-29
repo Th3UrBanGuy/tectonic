@@ -132,7 +132,7 @@ export function SpotlightGallery({ images, title }: { images: string[]; title: s
               <img
                 src={src}
                 alt={`${title} — card ${i + 1} of ${images.length}`}
-                loading={i === 0 ? 'eager' : 'lazy'}
+                decoding="async" loading={i === 0 ? 'eager' : 'lazy'}
                 className="max-h-[62vh] w-full object-contain"
               />
             </div>
@@ -252,7 +252,7 @@ export function SpotlightReaderModal({
               ) : (
                 post.coverImageUrl && (
                   <div className="mt-5 overflow-hidden rounded-xl border border-[var(--tc-border)] bg-[var(--tc-card)]">
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={post.coverImageUrl}
                       alt={post.title}
                       className="max-h-80 w-full object-cover"
@@ -410,7 +410,7 @@ export function SpotlightSection({ onOpenSpotlightPage }: SpotlightSectionProps)
                     <img
                       src={post.coverImageUrl}
                       alt={post.title}
-                      loading="lazy"
+                      decoding="async" loading="lazy"
                       className={`w-full object-cover transition-transform duration-500 group-hover:scale-[1.03] ${
                         isSingle ? 'h-52 lg:h-full' : 'h-48'
                       }`}
