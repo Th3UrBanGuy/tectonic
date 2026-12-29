@@ -31,3 +31,28 @@ export function fileToDataUrl(file: File, maxSide = 1200): Promise<string> {
     reader.readAsDataURL(file);
   });
 }
+
+/**
+ * Upload an admin image and return its hosted URL. The image is downscaled
+ * in the browser first, then POSTed to /api/admin/upload, which stores it on
+ * Urban Cloud (or the local media store as fallback) and returns a URL to
+ * save instead of a bulky data URL. If the request itself fails, the data
+ * URL is returned so the upload is never lost (bootstrap rewrites data URLs
+ * to /api/media/<hash> at serve time).
+ */
+export async function uploadImageFile(file: File, maxSide = 1200): Promise<string> {
+  const dataUrl = await fileToDataUrl(file, maxSide);
+  try {
+    const res = await fetch('/api/admin/upload', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ dataUrl }),
+    });
+    const json = (await res.json().catch(() => null)) as { ok?: boolean; url?: string } | null;
+    if (res.ok && json?.ok && typeof json.url === 'string' && json.url) return json.url;
+  } catch {
+    // fall through to data URL
+  }
+  return dataUrl;
+}

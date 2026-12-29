@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { useSiteData } from '../context/SiteDataContext';
-import { fileToDataUrl } from '../utils/imageUpload';
+import { uploadImageFile } from '../utils/imageUpload';
 import type {
   SpotlightCategory,
   SpotlightEmbed,
@@ -306,7 +306,7 @@ export function AdminSpotlightTab({
                     e.target.value = '';
                     if (!file) return;
                     try {
-                      setCoverImageUrl(await fileToDataUrl(file));
+                      setCoverImageUrl(await uploadImageFile(file));
                       onNotify('Cover image ready.');
                     } catch {
                       onNotify('Cover image upload failed.');
@@ -350,7 +350,7 @@ export function AdminSpotlightTab({
                   e.target.value = '';
                   if (files.length === 0) return;
                   try {
-                    const urls = await Promise.all(files.map((f) => fileToDataUrl(f)));
+                    const urls = await Promise.all(files.map((f) => uploadImageFile(f)));
                     setGalleryText((prev) =>
                       [prev.trim(), ...urls].filter(Boolean).join('\n'),
                     );

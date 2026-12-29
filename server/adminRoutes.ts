@@ -14,7 +14,10 @@ import {
   type AuthenticatedRequest,
 } from './auth.js';
 import { sanitizePlainText } from './security.js';
-import { getSecretSetting, getTectoAdminToken, setSecretSetting } from './secretSettings.js';
+import { getSecretSetting, getTectoAdminToken, getUrbanCloudPin, setSecretSetting } from './secretSettings.js';
+import { uploadToUrbanCloud, verifyUrbanCloudPin, invalidateUrbanCloudAuth } from './urbanCloud.js';
+import { persistMedia } from './mediaStore.js';
+import { storeUploadedImage, validateUploadDataUrl } from '../src/utils/imageUploadCore.js';
 import {
   checkLoginLock,
   clientIp,
@@ -301,6 +304,59 @@ adminRouter.put('/admin/tecto-client-secret', requireAdminAuth, async (req, res,
     }
     await setSecretSetting('tecto_id_client_secret', secret, 'Tecto ID OIDC client secret (encrypted)');
     res.json({ ok: true, configured: Boolean(secret) });
+  } catch (err) { next(err); }
+});
+
+// ─── Urban Cloud image hosting (admin uploads) ──────────────────────────────
+// Uploaded images go to the owner's Urban Cloud (osama.totalh.net,
+// files/tectonic) and the public URL is stored — same mechanism as the
+// portfolio certificates. If the PIN is unset or the cloud is unreachable,
+// the image is stored in media_blobs and served via /api/media/<hash>, so
+// an upload is never lost.
+
+adminRouter.get('/admin/urban-cloud-pin', requireAdminAuth, async (_req, res, next) => {
+  try {
+    const fromDb = await getSecretSetting('urban_cloud_pin').catch(() => '');
+    const pin = fromDb || process.env.URBAN_CLOUD_PIN || '';
+    res.json({
+      ok: true,
+      configured: Boolean(pin),
+      source: fromDb ? 'settings' : pin ? 'environment' : 'none',
+    });
+  } catch (err) { next(err); }
+});
+
+adminRouter.put('/admin/urban-cloud-pin', requireAdminAuth, async (req, res, next) => {
+  try {
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const pin = typeof b.pin === 'string' ? b.pin.trim() : '';
+    if (pin && !(await verifyUrbanCloudPin(pin))) {
+      res.status(400).json({ ok: false, error: 'Urban Cloud rejected this PIN. Nothing was saved.' });
+      return;
+    }
+    await setSecretSetting('urban_cloud_pin', pin, 'Urban Cloud PIN for admin image uploads (encrypted)');
+    invalidateUrbanCloudAuth();
+    res.json({ ok: true, configured: Boolean(pin) });
+  } catch (err) { next(err); }
+});
+
+adminRouter.post('/admin/upload', requireAdminAuth, async (req, res, next) => {
+  try {
+    const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const validation = validateUploadDataUrl(b.dataUrl);
+    if (!validation.ok) {
+      res.status(validation.status).json({ ok: false, error: validation.error });
+      return;
+    }
+    const outcome = await storeUploadedImage(validation.media, validation.ext, {
+      getPin: getUrbanCloudPin,
+      uploadToCloud: (pin, buffer, filename, mime) => uploadToUrbanCloud(pin, buffer, filename, mime),
+      persistFallback: async (media) => {
+        await persistMedia([media]);
+        return `/api/media/${media.hash}`;
+      },
+    });
+    res.json({ ok: true, url: outcome.url, hosted: outcome.hosted, size: outcome.size });
   } catch (err) { next(err); }
 });
 
