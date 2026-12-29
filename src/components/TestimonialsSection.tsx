@@ -43,7 +43,7 @@ export function TestimonialsSection() {
                   <img
                     src={item.avatarSrc}
                     alt=""
-                    loading="lazy"
+                    decoding="async" loading="lazy"
                     className="h-11 w-11 rounded-full object-cover"
                   />
                 ) : (

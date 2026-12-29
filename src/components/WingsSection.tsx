@@ -311,7 +311,7 @@ export function WingsSection({ onNavigateCompany, onNavigateContact }: WingsSect
                         <img
                           src={wing.resources.logoUrl}
                           alt={`${wing.name} logo`}
-                          loading="lazy"
+                          decoding="async" loading="lazy"
                           className="h-[110px] w-[110px] rounded-3xl object-contain sm:h-[130px] sm:w-[130px]"
                         />
                       ) : (
@@ -479,7 +479,7 @@ export function WingsSection({ onNavigateCompany, onNavigateContact }: WingsSect
                         className="relative z-10"
                       >
                         {activeWing.resources?.logoUrl ? (
-                          <img
+                          <img loading="lazy" decoding="async"
                             src={activeWing.resources.logoUrl}
                             alt={`${activeWing.name} logo`}
                             className="h-[130px] w-[130px] rounded-[28px] object-contain sm:h-[168px] sm:w-[168px]"

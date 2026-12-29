@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { checkDbHealth } from './db.js';
 import { getCachedBootstrap, warmBootstrapCache } from './bootstrapCache.js';
+import { fetchMedia } from './mediaStore.js';
 import {
   ensureItSupportPartnersTable,
   ensureSpotlightTable,
@@ -33,6 +34,49 @@ app.set('trust proxy', 1);
 app.use(securityHeaders);
 app.use(corsMiddleware);
 app.use(express.json({ limit: '8mb' }));
+
+// Content-addressed images extracted from DB data: URLs. Immutable: the
+// hash is the content, so browsers/CDN cache for a year and revalidation
+// is a cheap 304. Defined before the API rate limiter — static assets
+// should not consume API budget.
+app.get('/api/media/:hash', async (req, res, next) => {
+  try {
+    const hash = String(req.params.hash || '');
+    if (!/^[a-f0-9]{64}$/.test(hash)) {
+      res.status(404).json({ ok: false, error: 'Not found' });
+      return;
+    }
+    const etag = `"${hash}"`;
+    res.setHeader('ETag', etag);
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    if (req.headers['if-none-match'] === etag) {
+      res.status(304).end();
+      return;
+    }
+    const media = await fetchMedia(hash);
+    if (!media) {
+      // Bootstrap may not have run on this instance yet; warm it so the
+      // blob is extracted, then retry once.
+      await getCachedBootstrap().catch(() => undefined);
+      const retry = await fetchMedia(hash);
+      if (!retry) {
+        res.setHeader('Cache-Control', 'public, max-age=60');
+        res.status(404).json({ ok: false, error: 'Not found' });
+        return;
+      }
+      res.setHeader('Content-Type', retry.contentType);
+      res.setHeader('Content-Length', String(retry.bytes.length));
+      res.send(retry.bytes);
+      return;
+    }
+    res.setHeader('Content-Type', media.contentType);
+    res.setHeader('Content-Length', String(media.bytes.length));
+    res.send(media.bytes);
+  } catch (err) {
+    next(err);
+  }
+});
+
 app.use('/api', apiRateLimiter);
 
 app.get('/api/health', async (_req, res, next) => {
@@ -68,7 +112,7 @@ app.get('/api/bootstrap', async (req, res, next) => {
   try {
     const cached = await getCachedBootstrap();
     res.setHeader('ETag', cached.etag);
-    res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+    res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
     res.setHeader('Vary', 'Accept-Encoding');
 
     if (req.headers['if-none-match'] === cached.etag) {

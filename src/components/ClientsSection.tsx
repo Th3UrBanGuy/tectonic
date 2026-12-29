@@ -439,7 +439,7 @@ export function ClientsSection({ onNavigateContact }: ClientsSectionProps) {
                       <div className="flex items-center gap-3.5">
                         <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/12 text-white backdrop-blur-md">
                           {client.logoUrl ? (
-                            <img
+                            <img loading="lazy" decoding="async"
                               src={client.logoUrl}
                               alt={`${client.name} logo`}
                               className="h-10 w-10 object-contain"
@@ -610,7 +610,7 @@ export function ClientsSection({ onNavigateContact }: ClientsSectionProps) {
                     <div className="mt-4 flex items-center gap-4 sm:gap-5">
                       <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border border-white/20 bg-white/12 text-white shadow-[0_18px_40px_rgba(0,0,0,0.35)] backdrop-blur-md sm:h-24 sm:w-24">
                         {client.logoUrl ? (
-                          <img
+                          <img loading="lazy" decoding="async"
                             src={client.logoUrl}
                             alt={`${client.name} logo`}
                             className="h-14 w-14 object-contain"
@@ -770,7 +770,7 @@ export function ClientsSection({ onNavigateContact }: ClientsSectionProps) {
                     style={{ boxShadow: `0 0 60px ${sheetClient.accent}33` }}
                   >
                     {sheetClient.logoUrl ? (
-                      <img
+                      <img loading="lazy" decoding="async"
                         src={sheetClient.logoUrl}
                         alt={`${sheetClient.name} logo`}
                         className="h-14 w-14 object-contain sm:h-20 sm:w-20"
