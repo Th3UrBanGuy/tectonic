@@ -72,3 +72,9 @@ export async function getTectoAdminToken(): Promise<string> {
   const fromDb = await getSecretSetting('tecto_id_admin_token').catch(() => '');
   return fromDb || process.env.TECTO_ID_ADMIN_TOKEN || '';
 }
+
+/** Urban Cloud PIN for admin image uploads; Settings wins, env fallback. */
+export async function getUrbanCloudPin(): Promise<string> {
+  const fromDb = await getSecretSetting('urban_cloud_pin').catch(() => '');
+  return fromDb || process.env.URBAN_CLOUD_PIN || '';
+}

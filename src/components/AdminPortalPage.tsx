@@ -83,7 +83,7 @@ import {
   sanitizeTestimonials,
 } from '../data/siteContentData';
 import { TILE_ICONS } from './HangingTiles';
-import { fileToDataUrl } from '../utils/imageUpload';
+import { uploadImageFile } from '../utils/imageUpload';
 import { THEME_PRESETS, type ThemeCornerStyle } from '../utils/themeSystem';
 import {
   isBiometricSupported,
@@ -221,7 +221,7 @@ function ImageUploadField({
               e.target.value = '';
               if (!file) return;
               try {
-                onChange(await fileToDataUrl(file));
+                onChange(await uploadImageFile(file));
                 onNotify('Image ready — save to publish.');
               } catch {
                 onNotify('Image upload failed.');
@@ -330,6 +330,8 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
     { id: number; quarter: string; year: number; title: string; description: string; progress: number; status: string }[]
   >([]);
   const [tectoTokenInput, setTectoTokenInput] = useState('');
+  const [urbanPinInput, setUrbanPinInput] = useState('');
+  const [urbanPinStatus, setUrbanPinStatus] = useState<{ configured: boolean; source: string } | null>(null);
   const [tectoSecretInput, setTectoSecretInput] = useState('');
   const [tectoTokenStatus, setTectoTokenStatus] = useState<{
     configured: boolean;
@@ -5087,6 +5089,63 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                         >
                           <Save className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Save Client Secret</span>
+                        </button>
+                      </div>
+                      <p className={`text-xs ${portalDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                        Urban Cloud PIN — admin image uploads are hosted on your Urban Cloud
+                        (osama.totalh.net/files/tectonic) and stored as links. Verified with
+                        Urban Cloud before saving, stored encrypted. Without it, uploads fall
+                        back to local media hosting. Current:{' '}
+                        <strong>
+                          {urbanPinStatus
+                            ? urbanPinStatus.configured
+                              ? `configured (${urbanPinStatus.source})`
+                              : 'not configured'
+                            : 'unknown — check status'}
+                        </strong>
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <input
+                          type="password"
+                          value={urbanPinInput}
+                          onChange={(e) => setUrbanPinInput(e.target.value)}
+                          placeholder="Paste Urban Cloud PIN"
+                          aria-label="Urban Cloud PIN"
+                          autoComplete="off"
+                          className={`min-w-[260px] flex-1 rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`}
+                        />
+                        <button
+                          type="button"
+                          disabled={saving || !urbanPinInput.trim()}
+                          onClick={async () => {
+                            const res = await fetch('/api/admin/urban-cloud-pin', {
+                              method: 'PUT',
+                              headers: { 'Content-Type': 'application/json' },
+                              credentials: 'include',
+                              body: JSON.stringify({ pin: urbanPinInput.trim() }),
+                            });
+                            const json = await res.json().catch(() => null);
+                            if (res.ok && json?.ok) {
+                              setUrbanPinInput('');
+                              setUrbanPinStatus({ configured: true, source: 'settings' });
+                              notify('Urban Cloud PIN saved — image uploads now host on Urban Cloud');
+                            } else notify(json?.error || 'Failed to save Urban Cloud PIN');
+                          }}
+                          className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white disabled:opacity-50 dark:bg-teal-500 dark:text-[#070B12]"
+                        >
+                          <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Verify & Save PIN</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const res = await fetch('/api/admin/urban-cloud-pin', { credentials: 'include' });
+                            const json = await res.json().catch(() => null);
+                            if (json?.ok) setUrbanPinStatus({ configured: Boolean(json.configured), source: json.source || 'none' });
+                          }}
+                          className={`inline-flex min-h-[42px] cursor-pointer items-center rounded-xl border px-4 py-2 text-xs font-semibold ${inputSurface}`}
+                        >
+                          Check status
                         </button>
                       </div>
                     </div>
