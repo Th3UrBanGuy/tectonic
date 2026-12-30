@@ -563,7 +563,7 @@ export function ClientsSection({ onNavigateContact }: ClientsSectionProps) {
                     backgroundImage: imgSrc ? `url(${imgSrc})` : undefined,
                     transition: prefersReducedMotion
                       ? 'none'
-                      : 'flex-grow 0.7s cubic-bezier(0.65, 0.05, 0.25, 1)',
+                      : 'flex-grow 0.85s cubic-bezier(0.22, 1, 0.36, 1)',
                   }}
                   className="group relative min-h-[44px] min-w-0 cursor-pointer overflow-hidden bg-[#0b1a36] bg-cover bg-center text-left text-[#F3EEE2] select-none focus-visible:outline-3 focus-visible:-outline-offset-4 focus-visible:outline-white sm:min-h-0"
                 >

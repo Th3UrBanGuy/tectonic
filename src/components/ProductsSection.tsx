@@ -100,11 +100,22 @@ export function ProductsSection() {
   const outerRef = useRef<HTMLElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const [progress, setProgress] = useState(0);
+  const targetRef = useRef(0);
+  const rafRef = useRef(0);
   const [shift, setShift] = useState(0);
 
   useEffect(() => {
     if (reduceMotion || count < 2) return;
     let raf = 0;
+    const tick = () => {
+      rafRef.current = 0;
+      setProgress((cur) => {
+        const diff = targetRef.current - cur;
+        if (Math.abs(diff) < 0.0004) return targetRef.current;
+        rafRef.current = requestAnimationFrame(tick);
+        return cur + diff * 0.14;
+      });
+    };
     const update = () => {
       raf = 0;
       const outer = outerRef.current;
@@ -113,7 +124,8 @@ export function ProductsSection() {
       const rect = outer.getBoundingClientRect();
       const scrollable = Math.max(1, outer.offsetHeight - window.innerHeight);
       const p = Math.min(1, Math.max(0, -rect.top / scrollable));
-      setProgress(p);
+      targetRef.current = p;
+      if (!rafRef.current) rafRef.current = requestAnimationFrame(tick);
       setShift(Math.max(0, track.scrollWidth - window.innerWidth));
     };
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
@@ -124,6 +136,7 @@ export function ProductsSection() {
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
       if (raf) cancelAnimationFrame(raf);
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
   }, [reduceMotion, count]);
 
