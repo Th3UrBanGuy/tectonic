@@ -83,9 +83,9 @@ export const THEME_PRESETS: ThemePreset[] = [
 ];
 
 export const DEFAULT_THEME_CONFIG: TectonicThemeConfig = {
-  presetId: 'archival-paper',
-  bg: '#F3F1EC',
-  accent: '#F0287A',
+  presetId: 'mono-logo',
+  bg: '#FFFFFF',
+  accent: '#0A0A0A',
   cornerStyle: 'editorial',
   calmMotion: false,
 };
@@ -138,8 +138,11 @@ function shiftColor(hex: string, delta: number): string {
 }
 
 export function computeDerivedThemeTokens(config: TectonicThemeConfig): DerivedThemeTokens {
-  const bg = normalizeHex(config.bg, DEFAULT_THEME_CONFIG.bg);
-  const accent = normalizeHex(config.accent, DEFAULT_THEME_CONFIG.accent);
+  // Black & white sheet (owner 2026-12-31): whatever theme is stored,
+  // tokens render in the logo's mono world.
+  const gray = (hex: string) => { const { r, g, b } = hexToRgb(hex); const y = Math.round(0.2126 * r + 0.7152 * g + 0.0722 * b); return rgbToHex(y, y, y); };
+  const bg = gray(normalizeHex(config.bg, DEFAULT_THEME_CONFIG.bg));
+  const accent = gray(normalizeHex(config.accent, DEFAULT_THEME_CONFIG.accent));
   const luminance = getRelativeLuminance(bg);
   const isDark = luminance < 0.26;
   const { r, g, b } = hexToRgb(bg);
@@ -149,9 +152,9 @@ export function computeDerivedThemeTokens(config: TectonicThemeConfig): DerivedT
   const card = isDark ? shiftColor(bg, 22) : '#FFFFFF';
   const headerBg = `rgba(${r}, ${g}, ${b}, 0.9)`;
 
-  const defaultInk = isDark ? '#F3F1EC' : '#111111';
+  const defaultInk = isDark ? '#FFFFFF' : '#0A0A0A';
   const ink = config.ink ? normalizeHex(config.ink, defaultInk) : defaultInk;
-  const muted = isDark ? '#A8ACB8' : '#555555';
+  const muted = isDark ? '#A3A3A3' : '#525252';
   const border = isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(17, 17, 17, 0.11)';
 
   const accentLum = getRelativeLuminance(accent);

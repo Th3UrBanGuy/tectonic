@@ -7,10 +7,11 @@ import {
   THEME_PRESETS,
 } from './themeSystem.ts';
 
-test('default theme derives warm paper surface with dark ink', () => {
+test('default theme is black & white logo mono with dark ink', () => {
   const tokens = computeDerivedThemeTokens(DEFAULT_THEME_CONFIG);
-  assert.equal(tokens.bg, '#F3F1EC');
-  assert.equal(tokens.ink, '#111111');
+  assert.equal(tokens.bg, '#FFFFFF');
+  assert.equal(tokens.ink, '#0A0A0A');
+  assert.equal(tokens.accent, '#0A0A0A');
   assert.equal(tokens.isDark, false);
   assert.equal(tokens.radiusCard, '16px');
 });
@@ -25,7 +26,7 @@ test('dark background automatically switches ink and border tokens to light high
   });
 
   assert.equal(tokens.isDark, true);
-  assert.equal(tokens.ink, '#F3F1EC');
+  assert.equal(tokens.ink, '#FFFFFF');
   assert.equal(tokens.radiusCard, '8px');
 });
 

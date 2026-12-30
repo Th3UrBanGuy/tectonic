@@ -36,14 +36,14 @@ export function TectonicPreloader({ isDark = false, onDone }: TectonicPreloaderP
   const [fading, setFading] = useState(false);
   const [removed, setRemoved] = useState(() => {
     if (typeof window === 'undefined') return true;
-    const navEntry = performance.getEntriesByType('navigation')[0] as
-      | PerformanceNavigationTiming
-      | undefined;
-    if (navEntry?.type === 'reload') {
-      sessionStorage.removeItem('tectonic_loader_done');
-      return false;
-    }
-    return sessionStorage.getItem('tectonic_loader_done') === '1';
+    // Once per session, period. A reload (manual refresh, or the
+    // chunk-recovery reload after a deploy when a navbar click hits a
+    // stale hashed chunk) must NOT replay the entry animation.
+    try {
+      if (sessionStorage.getItem('tectonic_loader_done') === '1') return true;
+      sessionStorage.setItem('tectonic_loader_done', '1');
+    } catch { /* private mode: still show once this mount */ }
+    return false;
   });
 
   useEffect(() => {
@@ -54,7 +54,6 @@ export function TectonicPreloader({ isDark = false, onDone }: TectonicPreloaderP
     const timers = [
       window.setTimeout(() => {
         setFading(true);
-        sessionStorage.setItem('tectonic_loader_done', '1');
       }, 1500),
       window.setTimeout(() => {
         setRemoved(true);

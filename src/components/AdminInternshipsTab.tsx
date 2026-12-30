@@ -158,8 +158,8 @@ export function AdminInternshipsTab({
     ? 'border-white/10 bg-white/[0.03]'
     : 'border-slate-200/80 bg-[#F8FAFC]';
   const inputSurface = portalDark
-    ? 'border-white/12 bg-[#141A26] text-white placeholder:text-slate-500'
-    : 'border-slate-200 bg-white text-[#0F172A] placeholder:text-slate-400';
+    ? 'border-white/12 bg-[#161616] text-white placeholder:text-slate-500'
+    : 'border-slate-200 bg-white text-[#111111] placeholder:text-slate-400';
 
   const loadData = async (force = false) => {
     const res = await fetch('/api/admin/internships', { credentials: 'include' });
@@ -598,7 +598,7 @@ export function AdminInternshipsTab({
               </label>
               <button
                 type="submit"
-                className="inline-flex h-[34px] shrink-0 cursor-pointer items-center gap-1 rounded-xl bg-[#0B1220] px-3 font-mono text-[11px] font-semibold text-white hover:bg-teal-600 dark:bg-teal-500 dark:text-[#070B12]"
+                className="inline-flex h-[34px] shrink-0 cursor-pointer items-center gap-1 rounded-xl bg-[#0a0a0a] px-3 font-mono text-[11px] font-semibold text-white hover:bg-teal-600 dark:bg-teal-500 dark:text-[#050505]"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Add</span>
@@ -652,7 +652,7 @@ export function AdminInternshipsTab({
           className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 ${
             portalDark
               ? 'border-teal-500/30 bg-teal-500/10 text-teal-200'
-              : 'border-teal-200 bg-[#ECFAF8] text-[#0F766E]'
+              : 'border-teal-200 bg-[#ECFAF8] text-[#262626]'
           }`}
         >
           <div className="space-y-1 font-mono text-xs">
@@ -676,7 +676,7 @@ export function AdminInternshipsTab({
                 );
                 onNotify('Credentials copied');
               }}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#0F766E] px-3.5 py-1.5 font-mono text-[11px] font-semibold text-white"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#262626] px-3.5 py-1.5 font-mono text-[11px] font-semibold text-white"
             >
               <Copy className="h-3 w-3" aria-hidden="true" />
               <span>Copy</span>
@@ -827,7 +827,7 @@ export function AdminInternshipsTab({
                     <button
                       type="button"
                       onClick={() => handleApproveAndIssue(app)}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#0B1220] px-3.5 py-1.5 font-mono text-[10.5px] font-semibold text-white hover:bg-teal-600 dark:bg-teal-500 dark:text-[#070B12]"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#0a0a0a] px-3.5 py-1.5 font-mono text-[10.5px] font-semibold text-white hover:bg-teal-600 dark:bg-teal-500 dark:text-[#050505]"
                     >
                       <Check className="h-3 w-3" aria-hidden="true" />
                       <span>Approve &amp; Issue ID</span>
@@ -987,7 +987,7 @@ export function AdminInternshipsTab({
                       <button
                         type="button"
                         onClick={() => handleAllotTectomail(intern)}
-                        className="cursor-pointer rounded-lg bg-[#0B1220] px-3 py-1.5 font-mono text-[10px] font-semibold text-white dark:bg-teal-500 dark:text-[#070B12]"
+                        className="cursor-pointer rounded-lg bg-[#0a0a0a] px-3 py-1.5 font-mono text-[10px] font-semibold text-white dark:bg-teal-500 dark:text-[#050505]"
                       >
                         Allot Tectomail & Sync
                       </button>
@@ -1099,7 +1099,7 @@ export function AdminInternshipsTab({
                           </button>
                           <button
                             type="submit"
-                            className="cursor-pointer rounded-lg bg-[#0B1220] px-3.5 py-1 font-mono text-[10.5px] font-semibold text-white dark:bg-teal-500 dark:text-[#070B12]"
+                            className="cursor-pointer rounded-lg bg-[#0a0a0a] px-3.5 py-1 font-mono text-[10.5px] font-semibold text-white dark:bg-teal-500 dark:text-[#050505]"
                           >
                             Issue to Portal
                           </button>
@@ -1162,7 +1162,7 @@ export function AdminInternshipsTab({
                           </button>
                           <button
                             type="submit"
-                            className="cursor-pointer rounded-lg bg-[#0B1220] px-3.5 py-1 font-mono text-[10.5px] font-semibold text-white dark:bg-amber-500 dark:text-[#070B12]"
+                            className="cursor-pointer rounded-lg bg-[#0a0a0a] px-3.5 py-1 font-mono text-[10.5px] font-semibold text-white dark:bg-amber-500 dark:text-[#050505]"
                           >
                             Issue to Profile
                           </button>
@@ -1239,7 +1239,7 @@ export function AdminInternshipsTab({
           />
           <button
             type="submit"
-            className="inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#0B1220] px-4 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+            className="inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#0a0a0a] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1c1c1c] dark:bg-teal-500 dark:text-[#050505]"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Create &amp; Generate Credentials</span>
@@ -1293,7 +1293,7 @@ export function AdminInternshipsTab({
         <button
           type="button"
           onClick={handleSaveTracks}
-          className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+          className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0a0a0a] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#1c1c1c] dark:bg-teal-500 dark:text-[#050505]"
         >
           <Save className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Save {selectedTrackWing} Tracks</span>

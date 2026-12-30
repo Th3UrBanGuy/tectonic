@@ -264,7 +264,7 @@ export function buildClientsFromProjects(
       year: '2026',
       headlineMetric: profile.location || 'Client Partner',
       summary: profile.companyOverview || '',
-      accent: '#0F766E',
+      accent: '#606060',
       mark: 'skyline',
       techStack: profile.deliverables || [],
       location: profile.location || '',

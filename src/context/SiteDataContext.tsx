@@ -122,10 +122,10 @@ const INITIAL_SITE_DATA: SiteDataState = {
   themeDefaults: {
     presetId: 'archival-paper',
     bg: '#F4F4F0',
-    accent: '#0F766E',
+    accent: '#262626',
     cornerStyle: 'editorial',
     defaultHeroMode: 0,
-    topBarBg: '#0B1220',
+    topBarBg: '#0a0a0a',
     topBarText: '#F8FAFC',
   },
   spotlight: DEFAULT_SPOTLIGHT_POSTS,

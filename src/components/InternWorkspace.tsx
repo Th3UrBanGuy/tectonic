@@ -509,17 +509,17 @@ export function InternWorkspace({
   };
 
   const pageBg = portalDark
-    ? 'bg-[#070B12] text-slate-100'
-    : 'bg-[#F5F7FA] text-[#0F172A]';
+    ? 'bg-[#050505] text-slate-100'
+    : 'bg-[#F5F7FA] text-[#111111]';
   const cardSurface = portalDark
-    ? 'border-white/10 bg-[#0E131D] shadow-[0_18px_40px_rgba(0,0,0,0.45)]'
+    ? 'border-white/10 bg-[#101010] shadow-[0_18px_40px_rgba(0,0,0,0.45)]'
     : 'border-slate-200/85 bg-white shadow-[0_12px_34px_rgba(15,23,42,0.05)]';
   const subCls = portalDark
     ? 'border-white/10 bg-white/[0.03]'
     : 'border-slate-200/80 bg-[#F8FAFC]';
   const inputCls = portalDark
-    ? 'border-white/12 bg-[#141A26] text-white placeholder:text-slate-500'
-    : 'border-slate-200 bg-white text-[#0F172A] placeholder:text-slate-400';
+    ? 'border-white/12 bg-[#161616] text-white placeholder:text-slate-500'
+    : 'border-slate-200 bg-white text-[#111111] placeholder:text-slate-400';
 
   const assignedWing = wings.find(
     (w) => w.name.toLowerCase() === (profile?.wing || '').toLowerCase(),
@@ -611,7 +611,7 @@ export function InternWorkspace({
         }`}
       >
         {collapsed ? (
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F172A] font-mono text-xs font-bold text-white">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#111111] font-mono text-xs font-bold text-white">
             T°
           </div>
         ) : (
@@ -668,7 +668,7 @@ export function InternWorkspace({
                       isActive
                         ? portalDark
                           ? 'bg-teal-500/20 font-semibold text-teal-300'
-                          : 'bg-[#E6F7F5] font-semibold text-[#0F766E] shadow-xs'
+                          : 'bg-[#f5f5f5] font-semibold text-[#262626] shadow-xs'
                         : portalDark
                           ? 'text-slate-300 hover:bg-white/[0.05] hover:text-white'
                           : 'text-slate-600 hover:bg-white hover:text-slate-900'
@@ -806,7 +806,7 @@ export function InternWorkspace({
       {/* Mobile Top Bar (< lg) */}
       <header
         className={`sticky top-0 z-30 flex items-center justify-between border-b px-4 py-2.5 backdrop-blur-md lg:hidden ${
-          portalDark ? 'border-white/10 bg-[#070B12]/90' : 'border-slate-200/80 bg-white/90'
+          portalDark ? 'border-white/10 bg-[#050505]/90' : 'border-slate-200/80 bg-white/90'
         }`}
       >
         <div className="flex items-center gap-2.5">
@@ -835,7 +835,7 @@ export function InternWorkspace({
           <button
             type="button"
             onClick={onLogout}
-            className="inline-flex h-8 items-center gap-1 rounded-full bg-[#0B1220] px-3 text-[11px] font-semibold text-white dark:bg-teal-500 dark:text-[#070B12]"
+            className="inline-flex h-8 items-center gap-1 rounded-full bg-[#0a0a0a] px-3 text-[11px] font-semibold text-white dark:bg-teal-500 dark:text-[#050505]"
           >
             <LogOut className="h-3 w-3" aria-hidden="true" />
             <span>Exit</span>
@@ -852,7 +852,7 @@ export function InternWorkspace({
           <aside
             onClick={(e) => e.stopPropagation()}
             className={`h-full w-[260px] border-r shadow-2xl ${
-              portalDark ? 'border-white/10 bg-[#0E131D]' : 'border-slate-200 bg-white'
+              portalDark ? 'border-white/10 bg-[#101010]' : 'border-slate-200 bg-white'
             }`}
           >
             {SidebarContent(false)}
@@ -878,7 +878,7 @@ export function InternWorkspace({
             <div className="flex items-center gap-3">
               <div
                 className={`flex h-9 w-9 items-center justify-center rounded-xl ${
-                  portalDark ? 'bg-teal-500/15 text-teal-300' : 'bg-[#E6F7F5] text-[#0F766E]'
+                  portalDark ? 'bg-teal-500/15 text-teal-300' : 'bg-[#f5f5f5] text-[#262626]'
                 }`}
               >
                 <ActiveHeaderIcon className="h-4 w-4" aria-hidden="true" />
@@ -1017,7 +1017,7 @@ export function InternWorkspace({
                       </div>
 
                       <div className="flex items-center gap-3.5">
-                        <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#0B1220] font-mono text-base font-bold text-teal-400">
+                        <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#0a0a0a] font-mono text-base font-bold text-teal-400">
                           {avatarUrl || profile.avatar_url ? (
                             <img
                               src={avatarUrl || profile.avatar_url || ''}
@@ -1100,7 +1100,7 @@ export function InternWorkspace({
                         <button
                           type="button"
                           onClick={() => selectTab('profile')}
-                          className="inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0B1220] px-4 py-2 text-xs font-semibold text-white dark:bg-teal-500 dark:text-[#070B12]"
+                          className="inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0a0a0a] px-4 py-2 text-xs font-semibold text-white dark:bg-teal-500 dark:text-[#050505]"
                         >
                           <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Gemini AI CV</span>
@@ -1354,7 +1354,7 @@ export function InternWorkspace({
                         </p>
                       </div>
 
-                      <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-xl bg-[#0B1220] px-4 py-2 text-xs font-semibold text-white hover:bg-teal-600 dark:bg-teal-500 dark:text-[#070B12]">
+                      <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-xl bg-[#0a0a0a] px-4 py-2 text-xs font-semibold text-white hover:bg-teal-600 dark:bg-teal-500 dark:text-[#050505]">
                         <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{analyzing ? 'Analyzing with Gemini...' : 'Upload CV & Analyze'}</span>
                         <input
@@ -1633,7 +1633,7 @@ export function InternWorkspace({
                     <button
                       type="submit"
                       disabled={saving}
-                      className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] disabled:opacity-60 dark:bg-teal-500 dark:text-[#070B12]"
+                      className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl bg-[#0a0a0a] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1c1c1c] disabled:opacity-60 dark:bg-teal-500 dark:text-[#050505]"
                     >
                       <Save className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{saving ? 'Saving...' : 'Save Changes'}</span>
@@ -1741,7 +1741,7 @@ export function InternWorkspace({
 
                       <button
                         type="submit"
-                        className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-4 py-1.5 text-xs font-semibold text-white dark:bg-teal-500 dark:text-[#070B12]"
+                        className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0a0a0a] px-4 py-1.5 text-xs font-semibold text-white dark:bg-teal-500 dark:text-[#050505]"
                       >
                         <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{tab === 'achievements' ? 'Save Achievement' : 'Publish to Showcase'}</span>
@@ -1841,7 +1841,7 @@ export function InternWorkspace({
                     <button
                       type="submit"
                       disabled={saving}
-                      className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white dark:bg-teal-500 dark:text-[#070B12]"
+                      className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl bg-[#0a0a0a] px-5 py-2 text-xs font-semibold text-white dark:bg-teal-500 dark:text-[#050505]"
                     >
                       <Save className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{saving ? 'Publishing...' : 'Publish My Tect0nic Journey'}</span>
@@ -1860,10 +1860,10 @@ export function InternWorkspace({
                             <img
                               src={avatarUrl || profile.avatar_url || ''}
                               alt={profile.full_name}
-                              className="relative h-16 w-16 rounded-full border-2 border-white object-cover dark:border-[#0E131D]"
+                              className="relative h-16 w-16 rounded-full border-2 border-white object-cover dark:border-[#101010]"
                             />
                           ) : (
-                            <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-[#0B1220] font-mono text-base font-bold text-teal-300">
+                            <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-[#0a0a0a] font-mono text-base font-bold text-teal-300">
                               {profile.full_name.slice(0, 2).toUpperCase()}
                             </div>
                           )}
@@ -2022,7 +2022,7 @@ export function InternWorkspace({
                     <button
                       type="submit"
                       disabled={saving}
-                      className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] disabled:opacity-60 dark:bg-teal-500 dark:text-[#070B12]"
+                      className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl bg-[#0a0a0a] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1c1c1c] disabled:opacity-60 dark:bg-teal-500 dark:text-[#050505]"
                     >
                       <Save className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{saving ? 'Saving...' : 'Save Settings & Password'}</span>

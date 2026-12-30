@@ -411,7 +411,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
     accent: themeDefaults.accent,
     cornerStyle: themeDefaults.cornerStyle,
     defaultHeroMode: themeDefaults.defaultHeroMode,
-    topBarBg: themeDefaults.topBarBg || '#0B1220',
+    topBarBg: themeDefaults.topBarBg || '#0a0a0a',
     topBarText: themeDefaults.topBarText || '#F8FAFC',
   });
 
@@ -422,7 +422,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
       accent: themeDefaults.accent,
       cornerStyle: themeDefaults.cornerStyle,
       defaultHeroMode: themeDefaults.defaultHeroMode,
-      topBarBg: themeDefaults.topBarBg || '#0B1220',
+      topBarBg: themeDefaults.topBarBg || '#0a0a0a',
       topBarText: themeDefaults.topBarText || '#F8FAFC',
     });
   }, [themeDefaults]);
@@ -1403,7 +1403,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
         className={`relative flex min-h-screen flex-col items-center justify-center px-4 py-12 transition-colors duration-300 ${
           portalDark
             ? 'bg-[radial-gradient(circle_at_25%_20%,#0a1828_0%,#060911_65%)] text-white'
-            : 'bg-[radial-gradient(circle_at_70%_25%,#f4f8fb_0%,#f8fafc_60%)] text-[#0F172A]'
+            : 'bg-[radial-gradient(circle_at_70%_25%,#f4f8fb_0%,#f8fafc_60%)] text-[#111111]'
         }`}
       >
         <button
@@ -1469,7 +1469,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                   } ${
                     portalDark
                       ? 'border-teal-400/40 bg-teal-400/10 text-teal-200 hover:bg-teal-400/20'
-                      : 'border-teal-700/30 bg-[#E6F7F5] text-[#0B4F47] hover:bg-[#D5F3EF]'
+                      : 'border-teal-700/30 bg-[#f5f5f5] text-[#0B4F47] hover:bg-[#D5F3EF]'
                   }`}
                 >
                   {tectoRedirecting ? (
@@ -1621,7 +1621,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                 className={`mt-2 flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold text-white transition-all disabled:opacity-60 ${
                   portalDark
                     ? 'border border-white/10 bg-[#151B26] shadow-[0_8px_24px_rgba(45,212,191,0.16)] hover:bg-[#1B2332]'
-                    : 'bg-[#0B1220] hover:bg-[#162136]'
+                    : 'bg-[#0a0a0a] hover:bg-[#1c1c1c]'
                 }`}
               >
                 <span>
@@ -1644,7 +1644,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                   className={`flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition-all disabled:opacity-60 ${
                     portalDark
                       ? 'border-teal-500/35 bg-teal-500/10 text-teal-300 hover:bg-teal-500/20'
-                      : 'border-teal-600/25 bg-[#E6F7F5] text-[#0F766E] hover:bg-[#D5F3EF]'
+                      : 'border-teal-600/25 bg-[#f5f5f5] text-[#262626] hover:bg-[#D5F3EF]'
                   }`}
                 >
                   <Fingerprint className="h-4 w-4" aria-hidden="true" />
@@ -1663,7 +1663,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                 className={`w-full cursor-pointer pt-1 text-center font-mono text-[10.5px] transition-colors ${
                   portalDark
                     ? 'text-teal-400/85 hover:text-teal-300'
-                    : 'text-slate-500 hover:text-[#0F766E]'
+                    : 'text-slate-500 hover:text-[#262626]'
                 }`}
               >
                 {activateMode
@@ -1749,17 +1749,17 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
     dbCounts.industries_count;
 
   const pageBg = portalDark
-    ? 'bg-[#070B12] text-slate-100'
-    : 'bg-[#F5F7FA] text-[#0F172A]';
+    ? 'bg-[#050505] text-slate-100'
+    : 'bg-[#F5F7FA] text-[#111111]';
   const cardSurface = portalDark
-    ? 'border-white/10 bg-[#0E131D] text-slate-100 shadow-[0_18px_40px_rgba(0,0,0,0.45)]'
-    : 'border-slate-200/85 bg-white text-[#0F172A] shadow-[0_12px_34px_rgba(15,23,42,0.05)]';
+    ? 'border-white/10 bg-[#101010] text-slate-100 shadow-[0_18px_40px_rgba(0,0,0,0.45)]'
+    : 'border-slate-200/85 bg-white text-[#111111] shadow-[0_12px_34px_rgba(15,23,42,0.05)]';
   const subSurface = portalDark
     ? 'border-white/10 bg-white/[0.03]'
     : 'border-slate-200/80 bg-[#F8FAFC]';
   const inputSurface = portalDark
-    ? 'border-white/12 bg-[#141A26] text-white placeholder:text-slate-500'
-    : 'border-slate-200 bg-white text-[#0F172A] placeholder:text-slate-400';
+    ? 'border-white/12 bg-[#161616] text-white placeholder:text-slate-500'
+    : 'border-slate-200 bg-white text-[#111111] placeholder:text-slate-400';
 
   const navGroups: {
     group: string;
@@ -1847,7 +1847,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
         }`}
       >
         {collapsed ? (
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F172A] font-mono text-xs font-bold text-white">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#111111] font-mono text-xs font-bold text-white">
             T°
           </div>
         ) : (
@@ -1904,7 +1904,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                       isActive
                         ? portalDark
                           ? 'bg-teal-500/20 font-semibold text-teal-300'
-                          : 'bg-[#E6F7F5] font-semibold text-[#0F766E] shadow-xs'
+                          : 'bg-[#f5f5f5] font-semibold text-[#262626] shadow-xs'
                         : portalDark
                           ? 'text-slate-300 hover:bg-white/[0.05] hover:text-white'
                           : 'text-slate-600 hover:bg-white hover:text-slate-900'
@@ -2025,7 +2025,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
       {/* Mobile Top Bar (< lg) */}
       <header
         className={`sticky top-0 z-30 flex items-center justify-between border-b px-4 py-3 backdrop-blur-md lg:hidden ${
-          portalDark ? 'border-white/10 bg-[#070B12]/90' : 'border-slate-200/80 bg-white/90'
+          portalDark ? 'border-white/10 bg-[#050505]/90' : 'border-slate-200/80 bg-white/90'
         }`}
       >
         <div className="flex items-center gap-3">
@@ -2075,7 +2075,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
           <aside
             onClick={(e) => e.stopPropagation()}
             className={`h-full w-[260px] border-r shadow-2xl ${
-              portalDark ? 'border-white/10 bg-[#0E131D]' : 'border-slate-200 bg-white'
+              portalDark ? 'border-white/10 bg-[#101010]' : 'border-slate-200 bg-white'
             }`}
           >
             {SidebarContent(false)}
@@ -2101,7 +2101,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
             <div className="flex items-center gap-3">
               <div
                 className={`flex h-9 w-9 items-center justify-center rounded-xl ${
-                  portalDark ? 'bg-teal-500/15 text-teal-300' : 'bg-[#E6F7F5] text-[#0F766E]'
+                  portalDark ? 'bg-teal-500/15 text-teal-300' : 'bg-[#f5f5f5] text-[#262626]'
                 }`}
               >
                 <ActiveHeaderIcon className="h-4 w-4" aria-hidden="true" />
@@ -2233,7 +2233,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                       className={`flex w-full cursor-pointer items-center gap-2.5 rounded-xl border px-4 py-3 text-left text-xs font-medium transition-colors ${
                         portalDark
                           ? 'border-teal-500/25 bg-teal-500/10 text-teal-200 hover:bg-teal-500/15'
-                          : 'border-teal-200 bg-[#ECFAF8] text-[#0F766E] hover:bg-[#DFF6F3]'
+                          : 'border-teal-200 bg-[#ECFAF8] text-[#262626] hover:bg-[#DFF6F3]'
                       }`}
                     >
                       <span className="h-2 w-2 shrink-0 rounded-full bg-teal-500" />
@@ -2277,7 +2277,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                                 }}
                                 className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors ${
                                   portalDark
-                                    ? 'border-white/10 bg-[#0E131D] hover:border-teal-400/40'
+                                    ? 'border-white/10 bg-[#101010] hover:border-teal-400/40'
                                     : 'border-slate-200/80 bg-white hover:border-teal-500/40'
                                 }`}
                               >
@@ -2340,7 +2340,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                               key={row.title}
                               className={`flex items-center gap-3 rounded-xl border px-3.5 py-2.5 ${
                                 portalDark
-                                  ? 'border-white/8 bg-[#0E131D]'
+                                  ? 'border-white/8 bg-[#101010]'
                                   : 'border-slate-200/80 bg-white'
                               }`}
                             >
@@ -2666,7 +2666,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                       <button
                         type="submit"
                         disabled={saving}
-                        className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl bg-[#0B1220] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                        className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl bg-[#0a0a0a] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#1c1c1c] dark:bg-teal-500 dark:text-[#050505]"
                       >
                         <Save className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{saving ? 'Saving...' : 'Save Project'}</span>
@@ -2690,7 +2690,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                         <button
                           type="submit"
                           disabled={saving || !newClientName.trim()}
-                          className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl bg-[#0B1220] px-3 py-2 font-mono text-[11px] font-semibold text-white disabled:opacity-50 dark:bg-teal-500 dark:text-[#070B12]"
+                          className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl bg-[#0a0a0a] px-3 py-2 font-mono text-[11px] font-semibold text-white disabled:opacity-50 dark:bg-teal-500 dark:text-[#050505]"
                         >
                           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                           Add Client
@@ -2908,7 +2908,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                         type="button"
                         onClick={handleSaveClients}
                         disabled={saving}
-                        className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl bg-[#0B1220] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                        className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl bg-[#0a0a0a] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#1c1c1c] dark:bg-teal-500 dark:text-[#050505]"
                       >
                         <Save className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{saving ? 'Saving...' : 'Save Client Profile'}</span>
@@ -3045,7 +3045,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                                 href={`mailto:${activeContact.email}?subject=${encodeURIComponent(
                                   `Re: ${activeContact.subject || 'Tect0nic Inquiry'}`,
                                 )}`}
-                                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#0B1220] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#0a0a0a] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#1c1c1c] dark:bg-teal-500 dark:text-[#050505]"
                               >
                                 <Mail className="h-3.5 w-3.5" aria-hidden="true" />
                                 <span>Reply via Email</span>
@@ -3218,7 +3218,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                         <button
                           type="submit"
                           disabled={saving}
-                          className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl bg-[#0B1220] px-6 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                          className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl bg-[#0a0a0a] px-6 py-2 text-xs font-semibold text-white hover:bg-[#1c1c1c] dark:bg-teal-500 dark:text-[#050505]"
                         >
                           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>{saving ? 'Creating...' : 'Create Wing'}</span>
@@ -3497,7 +3497,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                       type="button"
                       onClick={() => handleSaveWing(activeWing)}
                       disabled={saving}
-                      className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl bg-[#0B1220] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                      className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl bg-[#0a0a0a] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#1c1c1c] dark:bg-teal-500 dark:text-[#050505]"
                     >
                       <Save className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{saving ? 'Saving...' : 'Save Wing'}</span>
@@ -3559,7 +3559,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                           type="button"
                           onClick={handleAddMember}
                           disabled={saving}
-                          className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                          className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0a0a0a] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1c1c1c] dark:bg-teal-500 dark:text-[#050505]"
                         >
                           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Add Member</span>
@@ -3840,7 +3840,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                             type="button"
                             onClick={() => handleSaveLeader(member)}
                             disabled={saving}
-                            className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                            className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0a0a0a] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1c1c1c] dark:bg-teal-500 dark:text-[#050505]"
                           >
                             <Save className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>Save Member</span>
@@ -3897,7 +3897,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                                 imageUrl: '',
                                 pricingLabel: '',
                                 highlights: [],
-                                accentColor: '#0F766E',
+                                accentColor: '#262626',
                                 featured: true,
                                 orderIndex: prev.length,
                               },
@@ -4083,7 +4083,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                                     value={
                                       /^#[0-9a-fA-F]{6}$/.test(product.accentColor)
                                         ? product.accentColor
-                                        : '#0F766E'
+                                        : '#262626'
                                     }
                                     onChange={(e) => patch({ accentColor: e.target.value })}
                                     className="h-9 w-12 cursor-pointer rounded-lg border border-transparent bg-transparent"
@@ -4104,7 +4104,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                         type="button"
                         onClick={handleSaveProducts}
                         disabled={saving}
-                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0a0a0a] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1c1c1c] dark:bg-teal-500 dark:text-[#050505]"
                       >
                         <Save className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{saving ? 'Saving...' : 'Save Products'}</span>
@@ -4146,7 +4146,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                         type="button"
                         onClick={handleSaveHero}
                         disabled={saving}
-                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0a0a0a] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1c1c1c] dark:bg-teal-500 dark:text-[#050505]"
                       >
                         <Save className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Save Hero</span>
@@ -4226,7 +4226,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                         type="button"
                         onClick={handleSaveHomeSections}
                         disabled={saving}
-                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0a0a0a] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1c1c1c] dark:bg-teal-500 dark:text-[#050505]"
                       >
                         <Save className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{saving ? 'Saving...' : 'Save Homepage Sections'}</span>
@@ -4300,7 +4300,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                         type="button"
                         onClick={handleSaveHeroBackground}
                         disabled={saving}
-                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0a0a0a] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1c1c1c] dark:bg-teal-500 dark:text-[#050505]"
                       >
                         <Save className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{saving ? 'Saving...' : 'Save Background Animation'}</span>
@@ -4429,7 +4429,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                         type="button"
                         onClick={handleSaveHangingTiles}
                         disabled={saving}
-                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0a0a0a] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1c1c1c] dark:bg-teal-500 dark:text-[#050505]"
                       >
                         <Save className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{saving ? 'Saving...' : 'Save Hero Tiles'}</span>
@@ -4665,7 +4665,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                           type="button"
                           onClick={handleSavePartners}
                           disabled={saving}
-                          className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                          className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0a0a0a] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1c1c1c] dark:bg-teal-500 dark:text-[#050505]"
                         >
                           <Save className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>{saving ? 'Saving...' : 'Save IT Support Partners'}</span>
@@ -4817,7 +4817,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                           type="button"
                           onClick={handleSaveTestimonials}
                           disabled={saving}
-                          className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                          className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0a0a0a] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1c1c1c] dark:bg-teal-500 dark:text-[#050505]"
                         >
                           <Save className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>{saving ? 'Saving...' : 'Save Testimonials'}</span>
@@ -4995,7 +4995,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                         type="button"
                         onClick={handleSaveNavbar}
                         disabled={saving}
-                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0a0a0a] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1c1c1c] dark:bg-teal-500 dark:text-[#050505]"
                       >
                         <Save className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{saving ? 'Saving...' : 'Save Navbar'}</span>
@@ -5055,7 +5055,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                         type="button"
                         onClick={handleSaveCustomScript}
                         disabled={saving}
-                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0a0a0a] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1c1c1c] dark:bg-teal-500 dark:text-[#050505]"
                       >
                         <Save className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{saving ? 'Saving...' : 'Save Custom Script'}</span>
@@ -5101,7 +5101,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                           type="button"
                           onClick={handleSaveTectoToken}
                           disabled={saving || !tectoTokenInput.trim()}
-                          className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white disabled:opacity-50 dark:bg-teal-500 dark:text-[#070B12]"
+                          className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0a0a0a] px-5 py-2 text-xs font-semibold text-white disabled:opacity-50 dark:bg-teal-500 dark:text-[#050505]"
                         >
                           <Save className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Verify & Save Token</span>
@@ -5144,7 +5144,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                               notify('Tecto ID client secret saved');
                             } else notify(json?.error || 'Failed to save client secret');
                           }}
-                          className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white disabled:opacity-50 dark:bg-teal-500 dark:text-[#070B12]"
+                          className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0a0a0a] px-5 py-2 text-xs font-semibold text-white disabled:opacity-50 dark:bg-teal-500 dark:text-[#050505]"
                         >
                           <Save className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Save Client Secret</span>
@@ -5190,7 +5190,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                               notify('Urban Cloud PIN saved — image uploads now host on Urban Cloud');
                             } else notify(json?.error || 'Failed to save Urban Cloud PIN');
                           }}
-                          className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white disabled:opacity-50 dark:bg-teal-500 dark:text-[#070B12]"
+                          className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0a0a0a] px-5 py-2 text-xs font-semibold text-white disabled:opacity-50 dark:bg-teal-500 dark:text-[#050505]"
                         >
                           <Save className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Verify & Save PIN</span>
@@ -5261,7 +5261,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                           </label>
                         ))}
                       </div>
-                      <button type="button" onClick={handleSaveCompany} disabled={saving} className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl bg-[#0B1220] px-6 py-2.5 text-xs font-semibold text-white dark:bg-teal-500 dark:text-[#070B12]">
+                      <button type="button" onClick={handleSaveCompany} disabled={saving} className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl bg-[#0a0a0a] px-6 py-2.5 text-xs font-semibold text-white dark:bg-teal-500 dark:text-[#050505]">
                         <Save className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{saving ? 'Saving...' : 'Save Company & Contact'}</span>
                       </button>
@@ -5502,7 +5502,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                               num: '03',
                               title: 'Lifted letters',
                               desc: 'Accent surface with 3D lifted letter physics',
-                              cardStyle: 'bg-[#0F766E] text-white border-[#0F766E]',
+                              cardStyle: 'bg-[#262626] text-white border-[#262626]',
                             },
                           ] as const
                         ).map((m) => {
@@ -5537,7 +5537,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                         type="button"
                         onClick={handleSaveThemeDefaults}
                         disabled={saving}
-                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0a0a0a] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1c1c1c] dark:bg-teal-500 dark:text-[#050505]"
                       >
                         <Save className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{saving ? 'Saving...' : 'Save Primary Theme & Mode'}</span>
@@ -5619,7 +5619,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                         type="button"
                         onClick={handleSaveThemeDefaults}
                         disabled={saving}
-                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0a0a0a] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1c1c1c] dark:bg-teal-500 dark:text-[#050505]"
                       >
                         <Save className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{saving ? 'Saving...' : 'Save Top Bar Colors'}</span>
@@ -5636,7 +5636,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
       {toast && (
         <div
           role="status"
-          className="fixed right-5 bottom-5 z-50 rounded-full bg-[#0B1220] px-4 py-2 text-xs font-semibold text-white shadow-xl"
+          className="fixed right-5 bottom-5 z-50 rounded-full bg-[#0a0a0a] px-4 py-2 text-xs font-semibold text-white shadow-xl"
         >
           {toast}
         </div>

@@ -95,7 +95,7 @@ export function InternIdCard({ data }: { data: InternIdCardData }) {
           role="img"
           aria-label={`Intern ID card for ${data.fullName}, ${data.internCode}`}
         >
-          <div className="bg-gradient-to-br from-[#0B1220] via-[#0d2b2b] to-teal-700 px-5 pt-4 pb-14 text-white">
+          <div className="bg-gradient-to-br from-[#0a0a0a] via-[#0d2b2b] to-teal-700 px-5 pt-4 pb-14 text-white">
             <div className="flex items-center justify-between">
               <TectonicBrandLogo variant="compact" inverted />
               <span className="rounded-full bg-white/15 px-2.5 py-1 font-mono text-[9px] font-bold tracking-[0.16em]">

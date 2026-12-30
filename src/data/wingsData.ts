@@ -66,7 +66,7 @@ export const TECTONIC_WINGS: TectonicWing[] = [
       { year: '2026', milestone: 'AI-Powered Development Tools Release' },
     ],
     hallOfFame: 'IIUC NextGEN Hackathon — placed 11th place',
-    accentColor: '#F0287A',
+    accentColor: '#585858',
     sheetBg: '#EAE6DD',
   },
   {
@@ -92,7 +92,7 @@ export const TECTONIC_WINGS: TectonicWing[] = [
       { year: '2024', milestone: 'Traffic Management Academic Project' },
     ],
     hallOfFame: '2nd Place — BGC CSE Fest',
-    accentColor: '#3A9AD9',
+    accentColor: '#8a8a8a',
     sheetBg: '#E3EAF0',
   },
 ];

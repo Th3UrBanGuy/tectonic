@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { mono } from '../utils/mono';
 import {
   ArrowUpRight,
   Check,
@@ -317,7 +318,7 @@ export function WingsSection({ onNavigateCompany, onNavigateContact }: WingsSect
                       ) : (
                         <WingLogoEmblem
                           variant={wing.markVariant}
-                          accentColor={wing.accentColor}
+                          accentColor={mono(wing.accentColor)}
                         />
                       )}
                     </motion.div>
@@ -541,7 +542,7 @@ export function WingsSection({ onNavigateCompany, onNavigateContact }: WingsSect
 
                   {/* Our Mission */}
                   <div className="mt-4 border-t border-black/12 pt-4">
-                    <div className="font-mono text-[10.5px] font-semibold tracking-[0.08em] text-[#C81B64] uppercase">
+                    <div className="font-mono text-[10.5px] font-semibold tracking-[0.08em] text-[#262626] uppercase">
                       Our Mission
                     </div>
                     <p className="mt-2 text-[15px] leading-relaxed font-normal text-[#222222] sm:text-[16px]">
@@ -558,7 +559,7 @@ export function WingsSection({ onNavigateCompany, onNavigateContact }: WingsSect
                       <ul className="mt-2.5 space-y-2">
                         {activeWing.capabilities.map((cap, capIdx) => (
                           <li key={cap} className="flex items-baseline gap-2.5 text-[13.5px] font-medium text-[#111111]">
-                            <span className="font-mono text-[10px] font-semibold text-[#C81B64] tabular-nums">
+                            <span className="font-mono text-[10px] font-semibold text-[#262626] tabular-nums">
                               0{capIdx + 1}
                             </span>
                             <span>{cap}</span>
@@ -595,7 +596,7 @@ export function WingsSection({ onNavigateCompany, onNavigateContact }: WingsSect
                           key={`${entry.year}-${entry.milestone}-${tIdx}`}
                           className="flex items-baseline gap-4 py-3 text-[13.5px] text-[#111111]"
                         >
-                          <span className="w-12 shrink-0 font-mono text-xs font-semibold text-[#C81B64] tabular-nums">
+                          <span className="w-12 shrink-0 font-mono text-xs font-semibold text-[#262626] tabular-nums">
                             {entry.year}
                           </span>
                           <span className="font-medium">{entry.milestone}</span>
@@ -614,7 +615,7 @@ export function WingsSection({ onNavigateCompany, onNavigateContact }: WingsSect
                           href={activeWing.resources.websiteUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#111111] px-4 py-1.5 font-mono text-[11px] font-semibold text-white transition-colors hover:bg-[#F0287A]"
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#111111] px-4 py-1.5 font-mono text-[11px] font-semibold text-white transition-colors hover:bg-[#0a0a0a]"
                         >
                           <span>Wing Portal</span>
                           <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -660,7 +661,7 @@ export function WingsSection({ onNavigateCompany, onNavigateContact }: WingsSect
                     <button
                       type="button"
                       onClick={handleCopyBrief}
-                      className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full bg-[#111111] px-6 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#F0287A] whitespace-nowrap shrink-0"
+                      className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full bg-[#111111] px-6 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#0a0a0a] whitespace-nowrap shrink-0"
                     >
                       {copiedId === activeWing.id ? (
                         <Check className="h-3.5 w-3.5" aria-hidden="true" />
