@@ -38,14 +38,28 @@ function PhoneMockup({ product }: { product: SiteProduct }) {
 
 function ProductCard({ product, offset, reduceMotion }: { product: SiteProduct; offset: number; reduceMotion: boolean }) {
   const solves = product.description || product.highlights[0] || '';
-  const focus = Math.max(0, 1 - Math.abs(offset));
+  // Distance from stage centre (0 = dead centre, 1 = one card away).
+  // Smoothstep easing so growth feels premium: gentle at the edges,
+  // swelling as the card arrives in front, shrinking as it leaves.
+  const dist = Math.min(1, Math.abs(offset));
+  const eased = dist * dist * (3 - 2 * dist);
+  const focus = 1 - eased;
+  const scale = 0.88 + focus * 0.18; // 1.06 centre → 0.88 at the sides
+  const tilt = Math.max(-1, Math.min(1, offset)) * -7; // face the centre
   return (
     <article
-      className="relative flex h-[462px] w-[min(76vw,300px)] shrink-0 flex-col overflow-hidden rounded-[26px] text-white shadow-[0_32px_70px_rgba(0,0,0,0.28)] will-change-transform sm:h-[482px] sm:w-[324px]"
+      data-product-card
+      data-focus={focus.toFixed(3)}
+      className="relative flex h-[462px] w-[min(76vw,300px)] shrink-0 origin-center flex-col overflow-hidden rounded-[26px] text-white will-change-transform sm:h-[482px] sm:w-[324px]"
       style={{
         background: `linear-gradient(155deg, ${product.accentColor} 0%, ${product.accentColor}cc 55%, #0b1220 140%)`,
-        transform: reduceMotion ? undefined : `translateY(${(1 - focus) * 12}px)`,
-        opacity: 0.72 + focus * 0.28,
+        transform: reduceMotion
+          ? undefined
+          : `perspective(1100px) translateY(${(1 - focus) * 14}px) rotateY(${tilt}deg) scale(${scale})`,
+        opacity: reduceMotion ? 1 : 0.55 + focus * 0.45,
+        filter: reduceMotion ? undefined : `saturate(${0.75 + focus * 0.35})`,
+        boxShadow: `0 ${18 + focus * 26}px ${40 + focus * 44}px rgba(0,0,0,${0.16 + focus * 0.2})`,
+        zIndex: Math.round(focus * 10),
       }}
     >
       <div aria-hidden="true" className="pointer-events-none absolute -top-16 -right-16 h-44 w-44 rounded-full bg-white/15 blur-3xl" />
@@ -152,7 +166,7 @@ export function ProductsSection() {
         <div className="mt-6 sm:mt-8">
           <motion.div
             ref={trackRef}
-            className="flex w-max items-stretch gap-5 pr-[max(1rem,calc(50vw-162px))] pl-[max(1rem,calc(50vw-150px))] will-change-transform sm:pl-[max(1.5rem,calc(50vw-162px))]"
+            className="flex w-max items-stretch gap-5 pr-[calc(50vw-min(38vw,150px))] pl-[calc(50vw-min(38vw,150px))] will-change-transform sm:pr-[calc(50vw-162px)] sm:pl-[calc(50vw-162px)]"
             style={{ x: -progress * shift }}
           >
             {visible.map((p, i) => (
