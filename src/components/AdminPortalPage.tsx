@@ -3848,6 +3848,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                                 accessModel: 'Subscription',
                                 status: 'Live',
                                 liveUrl: '',
+                                imageUrl: '',
                                 pricingLabel: '',
                                 highlights: [],
                                 accentColor: '#0F766E',
@@ -3993,6 +3994,13 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                                   className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
                                 />
                               </label>
+                              <ImageUploadField
+                                label="Product image / screenshot (shows in phone mockup)"
+                                value={product.imageUrl || ''}
+                                onChange={(v) => patch({ imageUrl: v })}
+                                inputSurface={inputSurface}
+                                onNotify={notify}
+                              />
                               <label className="block text-xs font-semibold">
                                 Pricing label
                                 <input

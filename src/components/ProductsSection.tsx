@@ -16,6 +16,9 @@ function PhoneMockup({ product, back = false }: { product: SiteProduct; back?: b
   return (
     <div aria-hidden="true" className={`relative w-[118px] shrink-0 overflow-hidden rounded-[26px] border-[5px] border-black/85 bg-white shadow-[0_24px_48px_rgba(0,0,0,0.28)] sm:w-[138px] ${back ? 'mt-8 -rotate-6 opacity-95' : 'z-10 rotate-3'}`}>
       <div className="mx-auto mt-1.5 h-3.5 w-14 rounded-full bg-black/85" />
+      {product.imageUrl ? (
+        <img src={product.imageUrl} alt="" loading="lazy" className={`mt-1.5 h-[210px] w-full object-cover object-top ${back ? 'opacity-90' : ''}`} />
+      ) : (
       <div className="px-3 pt-2 pb-4">
         <div className="flex items-center gap-1.5">
           <span className="flex h-6 w-6 items-center justify-center rounded-lg text-[10px] font-bold text-white" style={{ backgroundColor: product.accentColor }}>{product.name.slice(0,1)}</span>
@@ -34,6 +37,7 @@ function PhoneMockup({ product, back = false }: { product: SiteProduct; back?: b
         </div>
         <div className="mt-3 rounded-full py-1.5 text-center text-[9px] font-bold text-white" style={{backgroundColor:product.accentColor}}>{product.status}</div>
       </div>
+      )}
     </div>
   );
 }

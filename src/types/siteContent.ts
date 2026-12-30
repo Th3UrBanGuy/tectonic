@@ -9,6 +9,7 @@ export interface SiteProduct {
   accessModel: string;
   status: string;
   liveUrl: string;
+  imageUrl: string;
   pricingLabel: string;
   highlights: string[];
   accentColor: string;

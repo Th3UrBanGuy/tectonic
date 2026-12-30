@@ -29,6 +29,7 @@ import { invalidateBootstrapCache, warmBootstrapCache } from './bootstrapCache.j
 import {
   PRODUCT_SELECT_COLUMNS,
   ensureLeadershipGroupColumn,
+  ensureProductImageColumn,
   ensureSpotlightTable,
   fetchItSupportPartners,
   fetchNavbarConfig,
@@ -137,6 +138,7 @@ interface ProductInput {
   accessModel: string;
   status: string;
   liveUrl: string;
+  imageUrl: string;
   pricingLabel: string;
   highlights: string[];
   accentColor: string;
@@ -172,6 +174,7 @@ function sanitizeProductInput(input: unknown): ProductInput | null {
     accessModel: sanitizePlainText(obj.accessModel, 40) || 'Subscription',
     status: sanitizePlainText(obj.status, 30) || 'Live',
     liveUrl: safeUrl(obj.liveUrl) || '',
+    imageUrl: safeUrl(obj.imageUrl, true) || '',
     pricingLabel: sanitizePlainText(obj.pricingLabel, 80),
     highlights,
     accentColor: /^#[0-9a-fA-F]{3,8}$/.test(String(obj.accentColor || '').trim())
@@ -412,6 +415,7 @@ adminRouter.post('/auth/logout', (_req, res) => {
 adminRouter.get('/admin/overview', requireAdminAuth, async (_req, res, next) => {
   try {
     await ensureLeadershipGroupColumn();
+    await ensureProductImageColumn();
     const [projects, wings, leadership, settings, contacts, countsRes, productsRes, navbarConfig] =
       await Promise.all([
       pool.query(
@@ -1072,6 +1076,7 @@ adminRouter.put('/admin/settings/theme', requireAdminAuth, async (req, res, next
 adminRouter.put('/admin/products', requireAdminAuth, async (req, res, next) => {
   try {
     const b = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    await ensureProductImageColumn();
     const list = Array.isArray(b.products) ? b.products.slice(0, 50) : [];
     const existingRes = await pool.query<{ id: number; slug: string }>(
       `SELECT id, slug FROM public.products`,
@@ -1102,6 +1107,7 @@ adminRouter.put('/admin/products', requireAdminAuth, async (req, res, next) => {
         item.accessModel,
         item.status,
         item.liveUrl || null,
+        item.imageUrl || null,
         item.pricingLabel,
         JSON.stringify(item.highlights),
         item.accentColor,
@@ -1114,8 +1120,8 @@ adminRouter.put('/admin/products', requireAdminAuth, async (req, res, next) => {
         const updated = await pool.query(
           `UPDATE public.products
            SET slug=$2, name=$3, tagline=$4, description=$5, category=$6, access_model=$7,
-               status=$8, live_url=$9, pricing_label=$10, highlights=$11::jsonb,
-               accent_color=$12, featured=$13, order_index=$14, updated_at=NOW()
+               status=$8, live_url=$9, image_url=$10, pricing_label=$11, highlights=$12::jsonb,
+               accent_color=$13, featured=$14, order_index=$15, updated_at=NOW()
            WHERE id=$1
            RETURNING ${PRODUCT_SELECT_COLUMNS}`,
           [item.id, ...values],
@@ -1124,9 +1130,9 @@ adminRouter.put('/admin/products', requireAdminAuth, async (req, res, next) => {
       } else {
         const inserted = await pool.query(
           `INSERT INTO public.products
-            (slug, name, tagline, description, category, access_model, status, live_url,
+            (slug, name, tagline, description, category, access_model, status, live_url, image_url,
              pricing_label, highlights, accent_color, featured, order_index)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$13,$14)
            RETURNING ${PRODUCT_SELECT_COLUMNS}`,
           values,
         );
