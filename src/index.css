@@ -690,10 +690,13 @@ body {
 @keyframes tcShimmer{100%{transform:translateY(100%)}}
 .tc-skel-dark{background:rgba(255,255,255,.14)}
 .tc-skel-dark::after{background:linear-gradient(180deg,transparent,rgba(255,255,255,.28),transparent)}
-@keyframes tcReveal{from{opacity:0;transform:translateY(-18px);clip-path:inset(0 0 100% 0)}to{opacity:1;transform:none;clip-path:inset(0 0 0 0)}}
+@keyframes tcReveal{from{opacity:0;transform:translateY(-18px)}to{opacity:1;transform:none}}
 .tc-reveal>*{animation:tcReveal .8s cubic-bezier(.22,1,.36,1) backwards}
 .tc-reveal>*:nth-child(2){animation-delay:.08s}.tc-reveal>*:nth-child(3){animation-delay:.16s}
 .tc-reveal>*:nth-child(4){animation-delay:.24s}.tc-reveal>*:nth-child(5){animation-delay:.32s}
 .tc-reveal>*:nth-child(6){animation-delay:.4s}.tc-reveal>*:nth-child(n+7){animation-delay:.48s}
 @media (prefers-reduced-motion:reduce){.tc-skel::after,.tc-reveal>*{animation:none}}
 
+
+/* Anchor targets clear the fixed notch navbar when scrolled to */
+#top,#projects,#clients,#wings,#products,#spotlight,#it-support{scroll-margin-top:64px}

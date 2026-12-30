@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { Component, lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { MotionConfig } from 'motion/react';
 import { TectonicCanvasStage } from './components/TectonicCanvasStage';
 import { NotchNavbar } from './components/NotchNavbar';
@@ -17,55 +18,91 @@ import {
 import { PwaInstallPrompt } from './components/PwaInstallPrompt';
 import { CustomScriptInjector } from './components/CustomScriptInjector';
 import { SiteDataProvider, useSiteData } from './context/SiteDataContext';
+/**
+ * Lazy chunk loading that survives a new deployment: if the hashed chunk
+ * from the previous build is gone (404 / MIME error), retry once, then
+ * reload the page once to pick up the fresh index.html. Without this a
+ * failed chunk unmounts the whole app and leaves a blank page until the
+ * user manually refreshes.
+ */
+function lazyWithRetry<T extends ComponentType<any>>(
+  load: () => Promise<{ default: T }>,
+  name: string,
+) {
+  return lazy(async () => {
+    try {
+      return await load();
+    } catch {
+      try {
+        return await load();
+      } catch (err) {
+        const key = `tectonic_chunk_reload_${name}`;
+        if (!sessionStorage.getItem(key)) {
+          sessionStorage.setItem(key, '1');
+          window.location.reload();
+          // Keep Suspense pending while the reload happens.
+          return new Promise<{ default: T }>(() => undefined);
+        }
+        throw err;
+      }
+    }
+  });
+}
 
-const ProductsSection = lazy(() =>
-  import('./components/ProductsSection').then((m) => ({ default: m.ProductsSection })),
-);
-const ProjectsFanSection = lazy(() =>
-  import('./components/ProjectsFanSection').then((m) => ({ default: m.ProjectsFanSection })),
-);
-const ClientsSection = lazy(() =>
-  import('./components/ClientsSection').then((m) => ({ default: m.ClientsSection })),
-);
-const ItSupportSection = lazy(() =>
-  import('./components/ItSupportSection').then((m) => ({ default: m.ItSupportSection })),
-);
-const TestimonialsSection = lazy(() =>
-  import('./components/TestimonialsSection').then((m) => ({ default: m.TestimonialsSection })),
-);
-const WingsSection = lazy(() =>
-  import('./components/WingsSection').then((m) => ({ default: m.WingsSection })),
-);
-const ContactCtaSection = lazy(() =>
-  import('./components/ContactCtaSection').then((m) => ({ default: m.ContactCtaSection })),
-);
-const SpotlightSection = lazy(() =>
-  import('./components/SpotlightSection').then((m) => ({ default: m.SpotlightSection })),
-);
-const SpotlightPage = lazy(() =>
-  import('./components/SpotlightPage').then((m) => ({ default: m.SpotlightPage })),
-);
-const CompanyPage = lazy(() =>
-  import('./components/CompanyPage').then((m) => ({ default: m.CompanyPage })),
-);
-const ContactPage = lazy(() =>
-  import('./components/ContactPage').then((m) => ({ default: m.ContactPage })),
-);
-const AdminPortalPage = lazy(() =>
-  import('./components/AdminPortalPage').then((m) => ({ default: m.AdminPortalPage })),
-);
-const InternPortalPage = lazy(() =>
-  import('./components/InternPortalPage').then((m) => ({ default: m.InternPortalPage })),
-);
-const InternshipPage = lazy(() =>
-  import('./components/InternshipPage').then((m) => ({ default: m.InternshipPage })),
-);
-const ProjectsPage = lazy(() =>
-  import('./components/ProjectsPage').then((m) => ({ default: m.ProjectsPage })),
-);
-const NotFoundPage = lazy(() =>
-  import('./components/NotFoundPage').then((m) => ({ default: m.NotFoundPage })),
-);
+/** Last line of defence: never show a blank page on a render/chunk error. */
+class PageErrorBoundary extends Component<
+  { children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {
+    const key = 'tectonic_error_reload';
+    if (!sessionStorage.getItem(key)) {
+      sessionStorage.setItem(key, '1');
+      window.location.reload();
+    }
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="mx-auto flex min-h-[50vh] w-full max-w-[640px] flex-col items-center justify-center px-6 pt-[76px] text-center">
+        <p className="text-base font-semibold">Something did not load properly.</p>
+        <p className="mt-2 text-sm opacity-70">Please reload the page to continue.</p>
+        <button
+          type="button"
+          className="mt-6 rounded-full bg-black px-6 py-3 text-sm font-semibold text-white"
+          onClick={() => {
+            sessionStorage.removeItem('tectonic_error_reload');
+            window.location.reload();
+          }}
+        >
+          Reload
+        </button>
+      </div>
+    );
+  }
+}
+
+
+const ProductsSection = lazyWithRetry(() => import('./components/ProductsSection').then((m) => ({ default: m.ProductsSection })), 'ProductsSection');
+const ProjectsFanSection = lazyWithRetry(() => import('./components/ProjectsFanSection').then((m) => ({ default: m.ProjectsFanSection })), 'ProjectsFanSection');
+const ClientsSection = lazyWithRetry(() => import('./components/ClientsSection').then((m) => ({ default: m.ClientsSection })), 'ClientsSection');
+const ItSupportSection = lazyWithRetry(() => import('./components/ItSupportSection').then((m) => ({ default: m.ItSupportSection })), 'ItSupportSection');
+const TestimonialsSection = lazyWithRetry(() => import('./components/TestimonialsSection').then((m) => ({ default: m.TestimonialsSection })), 'TestimonialsSection');
+const WingsSection = lazyWithRetry(() => import('./components/WingsSection').then((m) => ({ default: m.WingsSection })), 'WingsSection');
+const ContactCtaSection = lazyWithRetry(() => import('./components/ContactCtaSection').then((m) => ({ default: m.ContactCtaSection })), 'ContactCtaSection');
+const SpotlightSection = lazyWithRetry(() => import('./components/SpotlightSection').then((m) => ({ default: m.SpotlightSection })), 'SpotlightSection');
+const SpotlightPage = lazyWithRetry(() => import('./components/SpotlightPage').then((m) => ({ default: m.SpotlightPage })), 'SpotlightPage');
+const CompanyPage = lazyWithRetry(() => import('./components/CompanyPage').then((m) => ({ default: m.CompanyPage })), 'CompanyPage');
+const ContactPage = lazyWithRetry(() => import('./components/ContactPage').then((m) => ({ default: m.ContactPage })), 'ContactPage');
+const AdminPortalPage = lazyWithRetry(() => import('./components/AdminPortalPage').then((m) => ({ default: m.AdminPortalPage })), 'AdminPortalPage');
+const InternPortalPage = lazyWithRetry(() => import('./components/InternPortalPage').then((m) => ({ default: m.InternPortalPage })), 'InternPortalPage');
+const InternshipPage = lazyWithRetry(() => import('./components/InternshipPage').then((m) => ({ default: m.InternshipPage })), 'InternshipPage');
+const ProjectsPage = lazyWithRetry(() => import('./components/ProjectsPage').then((m) => ({ default: m.ProjectsPage })), 'ProjectsPage');
+const NotFoundPage = lazyWithRetry(() => import('./components/NotFoundPage').then((m) => ({ default: m.NotFoundPage })), 'NotFoundPage');
 
 function prefetchRoute(page: ActivePage) {
   if (page === 'company') void import('./components/CompanyPage');
@@ -375,17 +412,49 @@ export default function App() {
 
     // Lazy home sections can mount a few frames after the page switch,
     // so keep retrying until the target section exists in the DOM.
+    // On phones the closing mobile menu (exit animation + focused link
+    // being unmounted) silently cancels the first smooth scroll, so
+    // verify we actually moved and scroll again if we did not — unless
+    // the user grabbed the page themselves in the meantime.
+    let userTookOver = false;
+    const markUser = () => {
+      userTookOver = true;
+    };
+    window.addEventListener('touchmove', markUser, { passive: true, once: true });
+    window.addEventListener('wheel', markUser, { passive: true, once: true });
+    const cleanup = () => {
+      window.removeEventListener('touchmove', markUser);
+      window.removeEventListener('wheel', markUser);
+    };
+
     const scrollTarget = (attempt = 0) => {
-      if (anchor === '#top') {
-        window.scrollTo({ top: 0, behavior: wasSubPage ? 'auto' : 'smooth' });
+      const el = anchor === '#top' ? null : document.querySelector(anchor);
+      if (anchor !== '#top' && !el) {
+        if (attempt < 25) window.setTimeout(() => scrollTarget(attempt + 1), 80);
+        else cleanup();
         return;
       }
-      const el = document.querySelector(anchor);
+      const startY = window.scrollY;
       if (el) {
         el.scrollIntoView({ behavior: wasSubPage ? 'auto' : 'smooth' });
-        return;
+      } else {
+        window.scrollTo({ top: 0, behavior: wasSubPage ? 'auto' : 'smooth' });
       }
-      if (attempt < 25) window.setTimeout(() => scrollTarget(attempt + 1), 80);
+      // Verify after the menu exit animation (360ms) + scroll settle.
+      window.setTimeout(() => {
+        if (userTookOver) {
+          cleanup();
+          return;
+        }
+        const targetTop = el ? el.getBoundingClientRect().top : window.scrollY;
+        const arrived = el ? Math.abs(targetTop) < 120 : window.scrollY < 4;
+        const barelyMoved = Math.abs(window.scrollY - startY) < 8;
+        if (!arrived && barelyMoved && attempt < 3) {
+          scrollTarget(attempt + 1);
+          return;
+        }
+        cleanup();
+      }, 700);
     };
 
     if (wasSubPage) {
@@ -433,6 +502,7 @@ export default function App() {
         />
 
         <main className={`tc-reveal ${activePage === 'home' ? '' : 'pt-[48px] lg:pt-[52px]'}`}>
+          <PageErrorBoundary key={activePage}>
           <Suspense fallback={<TectonicInlineLoader isDark={themeTokens.isDark} />}>
             {activePage === 'internship' ? (
               <InternshipPage
@@ -571,6 +641,7 @@ export default function App() {
               </>
             )}
           </Suspense>
+          </PageErrorBoundary>
         </main>
 
         <FloatingLanguageTranslator
