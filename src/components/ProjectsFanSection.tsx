@@ -6,20 +6,15 @@ import {
   LayoutDashboard,
   Monitor,
   Play,
-  RefreshCw,
   Smartphone,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useSiteData } from '../context/SiteDataContext';
 import {
-  computeFanCardGeometry,
-  computeSpiralCardPose,
   DECK_BATCH_SIZE,
-  FAN_SPREAD,
   getBatchForProjectIndex,
   getBatchSlice,
-  stepBatchIndex,
   stepDeckIndex,
 } from '../utils/fanDeck';
 import { ProjectCardArtwork } from './ProjectCardArtwork';
@@ -37,42 +32,46 @@ export function ProjectsFanSection({
 } = {}) {
   const { projects: TECTONIC_PROJECTS } = useSiteData();
   const sectionRef = useRef<HTMLElement | null>(null);
-  const swipeOriginRef = useRef<{ x: number; y: number; at: number } | null>(null);
+  const trackRef = useRef<HTMLDivElement | null>(null);
   const sheetSwipeRef = useRef<{ x: number; y: number } | null>(null);
-  // Tap vs drag bookkeeping. A tap/click on a card OPENS it (one tap,
-  // phone and PC alike); only a real drag across the deck or a page
-  // scroll suppresses the release click. Distance-based, never
-  // slot-change-based: mobile card centres sit 26px apart, so natural
-  // finger drift during a tap crossed a slot boundary and the old
-  // slot-change guard silently ate the click (card enlarged, never opened).
-  const pointerDownRef = useRef<{ x: number; y: number; at: number } | null>(null);
-  const dragMovedRef = useRef(false);
   const prefersReducedMotion = useReducedMotion();
 
-  const [revealed, setRevealed] = useState(false);
-  const [isMobile, setIsMobile] = useState(
-    () => typeof window !== 'undefined' && window.innerWidth < 640,
-  );
-  const [staggerActive, setStaggerActive] = useState(true);
+  // Sticky horizontal rail (owner 2026-12-31, same language as Products):
+  // section sticks, vertical scroll drives every project card in from
+  // the right; a card grows as it reaches centre, shrinks/tilts/fades
+  // as it leaves left. Click/tap any card opens the sheet.
+  const [progress, setProgress] = useState(0);
+  const [shift, setShift] = useState(0);
+  const count = TECTONIC_PROJECTS.length;
 
-  // 5-card batch pagination + spiral transition direction
-  const [batchIndex, setBatchIndex] = useState(0);
-  const [spiralDir, setSpiralDir] = useState<1 | -1>(1);
-  const [hoveredSlot, setHoveredSlot] = useState<number | null>(null);
+  useEffect(() => {
+    if (prefersReducedMotion || count < 2) return;
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const outer = sectionRef.current;
+      const track = trackRef.current;
+      if (!outer || !track) return;
+      const rect = outer.getBoundingClientRect();
+      const scrollable = Math.max(1, outer.offsetHeight - window.innerHeight);
+      setProgress(Math.min(1, Math.max(0, -rect.top / scrollable)));
+      setShift(Math.max(0, track.scrollWidth - window.innerWidth));
+    };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [prefersReducedMotion, count]);
 
   // Project Detail Sheet state
   const [sheetOpen, setSheetOpen] = useState(false);
   const [activeProjectIndex, setActiveProjectIndex] = useState(0);
   const [sheetView, setSheetView] = useState<SheetView>('mobile');
-
-  useEffect(() => {
-    // 640 = Tailwind sm: breakpoint where card size changes; geometry,
-    // pointer math and CSS must agree or phone/tablet slots misalign.
-    const syncViewport = () => setIsMobile(window.innerWidth < 640);
-    syncViewport();
-    window.addEventListener('resize', syncViewport);
-    return () => window.removeEventListener('resize', syncViewport);
-  }, []);
 
   // Preload photo card assets so spiral batch transitions render without decode stutter
   useEffect(() => {
@@ -96,52 +95,11 @@ export function ProjectsFanSection({
     };
   }, [sheetOpen]);
 
-  useEffect(() => {
-    const el = sectionRef.current;
-    if (!el) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setRevealed(true);
-        }
-      },
-      { threshold: 0.14 },
-    );
-
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  // Only stagger card springs briefly during reveal or batch swap, never during hover/pick
-  useEffect(() => {
-    setStaggerActive(true);
-    const timer = window.setTimeout(() => setStaggerActive(false), 700);
-    return () => window.clearTimeout(timer);
-  }, [batchIndex, revealed]);
-
-  const currentBatch = useMemo(
-    () => getBatchSlice(TECTONIC_PROJECTS, batchIndex, DECK_BATCH_SIZE),
-    [TECTONIC_PROJECTS, batchIndex],
-  );
 
   const sheetBatch = useMemo(() => {
     const activeBatchIdx = getBatchForProjectIndex(activeProjectIndex, DECK_BATCH_SIZE);
     return getBatchSlice(TECTONIC_PROJECTS, activeBatchIdx, DECK_BATCH_SIZE);
   }, [TECTONIC_PROJECTS, activeProjectIndex]);
-
-  const handleStepBatch = (delta: 1 | -1) => {
-    setHoveredSlot(null);
-    setSpiralDir(delta);
-    setBatchIndex((prev) => stepBatchIndex(prev, currentBatch.totalBatches, delta));
-  };
-
-  const handleSelectBatch = (targetBatch: number) => {
-    if (targetBatch === batchIndex) return;
-    setHoveredSlot(null);
-    setSpiralDir(targetBatch > batchIndex ? 1 : -1);
-    setBatchIndex(targetBatch);
-  };
 
   // Sheet opens on pointerup; the click that follows lands on the
   // freshly-mounted backdrop and would instantly close it (phone tap
@@ -158,14 +116,7 @@ export function ProjectsFanSection({
     closeProjectSheet();
   };
 
-  const closeProjectSheet = () => {
-    const targetBatch = getBatchForProjectIndex(activeProjectIndex, DECK_BATCH_SIZE);
-    if (targetBatch !== batchIndex) {
-      setSpiralDir(targetBatch > batchIndex ? 1 : -1);
-      setBatchIndex(targetBatch);
-    }
-    setSheetOpen(false);
-  };
+  const closeProjectSheet = () => setSheetOpen(false);
 
   const stepActiveProject = (delta: 1 | -1) => {
     setActiveProjectIndex((prev) => stepDeckIndex(prev, TECTONIC_PROJECTS.length, delta));
@@ -178,9 +129,7 @@ export function ProjectsFanSection({
       if (!targetId) return;
       const idx = TECTONIC_PROJECTS.findIndex((p) => p.id === targetId);
       if (idx === -1) return;
-      const targetBatch = getBatchForProjectIndex(idx, DECK_BATCH_SIZE);
       sheetOpenedAtRef.current = Date.now();
-      setBatchIndex(targetBatch);
       setActiveProjectIndex(idx);
       setSheetView('mobile');
         setSheetOpen(true);
@@ -207,402 +156,16 @@ export function ProjectsFanSection({
 
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [sheetOpen, activeProjectIndex, batchIndex]);
+  }, [sheetOpen, activeProjectIndex]);
 
 
-  const defaultSlot = Math.min(2, Math.max(0, currentBatch.items.length - 1));
-  const previewEntry =
-    hoveredSlot !== null && currentBatch.items[hoveredSlot]
-      ? currentBatch.items[hoveredSlot]
-      : currentBatch.items[defaultSlot] || currentBatch.items[0];
-  const displayProject = previewEntry.item;
+  const activeRailIndex = Math.min(count - 1, Math.max(0, Math.round(progress * (count - 1))));
+  const displayProject = TECTONIC_PROJECTS[activeRailIndex];
   const sheetProject = TECTONIC_PROJECTS[activeProjectIndex];
 
-  // ONE pointer path for mouse + touch + pen. The only inherent
-  // difference: mouse hovers without pressing, touch must be down.
-  // Everything else (slot math, pick, spring) is identical code.
-  const slotFromClientX = (clientX: number, deck: HTMLElement) => {
-    // Nearest REAL card centre (cards move/scale when picked, so fixed
-    // spread math drifted: finger on card 4 selected card 5).
-    let best = 0; let bestDist = Infinity;
-    deck.querySelectorAll<HTMLElement>('[data-fan-slot]').forEach((el) => {
-      const r = el.getBoundingClientRect();
-      const d = Math.abs(clientX - (r.left + r.width / 2));
-      if (d < bestDist) { bestDist = d; best = Number(el.dataset.fanSlot || 0); }
-    });
-    return best;
-  };
-  const pickSlot = (slot: number) => {
-    setHoveredSlot((prev) => (prev === slot ? prev : slot));
-  };
 
-  return (
+  const sheet = (
     <>
-      <section
-        ref={sectionRef}
-        id="projects"
-        aria-labelledby="projects-heading"
-        className="relative overflow-x-clip bg-[var(--tc-bg)] py-16 text-center transition-colors duration-300 sm:py-24 lg:py-28"
-      >
-        <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
-          <p className="font-mono text-[11px] tracking-[0.12em] text-[var(--tc-muted)] uppercase">
-            Our Featured Work · {padTwo(currentBatch.startIndex + 1)}–
-            {padTwo(currentBatch.endIndex + 1)} of {padTwo(TECTONIC_PROJECTS.length)}
-          </p>
-
-          <h2
-            id="projects-heading"
-            className="mt-2 font-normal text-[20px] leading-none text-[var(--tc-ink)] sm:text-[26px]"
-          >
-            Built for Impact
-            <span className="mt-2 block font-['Michroma',sans-serif] text-[clamp(28px,4.6vw,60px)] leading-[1.06] font-normal tracking-[0.045em] text-[var(--tc-ink)] uppercase [-webkit-text-stroke:0.8px_currentColor] [paint-order:stroke_fill]">
-              PROJECTS
-            </span>
-          </h2>
-
-          {/* GPU-Accelerated 5-Card Spiral & Fanned Deck Stage */}
-          <div
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setHoveredSlot(null);
-            }}
-            onPointerDown={(e) => {
-              dragMovedRef.current = false;
-              pointerDownRef.current = { x: e.clientX, y: e.clientY, at: Date.now() };
-              // Capture: finger sliding off the card/deck keeps tracking.
-              // Without this, phone drags died at card edges and the
-              // browser scroll takeover (pointercancel) froze the pick.
-              e.currentTarget.setPointerCapture?.(e.pointerId);
-              pickSlot(slotFromClientX(e.clientX, e.currentTarget));
-            }}
-            onPointerMove={(e) => {
-              // Same tracking for every pointer. Mouse: hover (buttons 0).
-              // Touch/pen: only while pressed (buttons > 0).
-              if (e.pointerType !== 'mouse' && e.buttons === 0) return;
-              const rect = e.currentTarget.getBoundingClientRect();
-              const relY = e.clientY - rect.top;
-              if (relY < -40 || relY > rect.height + 40) return;
-              const down = pointerDownRef.current;
-              if (down && e.buttons > 0 && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 32) {
-                // Real drag (across cards or scrolling): release must not open.
-                dragMovedRef.current = true;
-              }
-              pickSlot(slotFromClientX(e.clientX, e.currentTarget));
-            }}
-            onPointerUp={(e) => {
-              e.currentTarget.releasePointerCapture?.(e.pointerId);
-              // Open on pointerup at deck level, NOT button onClick:
-              // setPointerCapture on the deck retargets the click to the
-              // deck container, so on PC the card button never received
-              // it (card enlarged on hover, click did nothing). Same
-              // path for mouse/touch/pen: a tap (<=32px travel) on a
-              // card opens it; a drag/scroll release does not.
-              const down = pointerDownRef.current;
-              pointerDownRef.current = null;
-              const travelled = down ? Math.hypot(e.clientX - down.x, e.clientY - down.y) : Infinity;
-              const wasDrag = dragMovedRef.current;
-              dragMovedRef.current = false;
-              if (!down || wasDrag || travelled > 32) return;
-              const hit = document
-                .elementFromPoint(e.clientX, e.clientY)
-                ?.closest<HTMLElement>('[data-fan-slot]');
-              if (!hit) return;
-              const entry = currentBatch.items[Number(hit.dataset.fanSlot || -1)];
-              if (entry) openProjectSheet(entry.globalIndex);
-            }}
-            onPointerCancel={() => {
-              // Browser took the gesture for page scroll: end cleanly
-              // instead of leaving a stuck pick state.
-              dragMovedRef.current = false;
-              pointerDownRef.current = null;
-            }}
-            onPointerLeave={(e) => {
-              if (e.pointerType === 'mouse') setHoveredSlot(null);
-            }}
-            onTouchStart={(e) => {
-              const t = e.touches[0];
-              swipeOriginRef.current = { x: t.clientX, y: t.clientY, at: Date.now() };
-            }}
-            onTouchEnd={(e) => {
-              const origin = swipeOriginRef.current;
-              swipeOriginRef.current = null;
-              if (!origin) return;
-              const t = e.changedTouches[0];
-              const dx = t.clientX - origin.x;
-              const dy = t.clientY - origin.y;
-              // Only a fast flick swaps batch; a slow finger drag across
-              // the cards is pick-tracking and must not flip the deck.
-              if (
-                Date.now() - origin.at < 300 &&
-                Math.abs(dx) > 80 &&
-                Math.abs(dx) > Math.abs(dy) * 1.35
-              ) {
-                handleStepBatch(dx < 0 ? 1 : -1);
-              }
-            }}
-            className="relative mx-auto mt-8 h-[296px] max-w-[1040px] touch-pan-y select-none sm:mt-12 sm:h-[410px]"
-          >
-            {/* Subtle Desktop Accent Stickers (hidden on narrow phones to keep stage clean) */}
-            <motion.div
-              aria-hidden="true"
-              animate={prefersReducedMotion ? undefined : { y: [0, -5, 0] }}
-              transition={{ duration: 4.4, repeat: Infinity, ease: 'easeInOut' }}
-              className="pointer-events-none absolute top-[48px] left-[4%] z-20 hidden rounded-full bg-[#3A9AD9] px-3.5 py-2 text-[11px] font-semibold text-white shadow-[0_8px_18px_rgba(0,0,0,0.14)] -rotate-8 md:block"
-            >
-              5 per spiral · {TECTONIC_PROJECTS.length} systems
-              <span className="absolute -bottom-1.5 left-[18px] h-0 w-0 border-x-[6px] border-t-[6px] border-x-transparent border-t-[#3A9AD9]" />
-            </motion.div>
-
-            <motion.div
-              aria-hidden="true"
-              animate={prefersReducedMotion ? undefined : { y: [0, 5, 0] }}
-              transition={{ duration: 4.8, repeat: Infinity, ease: 'easeInOut', delay: 0.4 }}
-              className="pointer-events-none absolute top-[26px] right-[5%] z-20 hidden rounded-full bg-[#F08A2A] px-3.5 py-2 text-[11px] font-semibold text-white shadow-[0_8px_18px_rgba(0,0,0,0.14)] rotate-8 md:block"
-            >
-              Batch {padTwo(currentBatch.batchIndex + 1)} / {padTwo(currentBatch.totalBatches)}
-              <span className="absolute -bottom-1.5 left-[18px] h-0 w-0 border-x-[6px] border-t-[6px] border-x-transparent border-t-[#F08A2A]" />
-            </motion.div>
-
-            {/* 5 Active Cards with Silky Pick/Peek & Spiral Vortex */}
-            <AnimatePresence initial={false} custom={spiralDir}>
-              {currentBatch.items.map(({ item: project, globalIndex, slotIndex }) => {
-                const geom = computeFanCardGeometry(
-                  slotIndex,
-                  currentBatch.items.length,
-                  hoveredSlot,
-                  revealed,
-                  isMobile,
-                );
-                const isCardHovered = hoveredSlot === slotIndex;
-                const isDimmed = hoveredSlot !== null && !isCardHovered;
-
-                const enterPose = prefersReducedMotion
-                  ? { x: geom.offsetX, y: geom.offsetY, rotate: 0, scale: 0.96, opacity: 0 }
-                  : computeSpiralCardPose(
-                      slotIndex,
-                      currentBatch.items.length,
-                      spiralDir,
-                      'enter',
-                      isMobile,
-                    );
-
-                const exitPose = prefersReducedMotion
-                  ? { x: geom.offsetX, y: geom.offsetY, rotate: 0, scale: 0.96, opacity: 0 }
-                  : computeSpiralCardPose(
-                      slotIndex,
-                      currentBatch.items.length,
-                      spiralDir,
-                      'exit',
-                      isMobile,
-                    );
-
-                return (
-                  <motion.button
-                    key={project.id}
-                    data-fan-slot={slotIndex}
-                    type="button"
-                    initial={{
-                      x: enterPose.x,
-                      y: enterPose.y,
-                      rotate: enterPose.rotate,
-                      scale: enterPose.scale,
-                      opacity: 0,
-                    }}
-                    animate={{
-                      x: geom.offsetX,
-                      y: geom.offsetY + geom.liftY,
-                      rotate: geom.angleDeg,
-                      scale: geom.scale,
-                      opacity: isDimmed ? 0.88 : 1,
-                    }}
-                    exit={{
-                      x: exitPose.x,
-                      y: exitPose.y,
-                      rotate: exitPose.rotate,
-                      scale: exitPose.scale,
-                      opacity: 0,
-                      transition: {
-                        duration: prefersReducedMotion ? 0.16 : 0.36,
-                        delay: prefersReducedMotion ? 0 : slotIndex * 0.02,
-                        ease: [0.22, 1, 0.36, 1],
-                      },
-                    }}
-                    transition={
-                      prefersReducedMotion
-                        ? { duration: 0.16 }
-                        : {
-                            // Premium smooth spring: soft settle, no snap
-                            type: 'spring',
-                            stiffness: 240,
-                            damping: 26,
-                            mass: 0.9,
-                            delay: staggerActive ? slotIndex * 0.05 : 0,
-                          }
-                    }
-                    onClick={(e) => {
-                      // Pointer taps/clicks open via deck onPointerUp
-                      // (capture retargets click away from this button
-                      // on PC). Only keyboard activation (detail 0)
-                      // lands here.
-                      if (e.detail === 0) openProjectSheet(globalIndex);
-                    }}
-                    onFocus={() => setHoveredSlot(slotIndex)}
-                    onBlur={() => setHoveredSlot(null)}
-                    aria-label={
-                      isCardHovered
-                        ? `Open ${project.client} — ${project.title}`
-                        : `Pick ${project.client} — ${project.title}`
-                    }
-                    aria-pressed={isCardHovered}
-                    style={{
-                      transformOrigin: '50% 155%',
-                      zIndex: geom.zIndex,
-                      borderRadius: 'var(--tc-radius)',
-                      borderColor: isCardHovered ? 'var(--tc-accent)' : undefined,
-                    }}
-                    className={`absolute top-[42px] left-1/2 -ml-[62px] h-[188px] w-[124px] cursor-pointer touch-pan-y overflow-hidden border bg-[#18191D] text-left will-change-transform focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--tc-accent)] sm:top-[46px] sm:-ml-[102px] sm:h-[288px] sm:w-[204px] ${
-                      isCardHovered
-                        ? 'shadow-[0_22px_44px_rgba(0,0,0,0.3)] ring-2 ring-[var(--tc-accent)]/75'
-                        : 'border-[var(--tc-border)] shadow-[0_14px_30px_rgba(0,0,0,0.18)]'
-                    }`}
-                  >
-                    <ProjectCardArtwork project={project} />
-
-                    {/* Premium card dressing: sheen, ghost index, glass label */}
-                    <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-[5] bg-gradient-to-t from-black/78 via-black/8 to-white/14" />
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute -top-1 right-1 z-[6] font-['Michroma',sans-serif] text-[44px] leading-none font-bold text-white/16 select-none sm:text-[64px]"
-                    >
-                      {project.index}
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute top-0 left-1/2 z-[6] h-[3px] w-10 -translate-x-1/2 rounded-b-full transition-all duration-300"
-                      style={{ backgroundColor: project.artwork.accent, opacity: isCardHovered ? 1 : 0.55, width: isCardHovered ? 56 : 40 }}
-                    />
-                    <span
-                      aria-hidden="true"
-                      className={`pointer-events-none absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 font-mono text-[8.5px] font-semibold tracking-[0.08em] text-white uppercase backdrop-blur-md transition-opacity duration-150 sm:text-[9px] ${
-                        isCardHovered ? 'opacity-100' : 'opacity-80'
-                      }`}
-                    >
-                      <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: project.artwork.accent }} />
-                      {isCardHovered ? 'Tap to open' : project.category}
-                    </span>
-
-                    <div className="pointer-events-none absolute inset-x-2 bottom-2 z-10 rounded-2xl border border-white/14 bg-black/42 px-2.5 py-2 text-white backdrop-blur-md sm:inset-x-2.5 sm:bottom-2.5 sm:px-3">
-                      <span className="block truncate text-[11px] leading-tight font-bold tracking-[0.01em] sm:text-[13px]">
-                        {project.title}
-                      </span>
-                      <span className="mt-0.5 flex items-center justify-between gap-1.5">
-                        <span className="truncate font-mono text-[8.5px] tracking-[0.06em] text-white/75 uppercase sm:text-[9.5px]">
-                          {project.client}
-                        </span>
-                        <span
-                          className="shrink-0 rounded-full px-1.5 py-px font-mono text-[8px] font-bold text-[#101114] sm:text-[8.5px]"
-                          style={{ backgroundColor: project.artwork.accent }}
-                        >
-                          {project.headlineMetric}
-                        </span>
-                      </span>
-                    </div>
-                  </motion.button>
-                );
-              })}
-            </AnimatePresence>
-          </div>
-
-          {/* Spiral Batch Switcher & Active Preview Controls */}
-          <div className="mx-auto mt-2 flex max-w-lg flex-col items-center">
-            {/* Spiral Navigation Bar: symmetrical 2-row stack on mobile, crisp single row on sm+ */}
-            <div className="flex flex-col items-center gap-2.5 sm:flex-row sm:justify-center sm:gap-3">
-              <div
-                role="tablist"
-                aria-label="Project batches of 5"
-                className="inline-flex items-center gap-1 rounded-full border border-[var(--tc-border)] bg-[var(--tc-surface)] p-1 sm:order-2"
-              >
-                {Array.from({ length: currentBatch.totalBatches }, (_, idx) => {
-                  const startNum = idx * DECK_BATCH_SIZE + 1;
-                  const endNum = Math.min((idx + 1) * DECK_BATCH_SIZE, TECTONIC_PROJECTS.length);
-                  const isActive = idx === currentBatch.batchIndex;
-                  return (
-                    <button
-                      key={idx}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      onClick={() => handleSelectBatch(idx)}
-                      className={`min-h-[36px] cursor-pointer rounded-full px-3 py-1 font-mono text-[11px] font-semibold transition-colors tabular-nums whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tc-accent)] ${
-                        isActive
-                          ? 'bg-[var(--tc-ink)] text-[var(--tc-bg)]'
-                          : 'text-[var(--tc-muted)] hover:text-[var(--tc-ink)]'
-                      }`}
-                    >
-                      {padTwo(startNum)}–{padTwo(endNum)}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="flex items-center gap-2.5 sm:contents">
-                <button
-                  type="button"
-                  onClick={() => handleStepBatch(-1)}
-                  aria-label="Spiral previous 5 projects"
-                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--tc-border)] bg-[var(--tc-card)] px-4 py-2 text-xs font-semibold text-[var(--tc-ink)] transition-colors hover:border-[var(--tc-ink)] hover:bg-[var(--tc-ink)] hover:text-[var(--tc-bg)] active:scale-[0.98] whitespace-nowrap shrink-0 sm:order-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tc-accent)]"
-                >
-                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                  <span>Prev 5</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleStepBatch(1)}
-                  aria-label="Spiral load next 5 projects"
-                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--tc-ink)] px-4 py-2 text-xs font-semibold text-[var(--tc-bg)] transition-colors hover:bg-[var(--tc-accent)] hover:text-white active:scale-[0.98] whitespace-nowrap shrink-0 sm:order-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tc-accent)]"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Spiral Next 5</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Active Card Readout & Direct Inspect Action */}
-            <div className="mt-5">
-              <div className="font-mono text-[11px] font-semibold tracking-[0.06em] text-[var(--tc-ink)] uppercase">
-                {displayProject.client} · {displayProject.headlineMetric}
-              </div>
-              <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--tc-muted)]">
-                {isMobile
-                  ? hoveredSlot !== null
-                    ? 'Tap the card to open screenshots and live demo, or drag across cards to peek.'
-                    : 'Tap any card to open it, drag across cards to peek, swipe to spiral load the next 5 projects.'
-                  : `${TECTONIC_PROJECTS.length} production systems shown 5 at a time. Hover cards to pick, spiral to load the next set, or click to inspect.`}
-              </p>
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => openProjectSheet(previewEntry.globalIndex)}
-                  className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border border-[var(--tc-border)] bg-[var(--tc-card)] px-6 py-2.5 text-xs font-semibold text-[var(--tc-ink)] transition-colors hover:border-[var(--tc-ink)] hover:bg-[var(--tc-ink)] hover:text-[var(--tc-bg)] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tc-accent)]"
-                >
-                  Inspect {displayProject.client}
-                </button>
-                {onOpenAllProjects && (
-                  <a
-                    href="/portfolio"
-                    onClick={(event) => {
-                      event.preventDefault();
-                      onOpenAllProjects();
-                    }}
-                    className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-[var(--tc-ink)] px-6 py-2.5 text-xs font-semibold text-[var(--tc-bg)] transition-colors hover:bg-[var(--tc-accent)] hover:text-white whitespace-nowrap shrink-0"
-                  >
-                    View all projects as cards
-                  </a>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
       {/* Project sheet: data on top, view buttons below, frame last.
           No long text, no Copy Spec (owner redesign 2026-12-31). */}
       <AnimatePresence>
@@ -855,8 +418,155 @@ export function ProjectsFanSection({
           </motion.div>
         )}
       </AnimatePresence>
-      </section>
+    </>
+  );
 
+  const heading = (
+    <div className="px-4 text-center">
+      <p className="font-mono text-[11px] tracking-[0.12em] text-[var(--tc-muted)] uppercase">
+        Our Featured Work · {padTwo(activeRailIndex + 1)} / {padTwo(count)}
+      </p>
+      <h2 id="projects-heading" className="mt-2 text-[20px] leading-none font-normal text-[var(--tc-ink)] sm:text-[26px]">
+        Built for Impact
+        <span className="mt-2 block font-['Michroma',sans-serif] text-[clamp(28px,4.6vw,60px)] leading-[1.06] font-normal tracking-[0.045em] text-[var(--tc-ink)] uppercase [-webkit-text-stroke:0.8px_currentColor] [paint-order:stroke_fill]">
+          PROJECTS
+        </span>
+      </h2>
+    </div>
+  );
+
+  const renderCard = (project: (typeof TECTONIC_PROJECTS)[number], i: number) => {
+    // Centre-distance focus, same smoothstep language as Products:
+    // grows coming in from the right, shrinks/tilts leaving left.
+    const offset = progress * (count - 1) - i;
+    const dist = Math.min(1, Math.abs(offset));
+    const eased = dist * dist * (3 - 2 * dist);
+    const focus = prefersReducedMotion ? 1 : 1 - eased;
+    const scale = 0.86 + focus * 0.22; // 1.08 centre → 0.86 sides
+    const tilt = Math.max(-1, Math.min(1, offset)) * -10;
+    const isCentre = i === activeRailIndex;
+    return (
+      <button
+        key={project.id}
+        data-project-card
+        data-focus={focus.toFixed(3)}
+        type="button"
+        onClick={() => openProjectSheet(i)}
+        aria-label={`Open ${project.client} — ${project.title}`}
+        style={{
+          transform: prefersReducedMotion
+            ? undefined
+            : `perspective(1100px) translateY(${(1 - focus) * 18}px) rotateY(${tilt}deg) scale(${scale})`,
+          opacity: prefersReducedMotion ? 1 : 0.5 + focus * 0.5,
+          filter: prefersReducedMotion ? undefined : `saturate(${0.7 + focus * 0.4})`,
+          boxShadow: `0 ${16 + focus * 28}px ${36 + focus * 48}px rgba(0,0,0,${0.15 + focus * 0.22})`,
+          zIndex: Math.round(focus * 10),
+          borderRadius: 'var(--tc-radius)',
+          borderColor: isCentre ? project.artwork.accent : undefined,
+        }}
+        className="relative h-[340px] w-[min(68vw,252px)] shrink-0 cursor-pointer overflow-hidden border border-[var(--tc-border)] bg-[#18191D] text-left will-change-transform focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--tc-accent)] sm:h-[420px] sm:w-[300px]"
+      >
+        <ProjectCardArtwork project={project} />
+        <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-[5] bg-gradient-to-t from-black/80 via-black/10 to-white/14" />
+        <span aria-hidden="true" className="pointer-events-none absolute -top-1 right-1 z-[6] font-['Michroma',sans-serif] text-[52px] leading-none font-bold text-white/16 select-none sm:text-[68px]">
+          {project.index}
+        </span>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 left-1/2 z-[6] h-[3px] -translate-x-1/2 rounded-b-full transition-all duration-300"
+          style={{ backgroundColor: project.artwork.accent, opacity: isCentre ? 1 : 0.55, width: isCentre ? 64 : 40 }}
+        />
+        <span aria-hidden="true" className="pointer-events-none absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 font-mono text-[9px] font-semibold tracking-[0.08em] text-white uppercase backdrop-blur-md">
+          <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: project.artwork.accent }} />
+          {isCentre ? 'Tap to open' : project.category}
+        </span>
+        <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 z-10 rounded-2xl border border-white/14 bg-black/42 px-3 py-2.5 text-white backdrop-blur-md">
+          <span className="block truncate text-[13px] leading-tight font-bold sm:text-[15px]">{project.title}</span>
+          <span className="mt-0.5 flex items-center justify-between gap-1.5">
+            <span className="truncate font-mono text-[9px] tracking-[0.06em] text-white/75 uppercase sm:text-[10px]">{project.client}</span>
+            <span className="shrink-0 rounded-full px-1.5 py-px font-mono text-[8.5px] font-bold text-[#101114]" style={{ backgroundColor: project.artwork.accent }}>
+              {project.headlineMetric}
+            </span>
+          </span>
+        </div>
+      </button>
+    );
+  };
+
+  const readout = (
+    <div className="px-4 text-center">
+      <div className="font-mono text-[11px] font-semibold tracking-[0.06em] text-[var(--tc-ink)] uppercase">
+        {displayProject.client} · {displayProject.headlineMetric}
+      </div>
+      <div className="mt-3 flex items-center justify-center gap-1.5" aria-hidden="true">
+        {TECTONIC_PROJECTS.map((p, i) => (
+          <span
+            key={p.id}
+            className="h-1.5 rounded-full transition-all duration-300"
+            style={{ width: i === activeRailIndex ? 26 : 8, backgroundColor: i === activeRailIndex ? p.artwork.accent : 'var(--tc-border)' }}
+          />
+        ))}
+      </div>
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+        <button
+          type="button"
+          onClick={() => openProjectSheet(activeRailIndex)}
+          className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border border-[var(--tc-border)] bg-[var(--tc-card)] px-6 py-2.5 text-xs font-semibold whitespace-nowrap text-[var(--tc-ink)] transition-colors hover:border-[var(--tc-ink)] hover:bg-[var(--tc-ink)] hover:text-[var(--tc-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tc-accent)]"
+        >
+          Inspect {displayProject.client}
+        </button>
+        {onOpenAllProjects && (
+          <a
+            href="/portfolio"
+            onClick={(event) => { event.preventDefault(); onOpenAllProjects(); }}
+            className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-[var(--tc-ink)] px-6 py-2.5 text-xs font-semibold whitespace-nowrap text-[var(--tc-bg)] transition-colors hover:bg-[var(--tc-accent)] hover:text-white"
+          >
+            View all projects as cards
+          </a>
+        )}
+      </div>
+    </div>
+  );
+
+  if (prefersReducedMotion || count < 2) {
+    return (
+      <>
+      <section ref={sectionRef} id="projects" aria-labelledby="projects-heading" className="relative overflow-x-clip bg-[var(--tc-bg)] py-16 text-center sm:py-24">
+        {heading}
+        <div className="mt-10 flex gap-5 overflow-x-auto px-4 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {TECTONIC_PROJECTS.map(renderCard)}
+        </div>
+        <div className="mt-4">{readout}</div>
+      </section>
+      {sheet}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <section
+        ref={sectionRef}
+        id="projects"
+        aria-labelledby="projects-heading"
+        className="relative bg-[var(--tc-bg)] text-center"
+        style={{ height: `calc(100dvh + ${(count - 1) * 48}dvh)` }}
+      >
+        <div className="sticky top-0 flex h-[100dvh] flex-col justify-center overflow-hidden pt-[72px] pb-5 sm:pt-[80px]">
+          {heading}
+          <div className="mt-7 sm:mt-9">
+            <motion.div
+              ref={trackRef}
+              className="flex w-max items-center gap-5 pr-[calc(50vw-min(34vw,126px))] pl-[calc(50vw-min(34vw,126px))] will-change-transform sm:pr-[calc(50vw-150px)] sm:pl-[calc(50vw-150px)]"
+              style={{ x: -progress * shift }}
+            >
+              {TECTONIC_PROJECTS.map(renderCard)}
+            </motion.div>
+          </div>
+          <div className="mt-7">{readout}</div>
+        </div>
+        {sheet}
+      </section>
     </>
   );
 }
