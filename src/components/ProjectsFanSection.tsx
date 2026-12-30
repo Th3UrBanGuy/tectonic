@@ -33,6 +33,8 @@ export function ProjectsFanSection({
   const { projects: TECTONIC_PROJECTS } = useSiteData();
   const sectionRef = useRef<HTMLElement | null>(null);
   const sheetSwipeRef = useRef<{ x: number; y: number } | null>(null);
+  const fanDragRef = useRef<{ id: number; startX: number; startProgress: number; moved: boolean } | null>(null);
+  const suppressClickRef = useRef(false);
   const prefersReducedMotion = useReducedMotion();
 
   // Sticky FAN (owner 2026-12-31): distinct from Products rail.
@@ -61,7 +63,7 @@ export function ProjectsFanSection({
         const diff = targetRef.current - cur;
         if (Math.abs(diff) < 0.0004) return targetRef.current;
         rafRef.current = requestAnimationFrame(tick);
-        return cur + diff * 0.14; // damped premium glide (PC + phone)
+        return cur + diff * 0.085; // slower damped glide — buttery, no jump
       });
     };
     const update = () => {
@@ -123,6 +125,7 @@ export function ProjectsFanSection({
   // bug). Backdrop clicks within 450ms of opening are that echo.
   const sheetOpenedAtRef = useRef(0);
   const openProjectSheet = (globalIndex: number) => {
+    if (suppressClickRef.current) return;
     sheetOpenedAtRef.current = Date.now();
     setActiveProjectIndex(globalIndex);
     setSheetView('mobile');
@@ -438,14 +441,60 @@ export function ProjectsFanSection({
     </>
   );
 
+
+  // Rotary-dial drag (owner 2026-12-31): left-right finger/mouse drag
+  // rotates the fan following the finger, both directions. Drag maps
+  // to page scroll so sticky progress stays in sync; vertical scroll
+  // stays native (touch-action: pan-y). A real drag suppresses the
+  // card click so the sheet doesn't open after rotating.
+  const onFanPointerDown = (e: React.PointerEvent) => {
+    if (prefersReducedMotion || count < 2) return;
+    fanDragRef.current = { id: e.pointerId, startX: e.clientX, startProgress: targetRef.current, moved: false };
+  };
+  const onFanPointerMove = (e: React.PointerEvent) => {
+    const drag = fanDragRef.current;
+    if (!drag || drag.id !== e.pointerId) return;
+    const dx = e.clientX - drag.startX;
+    if (!drag.moved && Math.abs(dx) < 8) return;
+    drag.moved = true;
+    const outer = sectionRef.current;
+    if (!outer) return;
+    const perCard = isDesktop ? 190 : 150; // px of drag per card step
+    const next = Math.min(1, Math.max(0, drag.startProgress - dx / (perCard * (count - 1))));
+    targetRef.current = next;
+    const scrollable = Math.max(1, outer.offsetHeight - window.innerHeight);
+    window.scrollTo(0, outer.offsetTop + next * scrollable);
+    if (!rafRef.current) {
+      const tick = () => {
+        rafRef.current = 0;
+        setProgress((cur) => {
+          const diff = targetRef.current - cur;
+          if (Math.abs(diff) < 0.0004) return targetRef.current;
+          rafRef.current = requestAnimationFrame(tick);
+          return cur + diff * 0.22; // tighter follow while dragging
+        });
+      };
+      rafRef.current = requestAnimationFrame(tick);
+    }
+  };
+  const onFanPointerEnd = (e: React.PointerEvent) => {
+    const drag = fanDragRef.current;
+    if (!drag || drag.id !== e.pointerId) return;
+    if (drag.moved) {
+      suppressClickRef.current = true;
+      window.setTimeout(() => { suppressClickRef.current = false; }, 80);
+    }
+    fanDragRef.current = null;
+  };
+
   const heading = (
     <div className="px-4 text-center">
       <p className="font-mono text-[11px] tracking-[0.12em] text-[var(--tc-muted)] uppercase">
         Our Featured Work · {padTwo(activeRailIndex + 1)} / {padTwo(count)}
       </p>
-      <h2 id="projects-heading" className="mt-2 text-[20px] leading-none font-normal text-[var(--tc-ink)] sm:text-[26px]">
+      <h2 id="projects-heading" className="mt-1.5 text-[17px] leading-none font-normal text-[var(--tc-ink)] sm:text-[21px]">
         Built for Impact
-        <span className="mt-2 block font-['Michroma',sans-serif] text-[clamp(28px,4.6vw,52px)] leading-[1.06] font-normal tracking-[0.045em] text-[var(--tc-ink)] uppercase [-webkit-text-stroke:0.8px_currentColor] [paint-order:stroke_fill]">
+        <span className="mt-1.5 block font-['Michroma',sans-serif] text-[clamp(24px,3.6vw,40px)] leading-[1.06] font-normal tracking-[0.045em] text-[var(--tc-ink)] uppercase [-webkit-text-stroke:0.8px_currentColor] [paint-order:stroke_fill]">
           PROJECTS
         </span>
       </h2>
@@ -489,7 +538,7 @@ export function ProjectsFanSection({
           borderRadius: 'var(--tc-radius)',
           borderColor: isCentre ? project.artwork.accent : undefined,
         }}
-        className="absolute top-0 left-1/2 h-[300px] w-[min(56vw,214px)] shrink-0 cursor-pointer overflow-hidden border-2 border-[var(--tc-border)] bg-[#18191D] text-left will-change-transform focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--tc-accent)] sm:h-[372px] sm:w-[254px] lg:h-[380px] lg:w-[268px]"
+        className="absolute top-0 left-1/2 h-[min(300px,38dvh)] [-webkit-user-drag:none] w-[min(56vw,214px)] shrink-0 cursor-pointer overflow-hidden border-2 border-[var(--tc-border)] bg-[#18191D] text-left will-change-transform focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--tc-accent)] sm:h-[min(340px,44dvh)] sm:w-[240px] lg:h-[min(344px,46dvh)] lg:w-[252px]"
       >
         <ProjectCardArtwork project={project} />
         <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-[5] bg-gradient-to-t from-black/80 via-black/10 to-white/14" />
@@ -518,7 +567,7 @@ export function ProjectsFanSection({
       <div className="font-mono text-[11px] font-semibold tracking-[0.06em] text-[var(--tc-ink)] uppercase">
         {displayProject.client} · {displayProject.headlineMetric}
       </div>
-      <div className="mt-3 flex items-center justify-center gap-1.5" aria-hidden="true">
+      <div className="mt-2 flex items-center justify-center gap-1.5" aria-hidden="true">
         {TECTONIC_PROJECTS.map((p, i) => (
           <span
             key={p.id}
@@ -527,7 +576,7 @@ export function ProjectsFanSection({
           />
         ))}
       </div>
-      <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+      <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2.5">
         <button
           type="button"
           onClick={() => openProjectSheet(activeRailIndex)}
@@ -572,14 +621,22 @@ export function ProjectsFanSection({
         className="relative bg-[var(--tc-bg)] text-center"
         style={{ height: `calc(100dvh + ${(count - 1) * 48}dvh)` }}
       >
-        <div className="sticky top-0 flex h-[100dvh] flex-col justify-start overflow-x-clip overflow-y-visible pt-[76px] pb-4 sm:pt-[84px] lg:pt-[96px]">
+        <div className="sticky top-0 flex h-[100dvh] flex-col justify-center overflow-x-clip overflow-y-visible pt-[64px] pb-3">
           {heading}
-          <div className="relative mx-auto mt-8 h-[344px] w-full max-w-[980px] sm:mt-10 sm:h-[420px] lg:mt-11 lg:h-[428px] lg:max-w-[1180px]">
+          <div
+            role="presentation"
+            aria-label="Drag left or right to rotate projects"
+            onPointerDown={onFanPointerDown}
+            onPointerMove={onFanPointerMove}
+            onPointerUp={onFanPointerEnd}
+            onPointerCancel={onFanPointerEnd}
+            className="relative mx-auto mt-5 h-[min(336px,41dvh)] w-full max-w-[980px] cursor-grab touch-pan-y select-none active:cursor-grabbing sm:mt-6 sm:h-[min(382px,47dvh)] lg:max-w-[1180px]"
+          >
             {/* fan pivot glow */}
             <div aria-hidden="true" className="absolute bottom-[-70px] left-1/2 h-[180px] w-[420px] -translate-x-1/2 rounded-full bg-[var(--tc-accent)] opacity-15 blur-3xl" />
             {TECTONIC_PROJECTS.map(renderCard)}
           </div>
-          <div className="mt-5 lg:mt-2">{readout}</div>
+          <div className="mt-3">{readout}</div>
         </div>
         {sheet}
       </section>

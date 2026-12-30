@@ -8,7 +8,7 @@ import type { SiteProduct } from '../types/siteContent';
 function PhoneMockup({ product }: { product: SiteProduct }) {
   const rows = (product.highlights.length ? product.highlights : [product.tagline]).slice(0, 3);
   return (
-    <div data-product-phone aria-hidden="true" className="relative flex h-[198px] w-[98px] shrink-0 flex-col overflow-hidden rounded-[24px] border-[5px] border-black/85 bg-white shadow-[0_24px_48px_rgba(0,0,0,0.35)]">
+    <div data-product-phone aria-hidden="true" className="relative flex aspect-[98/198] h-[min(184px,25dvh)] shrink-0 flex-col overflow-hidden rounded-[24px] border-[5px] border-black/85 bg-white shadow-[0_24px_48px_rgba(0,0,0,0.35)]">
       <div className="mx-auto mt-1.5 h-3 w-12 shrink-0 rounded-full bg-black/85" />
       {product.imageUrl ? (
         <img src={product.imageUrl} alt="" loading="lazy" className="mt-1 min-h-0 w-full flex-1 bg-white object-contain" />
@@ -44,13 +44,13 @@ function ProductCard({ product, offset, reduceMotion }: { product: SiteProduct; 
   const dist = Math.min(1, Math.abs(offset));
   const eased = dist * dist * (3 - 2 * dist);
   const focus = 1 - eased;
-  const scale = 0.88 + focus * 0.18; // 1.06 centre → 0.88 at the sides
+  const scale = 0.9 + focus * 0.13; // 1.03 centre → 0.90 sides (headroom: never clipped)
   const tilt = Math.max(-1, Math.min(1, offset)) * -7; // face the centre
   return (
     <article
       data-product-card
       data-focus={focus.toFixed(3)}
-      className="relative flex h-[min(392px,52dvh)] w-[min(70vw,262px)] shrink-0 origin-center flex-col overflow-hidden rounded-[26px] text-white will-change-transform sm:h-[min(412px,54dvh)] sm:w-[282px]"
+      className="relative flex h-[min(368px,50dvh)] w-[min(68vw,252px)] shrink-0 origin-center flex-col overflow-hidden rounded-[26px] text-white will-change-transform sm:h-[min(384px,52dvh)] sm:w-[270px]"
       style={{
         background: `linear-gradient(155deg, ${product.accentColor} 0%, ${product.accentColor}cc 55%, #0b1220 140%)`,
         transform: reduceMotion
@@ -63,12 +63,12 @@ function ProductCard({ product, offset, reduceMotion }: { product: SiteProduct; 
       }}
     >
       <div aria-hidden="true" className="pointer-events-none absolute -top-16 -right-16 h-44 w-44 rounded-full bg-white/15 blur-3xl" />
-      <div className="relative flex justify-center pt-5">
+      <div className="relative flex justify-center pt-4">
         <div className={reduceMotion ? '' : 'tc-float'}>
           <PhoneMockup product={product} />
         </div>
       </div>
-      <div className="relative flex flex-1 flex-col items-center px-5 pt-4 pb-5 text-center">
+      <div className="relative flex min-h-0 flex-1 flex-col items-center px-5 pt-3 pb-4 text-center">
         <h3 className="font-['Michroma',sans-serif] text-[19px] leading-tight font-normal tracking-[0.02em] uppercase [-webkit-text-stroke:0.45px_currentColor] [paint-order:stroke_fill]">{product.name}</h3>
         {product.tagline && <p className="mt-2 line-clamp-2 text-[13.5px] leading-snug font-medium text-white/95">{product.tagline}</p>}
         {solves && solves !== product.tagline && <p className="mt-1.5 line-clamp-2 text-[12.5px] leading-snug text-white/75">{solves}</p>}
@@ -113,7 +113,7 @@ export function ProductsSection() {
         const diff = targetRef.current - cur;
         if (Math.abs(diff) < 0.0004) return targetRef.current;
         rafRef.current = requestAnimationFrame(tick);
-        return cur + diff * 0.14;
+        return cur + diff * 0.085;
       });
     };
     const update = () => {
@@ -149,7 +149,7 @@ export function ProductsSection() {
         <Sparkles className="h-3.5 w-3.5 text-[var(--tc-accent)]" aria-hidden="true" />
         Tectonic Ecosystem
       </p>
-      <h2 id="products-heading" className="mt-2 font-['Michroma',sans-serif] text-[clamp(24px,3.8vw,40px)] leading-[1.06] font-normal tracking-[0.045em] text-[var(--tc-ink)] uppercase [-webkit-text-stroke:0.8px_currentColor] [paint-order:stroke_fill]">
+      <h2 id="products-heading" className="mt-2 font-['Michroma',sans-serif] text-[clamp(22px,3.2vw,34px)] leading-[1.06] font-normal tracking-[0.045em] text-[var(--tc-ink)] uppercase [-webkit-text-stroke:0.8px_currentColor] [paint-order:stroke_fill]">
         PRODUCTS
       </h2>
     </div>
@@ -174,9 +174,9 @@ export function ProductsSection() {
       className="relative border-b border-[var(--tc-border)] bg-[var(--tc-bg)]"
       style={{ height: `calc(100dvh + ${(count - 1) * 62}dvh)` }}
     >
-      <div className="sticky top-0 flex h-[100dvh] flex-col justify-start overflow-x-clip overflow-y-visible pt-[88px] pb-4 sm:pt-[98px]">
+      <div className="sticky top-0 flex h-[100dvh] flex-col justify-center overflow-x-clip overflow-y-visible pt-[64px] pb-3">
         {heading}
-        <div className="mt-7 sm:mt-9">
+        <div className="mt-5 sm:mt-6">
           <motion.div
             ref={trackRef}
             className="flex w-max items-stretch gap-5 pr-[calc(50vw-min(36vw,136px))] pl-[calc(50vw-min(36vw,136px))] will-change-transform sm:pr-[calc(50vw-146px)] sm:pl-[calc(50vw-146px)]"
@@ -187,7 +187,7 @@ export function ProductsSection() {
             ))}
           </motion.div>
         </div>
-        <div className="mt-4 flex items-center justify-center gap-2" aria-hidden="true">
+        <div className="mt-3 flex items-center justify-center gap-2" aria-hidden="true">
           {visible.map((p, i) => (
             <span
               key={p.id}
