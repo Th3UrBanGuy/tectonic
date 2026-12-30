@@ -88,6 +88,18 @@ export function ProjectsFanSection({
   }, [TECTONIC_PROJECTS]);
 
   useEffect(() => {
+    if (!sheetOpen) return;
+    const y = window.scrollY;
+    const b = document.body.style;
+    const prev = { position: b.position, top: b.top, left: b.left, right: b.right, overflow: b.overflow };
+    b.position = 'fixed'; b.top = `-${y}px`; b.left = '0'; b.right = '0'; b.overflow = 'hidden';
+    return () => {
+      Object.assign(b, prev);
+      window.scrollTo(0, y);
+    };
+  }, [sheetOpen]);
+
+  useEffect(() => {
     const el = sectionRef.current;
     if (!el) return;
 
@@ -608,7 +620,7 @@ export function ProjectsFanSection({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             onClick={closeProjectSheet}
-            className="absolute inset-0 z-50 flex items-end justify-center overflow-hidden rounded-t-3xl bg-black/45 backdrop-blur-[2px]"
+            className="fixed inset-0 z-[90] flex items-end justify-center overflow-hidden bg-black/45 backdrop-blur-[2px] touch-none"
           >
             <motion.aside
               role="dialog"
@@ -679,7 +691,7 @@ export function ProjectsFanSection({
               </button>
 
               {/* Main Scrollable Sheet Content */}
-              <div className="flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-6 md:grid md:grid-cols-12 md:items-center md:gap-10 md:px-[6vw] md:pt-16 md:pb-24">
+              <div className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-4 pt-3 pb-6 md:grid md:grid-cols-12 md:items-center md:gap-10 md:px-[6vw] md:pt-16 md:pb-24">
                 {/* Visual Artwork: Compact 16:9 Landscape Banner on Phone, Tall 4:5 Editorial Plate on PC */}
                 <div className="md:col-span-6 md:flex md:justify-end">
                   <motion.div
