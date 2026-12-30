@@ -1,183 +1,298 @@
-import { ArrowUpRight, Check, Sparkles } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Sparkles } from 'lucide-react';
 import { useSiteData } from '../context/SiteDataContext';
 import type { SiteProduct } from '../types/siteContent';
 
-function productBadgeClasses(status: string): string {
-  const normalized = status.toLowerCase();
-  if (normalized.includes('soon') || normalized.includes('beta') || normalized.includes('upcoming')) {
-    return 'text-[var(--tc-accent-text)]';
-  }
-  return 'text-emerald-600';
-}
-
+const ROTATE_MS = 6000;
 
 function PhoneMockup({ product, back = false }: { product: SiteProduct; back?: boolean }) {
   const rows = (product.highlights.length ? product.highlights : [product.tagline]).slice(0, 3);
   return (
-    <div aria-hidden="true" className={`relative w-[118px] shrink-0 overflow-hidden rounded-[26px] border-[5px] border-black/85 bg-white shadow-[0_24px_48px_rgba(0,0,0,0.28)] sm:w-[138px] ${back ? 'mt-8 -rotate-6 opacity-95' : 'z-10 rotate-3'}`}>
+    <div aria-hidden="true" className={`relative w-[128px] shrink-0 overflow-hidden rounded-[28px] border-[5px] border-black/85 bg-white shadow-[0_30px_60px_rgba(0,0,0,0.35)] sm:w-[168px] ${back ? 'mt-10 -rotate-6 opacity-95' : 'z-10 rotate-3'}`}>
       <div className="mx-auto mt-1.5 h-3.5 w-14 rounded-full bg-black/85" />
       {product.imageUrl ? (
-        <img src={product.imageUrl} alt="" loading="lazy" className={`mt-1.5 h-[210px] w-full object-contain bg-white ${back ? 'opacity-90' : ''}`} />
+        <img src={product.imageUrl} alt="" loading="lazy" className={`mt-1.5 h-[228px] w-full bg-white object-contain sm:h-[300px] ${back ? 'opacity-90' : ''}`} />
       ) : (
-      <div className="px-3 pt-2 pb-4">
-        <div className="flex items-center gap-1.5">
-          <span className="flex h-6 w-6 items-center justify-center rounded-lg text-[10px] font-bold text-white" style={{ backgroundColor: product.accentColor }}>{product.name.slice(0,1)}</span>
-          <span className="truncate text-[10px] font-bold text-black">{product.name}</span>
+        <div className="px-3 pt-2 pb-4 sm:px-4">
+          <div className="flex items-center gap-1.5">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg text-[11px] font-bold text-white" style={{ backgroundColor: product.accentColor }}>{product.name.slice(0, 1)}</span>
+            <span className="truncate text-[11px] font-bold text-black">{product.name}</span>
+          </div>
+          <div className="mt-3 rounded-xl p-3 text-white" style={{ backgroundColor: product.accentColor }}>
+            <div className="text-[8px] uppercase tracking-wider opacity-80">{product.category || product.status}</div>
+            <div className="mt-0.5 line-clamp-2 text-[11px] font-semibold leading-snug">{back ? product.pricingLabel || product.status : product.tagline}</div>
+          </div>
+          <div className="mt-2.5 space-y-1.5">
+            {rows.map((r, i) => (
+              <div key={i} className="flex items-start gap-1.5 rounded-lg bg-black/[0.04] px-2 py-1.5">
+                <span className="mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: product.accentColor }} />
+                <span className="line-clamp-2 text-[9px] leading-snug text-black/70">{r}</span>
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 rounded-full py-1.5 text-center text-[9px] font-bold text-white" style={{ backgroundColor: product.accentColor }}>{product.status}</div>
         </div>
-        <div className="mt-3 rounded-xl p-2.5 text-white" style={{ backgroundColor: product.accentColor }}>
-          <div className="text-[8px] uppercase tracking-wider opacity-80">{product.category || product.status}</div>
-          <div className="mt-0.5 line-clamp-2 text-[10px] font-semibold leading-snug">{back ? product.pricingLabel || product.status : product.tagline}</div>
-        </div>
-        <div className="mt-2.5 space-y-1.5">
-          {rows.map((r,i)=>(
-            <div key={i} className="flex items-start gap-1.5 rounded-lg bg-black/[0.04] px-2 py-1.5">
-              <span className="mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full" style={{backgroundColor:product.accentColor}} />
-              <span className="line-clamp-2 text-[8.5px] leading-snug text-black/70">{r}</span>
-            </div>))}
-        </div>
-        <div className="mt-3 rounded-full py-1.5 text-center text-[9px] font-bold text-white" style={{backgroundColor:product.accentColor}}>{product.status}</div>
-      </div>
       )}
     </div>
   );
 }
 
-function ProductCard({ product }: { product: SiteProduct }) {
-  const isLive = Boolean(product.liveUrl);
-  const ctaLabel = isLive ? `Open ${product.name}` : '';
-
-  return (
-    <article
-      key={product.id}
-      style={{ borderRadius: 'var(--tc-radius)', borderTopColor: product.accentColor }}
-      className="flex flex-col overflow-hidden border border-t-[3px] border-[var(--tc-border)] bg-[var(--tc-card)] p-5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-[var(--tc-accent)] hover:shadow-md sm:p-6"
-    >
-      <div className="relative -mx-5 -mt-5 mb-5 flex justify-center overflow-hidden px-4 pt-7 pb-0 sm:-mx-6 sm:-mt-6" style={{ background: `linear-gradient(150deg, ${product.accentColor} 0%, ${product.accentColor}cc 55%, #111827 130%)` }}>
-        <div className="pointer-events-none absolute -top-10 -right-10 h-36 w-36 rounded-full bg-white/15 blur-xl" />
-        <div className="flex items-start -space-x-5">
-          <PhoneMockup product={product} back />
-          <PhoneMockup product={product} />
-        </div>
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/25 to-transparent" />
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span
-          className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--tc-border)] bg-[var(--tc-bg)] px-2.5 py-0.5 font-mono text-[10px] font-semibold tracking-wider uppercase ${productBadgeClasses(product.status)}`}
-        >
-          <span
-            aria-hidden="true"
-            className={`h-1.5 w-1.5 rounded-full ${
-              isLive ? 'bg-emerald-500' : 'bg-amber-500'
-            }`}
-          />
-          {product.status || 'Live'}
-        </span>
-        {(product.category || product.accessModel) && (
-          <span className="font-mono text-[10px] tracking-[0.08em] text-[var(--tc-muted)] uppercase">
-            {[product.category, product.accessModel].filter(Boolean).join(' · ')}
-          </span>
-        )}
-      </div>
-
-      <h3 className="mt-4 font-['Michroma',sans-serif] text-[20px] leading-[1.12] font-normal tracking-[0.02em] text-[var(--tc-ink)] uppercase [-webkit-text-stroke:0.55px_currentColor] [paint-order:stroke_fill] sm:text-[24px]">
-        {product.name}
-      </h3>
-
-      {product.tagline && (
-        <p className="mt-2 text-sm font-medium leading-relaxed text-[var(--tc-ink)] opacity-90">
-          {product.tagline}
-        </p>
-      )}
-
-      {product.description && (
-        <p className="mt-2 text-sm leading-relaxed text-[var(--tc-muted)]">{product.description}</p>
-      )}
-
-      {product.pricingLabel && (
-        <div className="mt-4 border-t border-[var(--tc-border)] pt-4">
-          <span className="font-mono text-[11px] font-semibold tracking-[0.06em] text-[var(--tc-ink)] uppercase">
-            {product.pricingLabel}
-          </span>
-        </div>
-      )}
-
-      {product.highlights.length > 0 && (
-        <ul className="mt-3 space-y-1.5">
-          {product.highlights.map((highlight, index) => (
-            <li
-              key={`${product.id}-highlight-${index}`}
-              className="flex items-start gap-2 text-xs leading-relaxed text-[var(--tc-muted)]"
-            >
-              <Check
-                className="mt-0.5 h-3.5 w-3.5 shrink-0"
-                style={{ color: product.accentColor }}
-                aria-hidden="true"
-              />
-              <span>{highlight}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {isLive && (
-        <div className="mt-5 pt-1">
-          <a
-            href={product.liveUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--tc-ink)] px-4 py-1.5 font-mono text-[11px] font-semibold text-[var(--tc-bg)] transition-colors hover:bg-[var(--tc-accent)] hover:text-white"
-          >
-            <span>{ctaLabel}</span>
-            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </a>
-        </div>
-      )}
-    </article>
-  );
-}
-
 /**
- * Subscription product showcase driven by public.products (admin editable).
- * Only featured rows are shown; each live product links to its own app or site.
+ * Animated product stage: one product owns the stage at a time (like the
+ * project deck / client panels). Auto-rotates, swipe / arrows / selector
+ * pills switch it, phones parallax with the pointer, colour field morphs
+ * to the product accent. Data: public.products (admin editable).
  */
 export function ProductsSection() {
   const { products } = useSiteData();
-  const visibleProducts = (products || []).filter((product) => product.featured !== false);
+  const reduceMotion = useReducedMotion();
+  const visible = (products || []).filter((p) => p.featured !== false);
+  const [index, setIndex] = useState(0);
+  const [direction, setDirection] = useState(1);
+  const [paused, setPaused] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  const [tilt, setTilt] = useState({ x: 0, y: 0 });
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const touchX = useRef<number | null>(null);
 
-  if (visibleProducts.length === 0) return null;
+  const count = visible.length;
+  const active = visible[Math.min(index, Math.max(count - 1, 0))];
+
+  const go = useCallback((next: number, dir?: number) => {
+    if (count === 0) return;
+    setDirection(dir ?? (next > index ? 1 : -1));
+    setIndex(((next % count) + count) % count);
+  }, [count, index]);
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => { if (entries.some((e) => e.isIntersecting)) setRevealed(true); },
+      { threshold: 0.12 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (paused || reduceMotion || count < 2 || !revealed) return;
+    const t = window.setTimeout(() => go(index + 1, 1), ROTATE_MS);
+    return () => window.clearTimeout(t);
+  }, [paused, reduceMotion, count, revealed, index, go]);
+
+  if (!active) return null;
+  const isLive = Boolean(active.liveUrl);
+
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (reduceMotion) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    setTilt({ x: ((e.clientX - r.left) / r.width - 0.5) * 2, y: ((e.clientY - r.top) / r.height - 0.5) * 2 });
+  };
 
   return (
     <section
       id="products"
+      ref={sectionRef}
       aria-labelledby="products-heading"
       className="relative overflow-x-clip border-b border-[var(--tc-border)] bg-[var(--tc-bg)] py-16 transition-colors duration-300 sm:py-24"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => { setPaused(false); setTilt({ x: 0, y: 0 }); }}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
     >
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
-        <div className="text-center">
+        <motion.div
+          initial={reduceMotion ? false : { opacity: 0, y: 24 }}
+          animate={revealed ? { opacity: 1, y: 0 } : {}}
+          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+          className="text-center"
+        >
           <p className="inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.12em] text-[var(--tc-muted)] uppercase">
             <Sparkles className="h-3.5 w-3.5 text-[var(--tc-accent)]" aria-hidden="true" />
             Subscription Products · From the Tectonic Ecosystem
           </p>
-          <h2
-            id="products-heading"
-            className="mt-3 text-xl font-semibold tracking-tight text-[var(--tc-ink)] sm:text-[26px]"
-          >
+          <h2 id="products-heading" className="mt-3 text-xl font-semibold tracking-tight text-[var(--tc-ink)] sm:text-[26px]">
             Built for Everyone
             <span className="mt-2 block font-['Michroma',sans-serif] text-[clamp(28px,4.6vw,60px)] leading-[1.06] font-normal tracking-[0.045em] text-[var(--tc-ink)] uppercase [-webkit-text-stroke:0.8px_currentColor] [paint-order:stroke_fill]">
               PRODUCTS
             </span>
           </h2>
-        </div>
+        </motion.div>
 
-        <div
-          className={`mx-auto mt-10 grid gap-5 ${
-            visibleProducts.length === 1 ? 'max-w-[560px]' : 'max-w-[1040px] md:grid-cols-2'
-          }`}
+        <motion.div
+          initial={reduceMotion ? false : { opacity: 0, y: 40, scale: 0.98 }}
+          animate={revealed ? { opacity: 1, y: 0, scale: 1 } : {}}
+          transition={{ duration: 0.85, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
+          className="relative mx-auto mt-10 max-w-[1040px] overflow-hidden rounded-[32px] text-white shadow-[0_40px_90px_rgba(0,0,0,0.28)]"
+          onPointerMove={onPointerMove}
+          onTouchStart={(e) => { touchX.current = e.touches[0].clientX; setPaused(true); }}
+          onTouchEnd={(e) => {
+            const start = touchX.current;
+            touchX.current = null;
+            setPaused(false);
+            if (start === null) return;
+            const dx = e.changedTouches[0].clientX - start;
+            if (Math.abs(dx) > 48) go(index + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+          }}
         >
-          {visibleProducts.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
-        </div>
+          {/* Morphing colour field */}
+          <AnimatePresence>
+            <motion.div
+              key={active.id}
+              aria-hidden="true"
+              className="absolute inset-0"
+              style={{ background: `linear-gradient(150deg, ${active.accentColor} 0%, ${active.accentColor}cc 52%, #0b1220 135%)` }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: reduceMotion ? 0 : 0.8 }}
+            />
+          </AnimatePresence>
+          <div aria-hidden="true" className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-white/15 blur-3xl" />
+          <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 -left-16 h-72 w-72 rounded-full bg-black/25 blur-3xl" />
+          <AnimatePresence mode="wait">
+            <motion.span
+              key={`ghost-${active.id}`}
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-4 right-4 font-['Michroma',sans-serif] text-[110px] leading-none font-bold text-white/10 select-none sm:text-[160px]"
+              initial={reduceMotion ? false : { opacity: 0, x: 40 * direction }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -40 * direction }}
+              transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+            >
+              {String(index + 1).padStart(2, '0')}
+            </motion.span>
+          </AnimatePresence>
+
+          <div className="relative grid items-center gap-2 px-6 pt-10 pb-8 sm:px-10 md:grid-cols-[1.05fr_1fr] md:gap-6 md:py-12">
+            {/* Copy */}
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={`copy-${active.id}`}
+                initial={reduceMotion ? false : { opacity: 0, x: 44 * direction }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={reduceMotion ? undefined : { opacity: 0, x: -44 * direction }}
+                transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                className="order-2 md:order-1"
+              >
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-black/25 px-3 py-1 font-mono text-[10px] font-semibold tracking-wider uppercase backdrop-blur-md">
+                  <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${isLive ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+                  {active.status || 'Live'}
+                  {(active.category || active.accessModel) && (
+                    <span className="opacity-70">· {[active.category, active.accessModel].filter(Boolean).join(' · ')}</span>
+                  )}
+                </span>
+                <h3 className="mt-4 font-['Michroma',sans-serif] text-[30px] leading-[1.1] font-normal tracking-[0.02em] uppercase [-webkit-text-stroke:0.55px_currentColor] [paint-order:stroke_fill] sm:text-[42px]">
+                  {active.name}
+                </h3>
+                {active.tagline && <p className="mt-3 max-w-[46ch] text-[15px] font-medium leading-relaxed text-white/95">{active.tagline}</p>}
+                {active.description && <p className="mt-2 max-w-[52ch] text-sm leading-relaxed text-white/75">{active.description}</p>}
+                {active.highlights.length > 0 && (
+                  <ul className="mt-5 space-y-2">
+                    {active.highlights.slice(0, 4).map((h, i) => (
+                      <motion.li
+                        key={`${active.id}-h-${i}`}
+                        initial={reduceMotion ? false : { opacity: 0, x: 18 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: 0.15 + i * 0.08, duration: 0.4 }}
+                        className="flex items-start gap-2 text-[13px] leading-relaxed text-white/90"
+                      >
+                        <span className="mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full bg-white/20">
+                          <Check className="h-3 w-3" aria-hidden="true" />
+                        </span>
+                        <span>{h}</span>
+                      </motion.li>
+                    ))}
+                  </ul>
+                )}
+                <div className="mt-6 flex flex-wrap items-center gap-3">
+                  {isLive && (
+                    <a
+                      href={active.liveUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-white px-5 py-2 font-mono text-[11.5px] font-bold text-black transition-transform hover:scale-[1.04] active:scale-95"
+                    >
+                      Open {active.name}
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  )}
+                  {active.pricingLabel && (
+                    <span className="font-mono text-[11px] font-semibold tracking-[0.06em] uppercase text-white/85">{active.pricingLabel}</span>
+                  )}
+                </div>
+              </motion.div>
+            </AnimatePresence>
+
+            {/* Phones with parallax */}
+            <div className="order-1 flex justify-center md:order-2" style={{ perspective: 900 }}>
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={`phones-${active.id}`}
+                  initial={reduceMotion ? false : { opacity: 0, x: 70 * direction, rotate: 4 * direction }}
+                  animate={{ opacity: 1, x: 0, rotate: 0 }}
+                  exit={reduceMotion ? undefined : { opacity: 0, x: -70 * direction, rotate: -4 * direction }}
+                  transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <motion.div
+                    animate={reduceMotion ? undefined : { rotateY: tilt.x * 7, rotateX: tilt.y * -5, x: tilt.x * 10, y: tilt.y * 6 }}
+                    transition={{ type: 'spring', stiffness: 120, damping: 16 }}
+                    className="flex items-start -space-x-6 sm:-space-x-8"
+                  >
+                    <div className={reduceMotion ? '' : 'tc-float'} style={{ animationDelay: '-2.4s' }}>
+                      <PhoneMockup product={active} back />
+                    </div>
+                    <div className={reduceMotion ? '' : 'tc-float'}>
+                      <PhoneMockup product={active} />
+                    </div>
+                  </motion.div>
+                </motion.div>
+              </AnimatePresence>
+            </div>
+          </div>
+
+          {/* Controls */}
+          {count > 1 && (
+            <div className="relative flex items-center justify-between gap-3 px-6 pb-7 sm:px-10">
+              <div className="flex min-w-0 flex-wrap items-center gap-2" role="tablist" aria-label="Products">
+                {visible.map((p, i) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={i === index}
+                    onClick={() => go(i)}
+                    className={`relative min-h-[40px] cursor-pointer overflow-hidden rounded-full border px-4 py-1.5 font-mono text-[11px] font-semibold whitespace-nowrap transition-all active:scale-95 ${
+                      i === index ? 'border-white bg-white text-black' : 'border-white/35 bg-black/20 text-white backdrop-blur-md hover:border-white/70'
+                    }`}
+                  >
+                    {p.name}
+                    {i === index && !paused && !reduceMotion && (
+                      <motion.span
+                        key={`progress-${index}`}
+                        aria-hidden="true"
+                        className="absolute bottom-0 left-0 h-[3px] bg-black/70"
+                        initial={{ width: '0%' }}
+                        animate={{ width: '100%' }}
+                        transition={{ duration: ROTATE_MS / 1000, ease: 'linear' }}
+                      />
+                    )}
+                  </button>
+                ))}
+              </div>
+              <div className="flex shrink-0 gap-2">
+                <button type="button" aria-label="Previous product" onClick={() => go(index - 1, -1)} className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-white/35 bg-black/20 text-white backdrop-blur-md transition-all hover:bg-white hover:text-black active:scale-90">
+                  <ArrowLeft className="h-4.5 w-4.5" aria-hidden="true" />
+                </button>
+                <button type="button" aria-label="Next product" onClick={() => go(index + 1, 1)} className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-white/35 bg-black/20 text-white backdrop-blur-md transition-all hover:bg-white hover:text-black active:scale-90">
+                  <ArrowRight className="h-4.5 w-4.5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
+        </motion.div>
       </div>
     </section>
   );
