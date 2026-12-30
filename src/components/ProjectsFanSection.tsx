@@ -32,16 +32,15 @@ export function ProjectsFanSection({
 } = {}) {
   const { projects: TECTONIC_PROJECTS } = useSiteData();
   const sectionRef = useRef<HTMLElement | null>(null);
-  const trackRef = useRef<HTMLDivElement | null>(null);
   const sheetSwipeRef = useRef<{ x: number; y: number } | null>(null);
   const prefersReducedMotion = useReducedMotion();
 
-  // Sticky horizontal rail (owner 2026-12-31, same language as Products):
-  // section sticks, vertical scroll drives every project card in from
-  // the right; a card grows as it reaches centre, shrinks/tilts/fades
-  // as it leaves left. Click/tap any card opens the sheet.
+  // Sticky FAN (owner 2026-12-31): distinct from Products rail.
+  // Five cards held like a hand fan — rotated around a bottom pivot,
+  // overlapping. Vertical scroll rotates the fan: next card swings
+  // up to centre upright+bigger, previous swings down-left.
+  // Click/tap any visible card opens the sheet.
   const [progress, setProgress] = useState(0);
-  const [shift, setShift] = useState(0);
   const count = TECTONIC_PROJECTS.length;
 
   useEffect(() => {
@@ -50,12 +49,10 @@ export function ProjectsFanSection({
     const update = () => {
       raf = 0;
       const outer = sectionRef.current;
-      const track = trackRef.current;
-      if (!outer || !track) return;
+      if (!outer) return;
       const rect = outer.getBoundingClientRect();
       const scrollable = Math.max(1, outer.offsetHeight - window.innerHeight);
       setProgress(Math.min(1, Math.max(0, -rect.top / scrollable)));
-      setShift(Math.max(0, track.scrollWidth - window.innerWidth));
     };
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
     update();
@@ -436,15 +433,19 @@ export function ProjectsFanSection({
   );
 
   const renderCard = (project: (typeof TECTONIC_PROJECTS)[number], i: number) => {
-    // Centre-distance focus, same smoothstep language as Products:
-    // grows coming in from the right, shrinks/tilts leaving left.
-    const offset = progress * (count - 1) - i;
-    const dist = Math.min(1, Math.abs(offset));
+    // Fan geometry: continuous offset from centre slot.
+    const offset = i - progress * (count - 1);
+    const abs = Math.abs(offset);
+    const dist = Math.min(1, abs);
     const eased = dist * dist * (3 - 2 * dist);
     const focus = prefersReducedMotion ? 1 : 1 - eased;
-    const scale = 0.86 + focus * 0.22; // 1.08 centre → 0.86 sides
-    const tilt = Math.max(-1, Math.min(1, offset)) * -10;
     const isCentre = i === activeRailIndex;
+    // Fan: rotate around bottom pivot, arc drop, overlap spacing.
+    const rotate = offset * 9;
+    const tx = offset * 36; // % of card width via translateX percent below combined px fallback
+    const ty = abs * abs * 16;
+    const scale = 0.82 + focus * 0.24; // 1.06 centre
+    const visible = abs <= 2.6;
     return (
       <button
         key={project.id}
@@ -453,29 +454,28 @@ export function ProjectsFanSection({
         type="button"
         onClick={() => openProjectSheet(i)}
         aria-label={`Open ${project.client} — ${project.title}`}
+        aria-hidden={!visible}
+        tabIndex={visible ? 0 : -1}
         style={{
           transform: prefersReducedMotion
             ? undefined
-            : `perspective(1100px) translateY(${(1 - focus) * 18}px) rotateY(${tilt}deg) scale(${scale})`,
-          opacity: prefersReducedMotion ? 1 : 0.5 + focus * 0.5,
-          filter: prefersReducedMotion ? undefined : `saturate(${0.7 + focus * 0.4})`,
-          boxShadow: `0 ${16 + focus * 28}px ${36 + focus * 48}px rgba(0,0,0,${0.15 + focus * 0.22})`,
-          zIndex: Math.round(focus * 10),
+            : `translate(-50%, 0) translateX(${tx}%) translateY(${ty}px) rotate(${rotate}deg) scale(${scale})`,
+          transformOrigin: '50% 115%',
+          opacity: prefersReducedMotion ? 1 : visible ? 0.55 + focus * 0.45 : 0,
+          pointerEvents: visible ? 'auto' : 'none',
+          filter: prefersReducedMotion ? undefined : `saturate(${0.75 + focus * 0.35}) brightness(${0.82 + focus * 0.18})`,
+          boxShadow: `0 ${14 + focus * 30}px ${34 + focus * 50}px rgba(0,0,0,${0.18 + focus * 0.24})`,
+          zIndex: Math.round((3 - abs) * 10),
           borderRadius: 'var(--tc-radius)',
           borderColor: isCentre ? project.artwork.accent : undefined,
         }}
-        className="relative h-[340px] w-[min(68vw,252px)] shrink-0 cursor-pointer overflow-hidden border border-[var(--tc-border)] bg-[#18191D] text-left will-change-transform focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--tc-accent)] sm:h-[420px] sm:w-[300px]"
+        className="absolute top-0 left-1/2 h-[320px] w-[min(58vw,228px)] shrink-0 cursor-pointer overflow-hidden border-2 border-[var(--tc-border)] bg-[#18191D] text-left will-change-transform focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--tc-accent)] sm:h-[400px] sm:w-[272px]"
       >
         <ProjectCardArtwork project={project} />
         <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-[5] bg-gradient-to-t from-black/80 via-black/10 to-white/14" />
         <span aria-hidden="true" className="pointer-events-none absolute -top-1 right-1 z-[6] font-['Michroma',sans-serif] text-[52px] leading-none font-bold text-white/16 select-none sm:text-[68px]">
           {project.index}
         </span>
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute top-0 left-1/2 z-[6] h-[3px] -translate-x-1/2 rounded-b-full transition-all duration-300"
-          style={{ backgroundColor: project.artwork.accent, opacity: isCentre ? 1 : 0.55, width: isCentre ? 64 : 40 }}
-        />
         <span aria-hidden="true" className="pointer-events-none absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 font-mono text-[9px] font-semibold tracking-[0.08em] text-white uppercase backdrop-blur-md">
           <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: project.artwork.accent }} />
           {isCentre ? 'Tap to open' : project.category}
@@ -533,7 +533,7 @@ export function ProjectsFanSection({
       <>
       <section ref={sectionRef} id="projects" aria-labelledby="projects-heading" className="relative overflow-x-clip bg-[var(--tc-bg)] py-16 text-center sm:py-24">
         {heading}
-        <div className="mt-10 flex gap-5 overflow-x-auto px-4 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="relative mx-auto mt-10 h-[360px] max-w-[900px] sm:h-[440px]">
           {TECTONIC_PROJECTS.map(renderCard)}
         </div>
         <div className="mt-4">{readout}</div>
@@ -554,14 +554,10 @@ export function ProjectsFanSection({
       >
         <div className="sticky top-0 flex h-[100dvh] flex-col justify-center overflow-hidden pt-[72px] pb-5 sm:pt-[80px]">
           {heading}
-          <div className="mt-7 sm:mt-9">
-            <motion.div
-              ref={trackRef}
-              className="flex w-max items-center gap-5 pr-[calc(50vw-min(34vw,126px))] pl-[calc(50vw-min(34vw,126px))] will-change-transform sm:pr-[calc(50vw-150px)] sm:pl-[calc(50vw-150px)]"
-              style={{ x: -progress * shift }}
-            >
-              {TECTONIC_PROJECTS.map(renderCard)}
-            </motion.div>
+          <div className="relative mx-auto mt-6 h-[372px] w-full max-w-[980px] sm:mt-8 sm:h-[452px]">
+            {/* fan pivot glow */}
+            <div aria-hidden="true" className="absolute bottom-[-70px] left-1/2 h-[180px] w-[420px] -translate-x-1/2 rounded-full bg-[var(--tc-accent)] opacity-15 blur-3xl" />
+            {TECTONIC_PROJECTS.map(renderCard)}
           </div>
           <div className="mt-7">{readout}</div>
         </div>
