@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { useSiteData } from '../context/SiteDataContext';
 import { processImageToDataUrl, uploadHostedFile } from '../utils/imageUpload';
-import { TectonicBrandLogo } from './TectonicBrandLogo';
+import { TectonicLogoMark } from './TectonicLogoMark';
 import { TectonicInlineLoader } from './TectonicPreloader';
 
 interface InternshipPageProps {
@@ -467,26 +467,32 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
     <div className="min-h-screen bg-[var(--tc-bg)] text-[var(--tc-ink)]">
       {/* Top Bar */}
       <header className="sticky top-0 z-30 border-b border-[var(--tc-border)] bg-[var(--tc-bg)]/90 backdrop-blur-md print:hidden">
-        <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto_1fr] items-center px-4 py-3.5 sm:px-8">
-          <button
-            type="button"
-            onClick={onNavigateHome}
-            className="inline-flex cursor-pointer items-center gap-1.5 justify-self-start font-mono text-xs font-semibold opacity-75 transition-opacity hover:opacity-100"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Back<span className="hidden sm:inline"> to Tect0nic</span></span>
-          </button>
+        <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 py-4 sm:gap-4 sm:px-8 sm:py-5">
+          <div className="flex min-w-0 justify-start">
+            <button
+              type="button"
+              onClick={onNavigateHome}
+              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full px-1 font-mono text-xs font-semibold whitespace-nowrap opacity-75 transition-opacity hover:opacity-100 sm:px-2"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Back<span className="hidden md:inline"> to Tect0nic</span></span>
+            </button>
+          </div>
 
-          <TectonicBrandLogo variant="header" />
+          <div className="flex justify-center" aria-label="TECTONIC">
+            <TectonicLogoMark height="clamp(32px, 8vw, 46px)" />
+          </div>
 
-          <button
-            type="button"
-            onClick={onNavigatePortal}
-            className="inline-flex cursor-pointer items-center gap-1.5 justify-self-end rounded-full bg-black px-4 py-2 font-mono text-[11px] font-semibold text-white transition-transform hover:-translate-y-px active:scale-[0.98] dark:bg-white dark:text-black"
-          >
-            <span className="whitespace-nowrap">Login</span>
-            <ArrowRight className="h-3 w-3" aria-hidden="true" />
-          </button>
+          <div className="flex min-w-0 justify-end">
+            <button
+              type="button"
+              onClick={onNavigatePortal}
+              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full bg-black px-4 py-2 font-mono text-[11px] font-semibold whitespace-nowrap text-white transition-transform hover:-translate-y-px active:scale-[0.98] dark:bg-white dark:text-black"
+            >
+              <span>Login</span>
+              <ArrowRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </header>
 
