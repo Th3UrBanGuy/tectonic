@@ -37,7 +37,11 @@ async function ensurePasskeyTable(): Promise<void> {
         );
         `,
       )
-      .then(() => undefined);
+      .then(() => undefined)
+      .catch((err) => {
+        tableReadyPromise = null;
+        throw err;
+      });
   }
   return tableReadyPromise;
 }

@@ -475,22 +475,22 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
             <button
               type="button"
               onClick={onNavigateHome}
-              className="inline-flex min-h-10 w-[92px] cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[var(--tc-border)] px-2 font-mono text-xs font-semibold whitespace-nowrap opacity-80 transition-all hover:opacity-100 active:scale-[0.98] sm:w-[168px]"
+              className="inline-flex min-h-10 w-[92px] cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[var(--tc-border)] px-2 font-mono text-xs font-semibold whitespace-nowrap opacity-80 transition-all hover:opacity-100 active:scale-[0.98]"
             >
               <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Back<span className="hidden md:inline"> to Tect0nic</span></span>
+              <span>Back</span>
             </button>
           </div>
 
           <div className="flex justify-center" aria-label="TECTONIC">
-            <TectonicLogoMark height="clamp(32px, 8vw, 46px)" />
+            <TectonicLogoMark height={28} />
           </div>
 
           <div className="flex min-w-0 justify-end">
             <button
               type="button"
               onClick={onNavigatePortal}
-              className="inline-flex min-h-10 w-[92px] cursor-pointer items-center justify-center gap-1.5 rounded-full bg-black px-2 py-2 font-mono text-[11px] font-semibold whitespace-nowrap text-white transition-transform hover:-translate-y-px active:scale-[0.98] sm:w-[168px] dark:bg-white dark:text-black"
+              className="inline-flex min-h-10 w-[92px] cursor-pointer items-center justify-center gap-1.5 rounded-full bg-black px-2 py-2 font-mono text-[11px] font-semibold whitespace-nowrap text-white transition-transform hover:-translate-y-px active:scale-[0.98] dark:bg-white dark:text-black"
             >
               <span>Login</span>
               <ArrowRight className="h-3 w-3 shrink-0" aria-hidden="true" />
