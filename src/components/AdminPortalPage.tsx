@@ -286,6 +286,8 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
     impact_desc: '',
     approach_desc: '',
     image_url: '',
+    mobileScreenshot: '',
+    pcScreenshot: '',
     liveUrl: '',
     docsUrl: '',
     repoUrl: '',
@@ -439,6 +441,8 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
       impact_desc: p.impact_desc || '',
       approach_desc: p.approach_desc || '',
       image_url: p.image_url || '',
+      mobileScreenshot: String(m.mobileScreenshot || ''),
+      pcScreenshot: String(m.pcScreenshot || ''),
       liveUrl: String(m.liveUrl || m.live || ''),
       docsUrl: String(m.docsUrl || m.docs || ''),
       repoUrl: String(m.repoUrl || m.githubUrl || ''),
@@ -459,6 +463,8 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
       impact_desc: '',
       approach_desc: '',
       image_url: '',
+      mobileScreenshot: '',
+      pcScreenshot: '',
       liveUrl: '',
       docsUrl: '',
       repoUrl: '',
@@ -2506,7 +2512,22 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                           inputSurface={inputSurface}
                           onNotify={notify}
                         />
+                        <ImageUploadField
+                          label="Mobile Screenshot (phone frame)"
+                          value={projForm.mobileScreenshot}
+                          onChange={(next) => setProjForm((prev) => ({ ...prev, mobileScreenshot: next }))}
+                          inputSurface={inputSurface}
+                          onNotify={notify}
+                        />
+                        <ImageUploadField
+                          label="PC Screenshot (browser frame)"
+                          value={projForm.pcScreenshot}
+                          onChange={(next) => setProjForm((prev) => ({ ...prev, pcScreenshot: next }))}
+                          inputSurface={inputSurface}
+                          onNotify={notify}
+                        />
                       </div>
+                      <p className="-mt-1 text-[11px] text-slate-400">Upload করলে Urban Cloud hosting-এ উঠে link auto connect হবে, অথবা image URL paste করো। Live URL দিলে project sheet-এ Live Demo চালু হবে।</p>
 
                       <label className="block text-xs font-semibold">
                         Challenge / Overview

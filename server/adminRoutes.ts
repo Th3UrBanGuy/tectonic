@@ -605,6 +605,8 @@ adminRouter.post('/admin/projects', requireAdminAuth, async (req, res, next) => 
       repoUrl: safeUrl(b.repoUrl) || '',
       architectureFileUrl: safeUrl(b.architectureFileUrl, true) || '',
       architectureFileName: sanitizePlainText(b.architectureFileName, 120),
+      mobileScreenshot: safeUrl(b.mobileScreenshot, true) || '',
+      pcScreenshot: safeUrl(b.pcScreenshot, true) || '',
       customButtons: sanitizeCustomButtons(b.customButtons),
     };
 
@@ -672,6 +674,8 @@ adminRouter.put('/admin/projects/:id', requireAdminAuth, async (req, res, next) 
       repoUrl: safeUrl(b.repoUrl) || '',
       architectureFileUrl: safeUrl(b.architectureFileUrl, true) || '',
       architectureFileName: sanitizePlainText(b.architectureFileName, 120),
+      mobileScreenshot: safeUrl(b.mobileScreenshot, true) || '',
+      pcScreenshot: safeUrl(b.pcScreenshot, true) || '',
       customButtons: sanitizeCustomButtons(b.customButtons),
     };
 

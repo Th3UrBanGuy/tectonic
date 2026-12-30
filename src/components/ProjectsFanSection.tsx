@@ -7,7 +7,10 @@ import {
   Copy,
   FileText,
   Github,
+  Monitor,
+  Play,
   RefreshCw,
+  Smartphone,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
@@ -25,8 +28,7 @@ import {
 import { ProjectCardArtwork } from './ProjectCardArtwork';
 import { CustomButtonsBar } from './CustomButtonsBar';
 
-type SheetLayer = 'Overview' | 'Architecture' | 'Outcomes';
-const SHEET_LAYERS: SheetLayer[] = ['Overview', 'Architecture', 'Outcomes'];
+type SheetView = 'mobile' | 'pc' | 'live';
 
 function padTwo(value: number): string {
   return String(value).padStart(2, '0');
@@ -63,7 +65,7 @@ export function ProjectsFanSection({
   // Project Detail Sheet state
   const [sheetOpen, setSheetOpen] = useState(false);
   const [activeProjectIndex, setActiveProjectIndex] = useState(0);
-  const [activeLayer, setActiveLayer] = useState<SheetLayer>('Overview');
+  const [sheetView, setSheetView] = useState<SheetView>('mobile');
   const [focusedStack, setFocusedStack] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [toastText, setToastText] = useState<string | null>(null);
@@ -148,7 +150,7 @@ export function ProjectsFanSection({
 
   const openProjectSheet = (globalIndex: number) => {
     setActiveProjectIndex(globalIndex);
-    setActiveLayer('Overview');
+    setSheetView('mobile');
     setFocusedStack(null);
     setSheetOpen(true);
   };
@@ -177,7 +179,7 @@ export function ProjectsFanSection({
       const targetBatch = getBatchForProjectIndex(idx, DECK_BATCH_SIZE);
       setBatchIndex(targetBatch);
       setActiveProjectIndex(idx);
-      setActiveLayer('Overview');
+      setSheetView('mobile');
       setFocusedStack(null);
       setSheetOpen(true);
     };
@@ -582,7 +584,7 @@ export function ProjectsFanSection({
               <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--tc-muted)]">
                 {isMobile
                   ? hoveredSlot !== null
-                    ? 'Picked! Tap card again or the button below to inspect full architecture details.'
+                    ? 'Picked! Tap card again or the button below to see screenshots and live demo.'
                     : 'Tap any card to pick & peek, swipe left or right to spiral load the next 5 projects.'
                   : `${TECTONIC_PROJECTS.length} production systems shown 5 at a time. Hover cards to pick, spiral to load the next set, or click to inspect.`}
               </p>
@@ -692,23 +694,31 @@ export function ProjectsFanSection({
 
               {/* Main Scrollable Sheet Content */}
               <div className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-4 pt-3 pb-6 md:grid md:grid-cols-12 md:items-center md:gap-10 md:px-[6vw] md:pt-16 md:pb-24">
-                {/* Visual Artwork: Compact 16:9 Landscape Banner on Phone, Tall 4:5 Editorial Plate on PC */}
+                {/* Device frame: Mobile | PC screenshots, or Live Demo */}
                 <div className="md:col-span-6 md:flex md:justify-end">
-                  <motion.div
-                    key={sheetProject.id}
-                    initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.98 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-                    className="relative h-[144px] w-full overflow-hidden rounded-2xl border border-black/10 bg-[#18191D] shadow-[0_14px_30px_rgba(0,0,0,0.16)] sm:h-[190px] md:h-[min(66vh,580px)] md:w-[min(40vw,460px)] md:shadow-[0_28px_56px_rgba(0,0,0,0.2)]"
-                  >
-                    <ProjectCardArtwork project={sheetProject} />
-                    <div className="pointer-events-none absolute inset-x-3 bottom-2.5 flex items-center justify-between font-mono text-[10px] text-white/90 md:hidden">
-                      <span>{sheetProject.category}</span>
-                      <span className="tabular-nums">
-                        {sheetProject.duration} · {sheetProject.year}
-                      </span>
+                  <div className="w-full md:w-[min(44vw,520px)]">
+                    <div role="tablist" aria-label="Project preview view" className="mb-3 grid grid-cols-3 gap-1 rounded-full border border-black/10 bg-white/75 p-1">
+                      {([['mobile','Mobile',Smartphone],['pc','PC',Monitor],['live','Live Demo',Play]] as const).map(([v,label,Icon])=>(
+                        <button key={v} type="button" role="tab" aria-selected={sheetView===v} onClick={()=>setSheetView(v)}
+                          className={`inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-full px-2 text-xs font-semibold transition-colors ${sheetView===v?'bg-[#111111] text-white shadow-sm':'text-[#333333] hover:bg-white'}`}>
+                          <Icon className="h-3.5 w-3.5" aria-hidden="true"/>{label}
+                        </button>))}
                     </div>
-                  </motion.div>
+                    <motion.div key={sheetProject.id+sheetView} initial={prefersReducedMotion?{opacity:0}:{opacity:0,y:12,scale:0.98}} animate={{opacity:1,y:0,scale:1}} transition={{duration:0.24,ease:[0.16,1,0.3,1]}}
+                      className={`relative mx-auto overflow-hidden bg-[#18191D] shadow-[0_20px_44px_rgba(0,0,0,0.22)] ${sheetView==='mobile'?'h-[420px] w-[210px] rounded-[36px] border-[6px] border-[#111111] md:h-[520px] md:w-[260px]':'h-[300px] w-full rounded-2xl border border-black/15 md:h-[420px]'}`}>
+                      {sheetView==='live' && sheetProject.links?.liveUrl ? (
+                        <iframe title={`${sheetProject.title} live demo`} src={sheetProject.links.liveUrl} loading="lazy" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" className="h-full w-full bg-white"/>
+                      ) : (sheetView==='mobile'&&sheetProject.screenshots?.mobile)||(sheetView==='pc'&&sheetProject.screenshots?.pc) ? (
+                        <img src={sheetView==='mobile'?sheetProject.screenshots!.mobile:sheetProject.screenshots!.pc} alt={`${sheetProject.title} ${sheetView} screenshot`} className="h-full w-full object-cover object-top"/>
+                      ) : (
+                        <><ProjectCardArtwork project={sheetProject}/><div className="absolute inset-x-3 bottom-3 rounded-full bg-black/70 px-3 py-1.5 text-center font-mono text-[10px] text-white">{sheetView==='live'?'Live URL admin থেকে দিলে demo এখানে চলবে':`${sheetView==='mobile'?'Mobile':'PC'} screenshot admin থেকে যোগ করো`}</div></>
+                      )}
+                      {sheetView==='mobile' && <div aria-hidden="true" className="absolute top-1.5 left-1/2 h-4 w-20 -translate-x-1/2 rounded-full bg-[#111111]"/>}
+                    </motion.div>
+                    {sheetView==='live' && sheetProject.links?.liveUrl && (
+                      <a href={sheetProject.links.liveUrl} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#111111] px-4 py-1.5 font-mono text-[11px] font-semibold text-white">Open full site <ArrowUpRight className="h-3.5 w-3.5"/></a>
+                    )}
+                  </div>
                 </div>
 
                 {/* Specification Details Column */}
@@ -737,55 +747,8 @@ export function ProjectsFanSection({
                     </span>
                   </div>
 
-                  {/* Segmented View Layer Control — Touch-Optimized 44px Hitboxes */}
-                  <div
-                    role="tablist"
-                    aria-label="Project detail view layer"
-                    className="mt-4 grid grid-cols-3 gap-1 rounded-xl border border-black/10 bg-white/75 p-1"
-                  >
-                    {SHEET_LAYERS.map((layer) => {
-                      const isOn = layer === activeLayer;
-                      return (
-                        <button
-                          key={layer}
-                          type="button"
-                          role="tab"
-                          aria-selected={isOn}
-                          onClick={() => setActiveLayer(layer)}
-                          className={`min-h-[40px] cursor-pointer rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
-                            isOn
-                              ? 'bg-[#111111] text-white shadow-sm'
-                              : 'text-[#333333] hover:bg-white/80 hover:text-[#111111]'
-                          }`}
-                        >
-                          {layer}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Active Layer Narrative */}
-                  <p className="mt-3.5 text-[14px] leading-relaxed text-[#222222] md:text-[14.5px]">
-                    {activeLayer === 'Overview'
-                      ? sheetProject.summary
-                      : activeLayer === 'Architecture'
-                        ? sheetProject.architectureNote
-                        : sheetProject.outcomeNote}
-                  </p>
-
-                  {/* Outcome Telemetry Grid */}
-                  <div className="mt-4 grid grid-cols-3 gap-2 border-y border-black/15 py-3.5 sm:gap-3">
-                    {sheetProject.outcomes.map((outcome) => (
-                      <div key={outcome.label} className="min-w-0">
-                        <div className="truncate text-[10px] font-medium text-[#444444]">
-                          {outcome.label}
-                        </div>
-                        <div className="mt-0.5 font-mono text-[11.5px] font-semibold text-[#111111] tabular-nums sm:text-xs">
-                          {outcome.value}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                  <div className="mt-4 font-mono text-[11px] font-semibold tracking-[0.08em] text-[#444444] uppercase">Overview</div>
+                  <p className="mt-2 text-[14px] leading-relaxed text-[#222222] md:text-[14.5px]">{sheetProject.summary}</p>
 
                   {/* Interactive Stack Breakdown */}
                   <div className="mt-4">

@@ -902,6 +902,10 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
         architectureFileUrl,
         architectureFileName,
       },
+      screenshots: {
+        mobile: typeof metrics.mobileScreenshot === 'string' && metrics.mobileScreenshot.trim() ? metrics.mobileScreenshot.trim() : undefined,
+        pc: typeof metrics.pcScreenshot === 'string' && metrics.pcScreenshot.trim() ? metrics.pcScreenshot.trim() : undefined,
+      },
       customButtons: Array.isArray(metrics.customButtons)
         ? (metrics.customButtons as CustomButtonSpec[])
         : undefined,
