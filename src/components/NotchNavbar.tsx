@@ -7,7 +7,7 @@ import { TectonicLogoMark } from './TectonicLogoMark';
 
 type NavAnchor = '#top' | '#projects' | '#clients' | '#wings' | '#products';
 type SubPage = 'company' | 'contact' | 'internship' | 'login' | 'spotlight' | 'portfolio';
-type ActivePage = 'home' | SubPage | 'notfound';
+type ActivePage = 'home' | SubPage | 'client' | 'notfound';
 
 type ResolvedTarget =
   | { kind: 'home'; anchor: NavAnchor }

@@ -290,3 +290,21 @@ export const ECOSYSTEM_PARTNERS: EcosystemPartner[] = [
   { id: 'kubernetes', name: 'Kubernetes', category: 'Orchestration', since: '2023' },
   { id: 'github', name: 'GitHub', category: 'Development', since: '2022' },
 ];
+
+/** URL slug for a client page: /clients/<slug> */
+export function clientSlug(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+export function clientPagePath(name: string): string {
+  return `/clients/${clientSlug(name)}`;
+}
+
+/** SPA navigate to a client page (App listens to popstate). */
+export function openClientPage(name: string) {
+  window.history.pushState(null, '', clientPagePath(name));
+  window.dispatchEvent(new PopStateEvent('popstate'));
+}

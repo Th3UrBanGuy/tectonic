@@ -101,6 +101,7 @@ const AdminPortalPage = lazyWithRetry(() => import('./components/AdminPortalPage
 const InternPortalPage = lazyWithRetry(() => import('./components/InternPortalPage').then((m) => ({ default: m.InternPortalPage })), 'InternPortalPage');
 const InternshipPage = lazyWithRetry(() => import('./components/InternshipPage').then((m) => ({ default: m.InternshipPage })), 'InternshipPage');
 const ProjectsPage = lazyWithRetry(() => import('./components/ProjectsPage').then((m) => ({ default: m.ProjectsPage })), 'ProjectsPage');
+const ClientPage = lazyWithRetry(() => import('./components/ClientPage').then((m) => ({ default: m.ClientPage })), 'ClientPage');
 const NotFoundPage = lazyWithRetry(() => import('./components/NotFoundPage').then((m) => ({ default: m.NotFoundPage })), 'NotFoundPage');
 
 function prefetchRoute(page: ActivePage) {
@@ -133,6 +134,7 @@ type ActivePage =
   | 'internship'
   | 'spotlight'
   | 'portfolio'
+  | 'client'
   | 'notfound';
 
 const ANCHOR_TO_PATH: Record<NavAnchor, string> = {
@@ -163,6 +165,7 @@ function resolvePageFromLocation(): ActivePage {
   }
   if (path === '/company' || hash === '#company') return 'company';
   if (path === '/contact' || hash === '#contact') return 'contact';
+  if (path.startsWith('/clients/')) return 'client';
   if (path === '/' || HOME_SECTION_PATHS.includes(path)) return 'home';
   return 'notfound';
 }
@@ -355,6 +358,7 @@ export default function App() {
         next === 'contact' ||
         next === 'internship' ||
         next === 'portfolio' ||
+        next === 'client' ||
         next === 'notfound'
       ) {
         window.scrollTo({ top: 0, behavior: 'auto' });
@@ -526,6 +530,11 @@ export default function App() {
               <ContactPage
                 onNavigateHome={navigateToHome}
                 onNavigateCompany={() => navigateToSubPage('company')}
+              />
+            ) : activePage === 'client' ? (
+              <ClientPage
+                slug={window.location.pathname.toLowerCase().replace(/^\/clients\//, '').replace(/\/+$/, '')}
+                onNavigateHome={navigateToHome}
               />
             ) : activePage === 'notfound' ? (
               <NotFoundPage

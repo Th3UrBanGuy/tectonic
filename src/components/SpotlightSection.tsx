@@ -321,14 +321,8 @@ export function SpotlightSection({ onOpenSpotlightPage }: SpotlightSectionProps)
     <section
       id="spotlight"
       aria-labelledby="spotlight-heading"
-      className="relative overflow-hidden border-t border-[var(--tc-border)] bg-[var(--tc-bg)] py-20 sm:py-24"
+      className="relative overflow-hidden border-t border-[var(--tc-border)] bg-[var(--tc-bg)] py-16 sm:py-20"
     >
-      {/* Subtle ambient accent glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-24 right-0 h-80 w-80 rounded-full opacity-15 blur-3xl"
-        style={{ background: 'var(--tc-accent)' }}
-      />
 
       <div className="relative mx-auto max-w-[1200px] px-4 sm:px-6">
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
@@ -359,15 +353,8 @@ export function SpotlightSection({ onOpenSpotlightPage }: SpotlightSectionProps)
           </button>
         </div>
 
-        <div
-          className={`mt-10 grid gap-5 ${
-            isSingle
-              ? 'grid-cols-1'
-              : latestPosts.length === 2
-                ? 'grid-cols-1 md:grid-cols-2'
-                : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
-          }`}
-        >
+        <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-2">
+
           {latestPosts.map((post, idx) => {
             const primaryEmbed = post.embeds?.[0];
             const indexLabel = String(idx + 1).padStart(2, '0');
@@ -390,8 +377,10 @@ export function SpotlightSection({ onOpenSpotlightPage }: SpotlightSectionProps)
                 viewport={{ once: true, margin: '-40px' }}
                 transition={{ duration: 0.3, delay: Math.min(idx * 0.05, 0.2) }}
                 style={{ borderRadius: 'var(--tc-radius)' }}
-                className={`group relative flex cursor-pointer flex-col justify-between overflow-hidden border border-[var(--tc-border)] bg-[var(--tc-surface)] transition-all duration-300 hover:-translate-y-1 hover:border-[var(--tc-accent)] hover:shadow-[0_24px_56px_-18px_rgba(0,0,0,0.22)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tc-accent)] ${
-                  isSingle ? 'lg:flex-row' : ''
+                className={`group relative flex cursor-pointer flex-col justify-between overflow-hidden border transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_24px_56px_-18px_rgba(0,0,0,0.35)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tc-accent)] ${
+                  idx === 0
+                    ? 'border-black bg-black text-white md:col-span-2 lg:flex-row'
+                    : 'border-[var(--tc-border)] bg-[var(--tc-surface)] hover:border-black hover:bg-black hover:text-white'
                 }`}
               >
                 {/* Top accent hairline on hover */}
@@ -403,17 +392,13 @@ export function SpotlightSection({ onOpenSpotlightPage }: SpotlightSectionProps)
                 {/* Visual Header / Editorial Plate */}
                 {post.coverImageUrl ? (
                   <div
-                    className={`overflow-hidden border-b border-[var(--tc-border)] bg-[var(--tc-card)] ${
-                      isSingle ? 'lg:w-[38%] lg:shrink-0 lg:border-r lg:border-b-0' : ''
-                    }`}
+                    className={`overflow-hidden border-b border-[var(--tc-border)] bg-[var(--tc-card)] ${idx === 0 ? 'lg:w-[42%] lg:shrink-0' : ''}`}
                   >
                     <img
                       src={post.coverImageUrl}
                       alt={post.title}
                       decoding="async" loading="lazy"
-                      className={`w-full object-cover transition-transform duration-500 group-hover:scale-[1.03] ${
-                        isSingle ? 'h-52 lg:h-full' : 'h-48'
-                      }`}
+                      className={`w-full object-cover transition-transform duration-700 group-hover:scale-[1.04] ${idx === 0 ? 'h-56 lg:h-full' : 'h-44'}`}
                     />
                   </div>
                 ) : isSingle ? (
@@ -452,7 +437,7 @@ export function SpotlightSection({ onOpenSpotlightPage }: SpotlightSectionProps)
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="inline-flex items-center rounded-full border border-[var(--tc-border)] bg-[var(--tc-card)] px-2.5 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-[var(--tc-accent-text)] uppercase">
+                        <span className="inline-flex items-center rounded-full border border-current/25 px-2.5 py-0.5 font-mono text-[10px] font-semibold tracking-wider uppercase opacity-80">
                           {post.category}
                         </span>
                         {!isSingle && post.featured && (
@@ -471,7 +456,7 @@ export function SpotlightSection({ onOpenSpotlightPage }: SpotlightSectionProps)
                     </div>
 
                     <h3
-                      className={`mt-3.5 font-bold leading-snug text-[var(--tc-ink)] transition-colors group-hover:text-[var(--tc-accent-text)] ${
+                      className={`mt-3.5 font-bold leading-snug transition-colors ${
                         isSingle ? 'text-lg sm:text-2xl' : 'text-base sm:text-[17px]'
                       }`}
                     >
@@ -479,7 +464,7 @@ export function SpotlightSection({ onOpenSpotlightPage }: SpotlightSectionProps)
                     </h3>
 
                     <p
-                      className={`mt-2.5 leading-relaxed text-[var(--tc-muted)] ${
+                      className={`mt-2.5 leading-relaxed opacity-65 ${
                         isSingle
                           ? 'text-sm sm:text-[15px]'
                           : 'line-clamp-3 text-xs sm:text-[13.5px]'
@@ -512,8 +497,8 @@ export function SpotlightSection({ onOpenSpotlightPage }: SpotlightSectionProps)
                     )}
                   </div>
 
-                  <div className="mt-6 flex items-center justify-between gap-3 border-t border-[var(--tc-border)] pt-4">
-                    <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-[var(--tc-ink)] transition-colors group-hover:text-[var(--tc-accent-text)]">
+                  <div className="mt-6 flex items-center justify-between gap-3 border-t border-current/15 pt-4">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold">
                       <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Read full story</span>
                       <ArrowRight

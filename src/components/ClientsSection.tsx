@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useReducedMotion } from 'motion/react';
-import { buildClientsFromProjects } from '../data/clientsData';
+import { buildClientsFromProjects, openClientPage } from '../data/clientsData';
 import { useSiteData } from '../context/SiteDataContext';
 
 /**
@@ -187,16 +187,7 @@ export function ClientsSection() {
   }, [prefersReducedMotion]);
 
   const openLogo = (logo: MarqueeLogo) => {
-    if (logo.projectId) {
-      document
-        .querySelector('#projects')
-        ?.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth' });
-      window.dispatchEvent(
-        new CustomEvent('tectonic:inspect-project', { detail: { projectId: logo.projectId } }),
-      );
-    } else if (logo.href) {
-      window.open(logo.href, '_blank', 'noopener,noreferrer');
-    }
+    openClientPage(logo.name);
   };
 
   return (
@@ -271,10 +262,7 @@ export function ClientsSection() {
                           type="button"
                           title={partner.name}
                           aria-label={`${partner.name} — IT support partner`}
-                          onClick={() =>
-                            partner.href &&
-                            window.open(partner.href, '_blank', 'noopener,noreferrer')
-                          }
+                          onClick={() => openClientPage(partner.name)}
                           className="group inline-flex cursor-pointer items-center gap-2"
                         >
                           {partner.logoSrc && (
