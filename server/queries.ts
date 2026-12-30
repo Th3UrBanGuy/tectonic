@@ -681,6 +681,8 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
   await ensureSpotlightTable();
   await ensureSiteContentSeeded();
   await ensureItSupportPartnersTable();
+  await ensureProductImageColumn();
+  await ensureTestimonialsTable();
   const [
     projectsRes,
     wingsRes,
