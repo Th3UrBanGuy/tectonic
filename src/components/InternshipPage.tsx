@@ -147,7 +147,8 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
   const { wings } = useSiteData();
 
   const [showForm, setShowForm] = useState(false);
-  const [isOpen, setIsOpen] = useState(true);
+  // Unknown until the public config loads — never flash Apply for a closed cohort.
+  const [isOpen, setIsOpen] = useState(false);
   const [activeCohort, setActiveCohort] = useState('Cohort 01');
   const [cohorts, setCohorts] = useState<string[]>(['Cohort 01']);
   const [interns, setInterns] = useState<PublicInternCard[]>([]);
@@ -321,7 +322,9 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
 
   useEffect(() => {
     const applyPayload = (json: Record<string, unknown>) => {
-      setIsOpen(typeof json.isOpen === 'boolean' ? json.isOpen : true);
+      const nextIsOpen = typeof json.isOpen === 'boolean' ? json.isOpen : false;
+      setIsOpen(nextIsOpen);
+      if (!nextIsOpen) setShowForm(false);
       const nextActiveCohort =
         typeof json.activeCohort === 'string' && json.activeCohort ? json.activeCohort : 'Cohort 01';
       setActiveCohort(nextActiveCohort);
@@ -472,7 +475,7 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
             <button
               type="button"
               onClick={onNavigateHome}
-              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full px-1 font-mono text-xs font-semibold whitespace-nowrap opacity-75 transition-opacity hover:opacity-100 sm:px-2"
+              className="inline-flex min-h-10 w-[92px] cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[var(--tc-border)] px-2 font-mono text-xs font-semibold whitespace-nowrap opacity-80 transition-all hover:opacity-100 active:scale-[0.98] sm:w-[168px]"
             >
               <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Back<span className="hidden md:inline"> to Tect0nic</span></span>
@@ -487,7 +490,7 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
             <button
               type="button"
               onClick={onNavigatePortal}
-              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full bg-black px-4 py-2 font-mono text-[11px] font-semibold whitespace-nowrap text-white transition-transform hover:-translate-y-px active:scale-[0.98] dark:bg-white dark:text-black"
+              className="inline-flex min-h-10 w-[92px] cursor-pointer items-center justify-center gap-1.5 rounded-full bg-black px-2 py-2 font-mono text-[11px] font-semibold whitespace-nowrap text-white transition-transform hover:-translate-y-px active:scale-[0.98] sm:w-[168px] dark:bg-white dark:text-black"
             >
               <span>Login</span>
               <ArrowRight className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -1340,9 +1343,25 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
         ) : (
           /* 3. Cohort-wise Interns Directory (Photo + Name + Email ONLY, Clickable to View Public Profile) */
           <section className="space-y-8">
-            <div className="flex items-end justify-between gap-4">
-              <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Interns</h1>
-              {interns.length > 0 && <span className="font-mono text-xs opacity-60">{interns.length} {interns.length === 1 ? 'intern' : 'interns'}</span>}
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Interns</h1>
+                {interns.length > 0 && (
+                  <span className="font-mono text-xs opacity-60">
+                    {interns.length} {interns.length === 1 ? 'intern' : 'interns'}
+                  </span>
+                )}
+              </div>
+              {!loadingPublic && isOpen && (
+                <button
+                  type="button"
+                  onClick={() => setShowForm(true)}
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-black px-5 py-2.5 text-sm font-semibold text-white shadow-lg transition-transform hover:-translate-y-px active:scale-[0.98] dark:bg-white dark:text-black"
+                >
+                  <span>Apply for {activeCohort}</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
             </div>
             {loadingPublic || loadingProfile ? (
               <div className="rounded-3xl border border-[var(--tc-border)] bg-[var(--tc-card)] p-6">
