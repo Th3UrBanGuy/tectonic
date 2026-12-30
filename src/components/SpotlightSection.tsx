@@ -329,7 +329,7 @@ export function SpotlightSection({ onOpenSpotlightPage }: SpotlightSectionProps)
           <div>
             <div className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.14em] text-[var(--tc-accent-text)] uppercase">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>04 · News, Stories &amp; Updates</span>
+              <span>News, Stories &amp; Updates</span>
             </div>
             <h2
               id="spotlight-heading"

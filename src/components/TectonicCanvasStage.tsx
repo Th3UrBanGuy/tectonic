@@ -560,7 +560,7 @@ export function TectonicCanvasStage({
               top: Math.max(24, bounds.topY - 24),
             }}
           >
-            01 · ARCHITECTING TOMORROW
+            ARCHITECTING TOMORROW
           </div>
           <div
             className="absolute font-mono text-[10px] tracking-[0.12em] text-[var(--tc-muted)] whitespace-nowrap"

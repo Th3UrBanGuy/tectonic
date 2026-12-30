@@ -198,7 +198,7 @@ export function ClientsSection() {
     >
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
         <div className="font-mono text-[11px] font-semibold tracking-[0.12em] text-[var(--tc-accent-text)] uppercase">
-          02 · Our Clients &amp; Partners
+          Our Clients &amp; Partners
         </div>
         <h2
           id="clients-heading"
