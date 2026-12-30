@@ -173,14 +173,34 @@ export const HERO_BACKGROUND_VARIANTS: {
     description: 'Next.js, React, Node.js and the rest of the stack orbiting the hero wordmark.',
   },
   {
+    id: 'aurora',
+    label: 'Aurora Veil',
+    description: 'Slow teal and violet aurora ribbons drifting behind the wordmark.',
+  },
+  {
+    id: 'cosmos',
+    label: 'Cosmos',
+    description: 'A quiet starfield with gentle twinkle and rare shooting stars.',
+  },
+  {
+    id: 'circuit-grid',
+    label: 'Circuit Grid',
+    description: 'A faint engineering grid with light pulses travelling the lines.',
+  },
+  {
+    id: 'ember',
+    label: 'Golden Ember',
+    description: 'Warm golden particles rising slowly like sparks.',
+  },
+  {
     id: 'winter-snow',
     label: 'Winter Snow',
-    description: 'Gentle snowfall over a soft icy glow — made for the winter season.',
+    description: 'Layered snowfall with soft bokeh depth over an icy glow.',
   },
   {
     id: 'sunrise',
     label: 'Sunrise',
-    description: 'A warm sun rising behind the wordmark with slow turning rays.',
+    description: 'A layered dawn gradient with a soft sun arc on the horizon.',
   },
   {
     id: 'none',

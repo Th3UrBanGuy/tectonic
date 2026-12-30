@@ -32,7 +32,15 @@ export interface NavbarConfig {
 
 /** Hero background animation variants. Add new ids here + one registry
  *  entry in HeroBackground.tsx + one option in HERO_BACKGROUND_VARIANTS. */
-export type HeroBackgroundVariant = 'tech-spiral' | 'winter-snow' | 'sunrise' | 'none';
+export type HeroBackgroundVariant =
+  | 'tech-spiral'
+  | 'aurora'
+  | 'cosmos'
+  | 'circuit-grid'
+  | 'ember'
+  | 'winter-snow'
+  | 'sunrise'
+  | 'none';
 
 export interface HeroBackgroundConfig {
   enabled: boolean;

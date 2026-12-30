@@ -74,6 +74,27 @@ export const THEME_PRESETS: ThemePreset[] = [
     cornerStyle: 'soft',
   },
   {
+    id: 'porcelain-mono',
+    name: 'Porcelain Mono',
+    bg: '#FAFAF9',
+    accent: '#111111',
+    cornerStyle: 'editorial',
+  },
+  {
+    id: 'midnight-teal',
+    name: 'Midnight Teal',
+    bg: '#07181A',
+    accent: '#2DD4BF',
+    cornerStyle: 'soft',
+  },
+  {
+    id: 'royal-violet',
+    name: 'Royal Violet',
+    bg: '#140F26',
+    accent: '#A78BFA',
+    cornerStyle: 'editorial',
+  },
+  {
     id: 'noir-ink',
     name: 'Noir Ink',
     bg: '#0E1015',

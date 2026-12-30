@@ -3,7 +3,14 @@ import { useSiteData } from '../context/SiteDataContext';
 import type { HeroBackgroundVariant } from '../types/siteContent';
 import type { WordBounds } from '../utils/halftoneEngine';
 import { TechStackSpiral } from './TechStackSpiral';
-import { SunriseBackground, WinterSnowBackground } from './HeroBackgroundVariants';
+import {
+  AuroraBackground,
+  CircuitGridBackground,
+  CosmosBackground,
+  EmberBackground,
+  SunriseBackground,
+  WinterSnowBackground,
+} from './HeroBackgroundVariants';
 
 export interface HeroBackgroundProps {
   bounds: WordBounds | null;
@@ -21,12 +28,16 @@ export interface HeroBackgroundProps {
  *      — the admin panel dropdown and the server allow-list read that list.
  *   2. Register the component here. Nothing else in the hero changes.
  * The admin panel's ON/OFF switch and variant choice come from site data
- * (Admin → Navbar, Tiles & Script → Hero Background Animation).
+ * (Admin → Theme & Defaults → Hero Background Animation).
  */
 const HERO_BACKGROUND_COMPONENTS: Partial<
   Record<HeroBackgroundVariant, ComponentType<HeroBackgroundProps>>
 > = {
   'tech-spiral': TechStackSpiral,
+  aurora: AuroraBackground,
+  cosmos: CosmosBackground,
+  'circuit-grid': CircuitGridBackground,
+  ember: EmberBackground,
   'winter-snow': WinterSnowBackground,
   sunrise: SunriseBackground,
   // 'none' intentionally has no component.

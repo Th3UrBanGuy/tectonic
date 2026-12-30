@@ -34,8 +34,8 @@ test('normalizeHex handles 3-digit shorthand and invalid fallback cleanly', () =
   assert.equal(normalizeHex('bad-hex', '#F3F1EC'), '#F3F1EC');
 });
 
-test('THEME_PRESETS exposes 5 distinct palettes including Archival Paper and Noir Ink', () => {
-  assert.equal(THEME_PRESETS.length, 5);
+test('THEME_PRESETS exposes 8 distinct palettes including Archival Paper and Noir Ink', () => {
+  assert.equal(THEME_PRESETS.length, 8);
   assert.ok(THEME_PRESETS.some((p) => p.id === 'archival-paper'));
   assert.ok(THEME_PRESETS.some((p) => p.id === 'noir-ink'));
 });

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { motion } from 'motion/react';
 import {
   Activity,
@@ -415,8 +415,14 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
     topBarText: themeDefaults.topBarText || '#F8FAFC',
   });
 
+  // Sync from server defaults ONLY when the form has no unsaved edits.
+  // (Previously every bootstrap refresh overwrote the form, so picking a
+  // different primary hero mode snapped back to the old one.)
+  const themeFormRef = useRef(themeForm);
+  themeFormRef.current = themeForm;
+  const themeSyncedRef = useRef<string>('');
   useEffect(() => {
-    setThemeForm({
+    const incoming = {
       presetId: themeDefaults.presetId,
       bg: themeDefaults.bg,
       accent: themeDefaults.accent,
@@ -424,7 +430,12 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
       defaultHeroMode: themeDefaults.defaultHeroMode,
       topBarBg: themeDefaults.topBarBg || '#0B1220',
       topBarText: themeDefaults.topBarText || '#F8FAFC',
-    });
+    };
+    const currentJson = JSON.stringify(themeFormRef.current);
+    if (themeSyncedRef.current === '' || currentJson === themeSyncedRef.current) {
+      setThemeForm(incoming);
+      themeSyncedRef.current = JSON.stringify(incoming);
+    }
   }, [themeDefaults]);
 
   const notify = (msg: string) => {
@@ -1062,9 +1073,23 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
         credentials: 'include',
         body: JSON.stringify(themeForm),
       });
-      if (res.ok) {
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.themeDefaults) {
+        const saved = {
+          presetId: json.themeDefaults.presetId,
+          bg: json.themeDefaults.bg,
+          accent: json.themeDefaults.accent,
+          cornerStyle: json.themeDefaults.cornerStyle,
+          defaultHeroMode: json.themeDefaults.defaultHeroMode,
+          topBarBg: json.themeDefaults.topBarBg || '#0B1220',
+          topBarText: json.themeDefaults.topBarText || '#F8FAFC',
+        };
+        setThemeForm(saved);
+        themeSyncedRef.current = JSON.stringify(saved);
         notify('Primary theme & hero mode defaults saved');
         await refresh();
+      } else {
+        notify(json?.error || 'Could not save theme defaults — try again');
       }
     } finally {
       setSaving(false);
@@ -1792,23 +1817,16 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
         { id: 'internships', label: 'Internships', icon: GraduationCap },
         { id: 'leadership', label: 'Operatives', icon: Users },
         { id: 'company', label: 'Company & Contact', icon: Building2 },
-        { id: 'account-management', label: 'Account Management', icon: Shield },
       ],
     },
     {
       group: 'SITE & COPY',
       dotColor: 'bg-emerald-400',
       items: [
-        { id: 'content', label: 'Home Content', icon: Sparkles },
-        { id: 'sitechrome', label: 'Navbar & Script', icon: Menu },
+        { id: 'content', label: 'Home, Navbar & Script', icon: Sparkles },
         { id: 'theme', label: 'Theme & Defaults', icon: Palette },
-        { id: 'settings', label: 'System Settings', icon: Shield },
+        { id: 'settings', label: 'System Settings & Accounts', icon: Shield },
       ],
-    },
-    {
-      group: 'ACCOUNT',
-      dotColor: 'bg-violet-400',
-      items: [{ id: 'accounts', label: 'Accounts', icon: Fingerprint }],
     },
   ];
 
@@ -1822,8 +1840,8 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
     wings: { title: 'Wings', icon: Layers },
     leadership: { title: 'Operatives', icon: Users },
     'account-management': { title: 'Account Management', icon: Shield },
-    settings: { title: 'System Settings', icon: Shield },
-    content: { title: 'Home Content', icon: Sparkles },
+    settings: { title: 'System Settings & Accounts', icon: Shield },
+    content: { title: 'Home, Navbar & Script', icon: Sparkles },
     company: { title: 'Company & Contact', icon: Building2 },
     products: { title: 'Products', icon: ShoppingBag },
     sitechrome: { title: 'Navbar, Tiles & Script', icon: Menu },
@@ -4236,209 +4254,6 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                     <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
                       <div>
                         <h2 className="font-mono text-xs font-bold uppercase">
-                          Hero Background Animation
-                        </h2>
-                        <p className={`mt-1 text-xs ${portalDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                          The animation behind the hero wordmark. Turn it on or off,
-                          or swap it for another variant — new variants appear here
-                          automatically when they are added to the registry.
-                        </p>
-                      </div>
-
-                      <label className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 text-xs font-semibold ${inputSurface}`}>
-                        <span>
-                          Background animation is{' '}
-                          <span className={heroBackgroundForm.enabled ? 'text-teal-600 dark:text-teal-300' : 'opacity-60'}>
-                            {heroBackgroundForm.enabled ? 'ON — live on the site' : 'OFF'}
-                          </span>
-                        </span>
-                        <input
-                          type="checkbox"
-                          role="switch"
-                          aria-label="Hero background animation on or off"
-                          checked={heroBackgroundForm.enabled}
-                          onChange={(e) => {
-                            setHeroBackgroundForm({
-                              ...heroBackgroundForm,
-                              enabled: e.target.checked,
-                            })
-                          }}
-                          className="h-5 w-5 shrink-0 cursor-pointer accent-teal-600"
-                        />
-                      </label>
-
-                      <label className="block text-xs font-semibold">
-                        Animation variant
-                        <select
-                          aria-label="Hero background animation variant"
-                          value={heroBackgroundForm.variant}
-                          disabled={!heroBackgroundForm.enabled}
-                          onChange={(e) =>
-                            setHeroBackgroundForm({
-                              ...heroBackgroundForm,
-                              variant: e.target.value as HeroBackgroundVariant,
-                            })
-                          }
-                          className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm disabled:opacity-50 ${inputSurface}`}
-                        >
-                          {HERO_BACKGROUND_VARIANTS.map((option) => (
-                            <option key={option.id} value={option.id}>
-                              {option.label}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <p className={`text-[11px] ${portalDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                        {
-                          HERO_BACKGROUND_VARIANTS.find(
-                            (option) => option.id === heroBackgroundForm.variant,
-                          )?.description
-                        }
-                      </p>
-
-                      <button
-                        type="button"
-                        onClick={handleSaveHeroBackground}
-                        disabled={saving}
-                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
-                      >
-                        <Save className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{saving ? 'Saving...' : 'Save Background Animation'}</span>
-                      </button>
-                    </div>
-
-                    <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
-                      <div>
-                        <h2 className="font-mono text-xs font-bold uppercase">
-                          Hero Hanging Tiles
-                        </h2>
-                        <p className={`mt-1 text-xs ${portalDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                          Turn the rope tiles on or off, pick an icon per tile, or upload a small transparent logo to hang instead of the icon.
-                        </p>
-                      </div>
-
-                      <label className={`flex cursor-pointer items-center gap-2 rounded-xl border p-3 text-xs font-semibold ${inputSurface}`}>
-                        <input
-                          type="checkbox"
-                          checked={tilesForm.enabled}
-                          onChange={(e) =>
-                            setTilesForm({ ...tilesForm, enabled: e.target.checked })
-                          }
-                        />
-                        Show hanging tiles in the hero
-                      </label>
-
-                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                        {TILE_SLOTS.map((slot, index) => {
-                          const iconKey = tilesForm.icons[slot.id] || slot.defaultIcon;
-                          const Icon = TILE_ICONS[iconKey] || TILE_ICONS[slot.defaultIcon];
-                          const logo = tilesForm.logos?.[slot.id] || '';
-                          return (
-                            <div
-                              key={slot.id}
-                              className={`flex items-center gap-3 rounded-xl border p-2.5 ${inputSurface}`}
-                            >
-                              <span
-                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-300/60 bg-white/60 dark:border-white/15 dark:bg-white/5"
-                                style={{ color: slot.accent }}
-                              >
-                                {logo ? (
-                                  <img src={logo} alt="" className="h-7 w-7 object-contain" />
-                                ) : Icon ? (
-                                  <Icon className="h-4 w-4" aria-hidden="true" />
-                                ) : null}
-                              </span>
-                              <div className="min-w-0 flex-1">
-                                <div className="font-mono text-[10px] tracking-[0.08em] uppercase opacity-60">
-                                  Tile {String(index + 1).padStart(2, '0')} · {slot.id}
-                                </div>
-                                <select
-                                  aria-label={`Icon for tile ${index + 1}`}
-                                  value={iconKey}
-                                  onChange={(e) =>
-                                    setTilesForm({
-                                      ...tilesForm,
-                                      icons: { ...tilesForm.icons, [slot.id]: e.target.value },
-                                    })
-                                  }
-                                  className={`mt-1 w-full rounded-lg border px-2 py-1.5 text-xs ${inputSurface}`}
-                                >
-                                  {TILE_ICON_OPTIONS.map((option) => (
-                                    <option key={option.key} value={option.key}>
-                                      {option.label}
-                                    </option>
-                                  ))}
-                                </select>
-                                <div className="mt-1.5 flex items-center gap-1.5">
-                                  <label
-                                    className={`inline-flex cursor-pointer items-center rounded-lg border px-2 py-1 text-[11px] font-semibold ${inputSurface}`}
-                                  >
-                                    {logo ? 'Replace logo' : 'Upload logo'}
-                                    <input
-                                      type="file"
-                                      accept="image/png,image/webp,image/svg+xml,image/jpeg"
-                                      className="hidden"
-                                      aria-label={`Upload transparent logo for tile ${index + 1}`}
-                                      onChange={(e) =>
-                                        handleTileLogoFile(slot.id, e.target.files?.[0] || null)
-                                      }
-                                    />
-                                  </label>
-                                  {logo ? (
-                                    <button
-                                      type="button"
-                                      className={`inline-flex cursor-pointer items-center rounded-lg border px-2 py-1 text-[11px] font-semibold ${inputSurface}`}
-                                      onClick={() =>
-                                        setTilesForm({
-                                          ...tilesForm,
-                                          logos: Object.fromEntries(
-                                            Object.entries(tilesForm.logos || {}).filter(
-                                              ([key]) => key !== slot.id,
-                                            ),
-                                          ),
-                                        })
-                                      }
-                                    >
-                                      Remove logo
-                                    </button>
-                                  ) : null}
-                                </div>
-                                <input
-                                  type="url"
-                                  placeholder="…or paste logo image URL (transparent)"
-                                  aria-label={`Logo URL for tile ${index + 1}`}
-                                  value={logo.startsWith('data:') ? '' : logo}
-                                  onChange={(e) =>
-                                    setTilesForm({
-                                      ...tilesForm,
-                                      logos: {
-                                        ...(tilesForm.logos || {}),
-                                        [slot.id]: e.target.value.trim(),
-                                      },
-                                    })
-                                  }
-                                  className={`mt-1.5 w-full rounded-lg border px-2 py-1.5 text-xs ${inputSurface}`}
-                                />
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={handleSaveHangingTiles}
-                        disabled={saving}
-                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
-                      >
-                        <Save className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{saving ? 'Saving...' : 'Save Hero Tiles'}</span>
-                      </button>
-                    </div>
-
-                    <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
-                      <div>
-                        <h2 className="font-mono text-xs font-bold uppercase">
                           IT Support Partners
                         </h2>
                         <p className={`mt-1 text-xs ${portalDark ? 'text-slate-400' : 'text-slate-500'}`}>
@@ -4829,7 +4644,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                 )}
 
                 {/* Navbar & Script */}
-                {activeTab === 'sitechrome' && (
+                {activeTab === 'content' && (
                   <div className="space-y-5">
                     <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
                       <div>
@@ -5293,7 +5108,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                 )}
 
                 {/* ─── 9. MY ACCOUNT & BIOMETRICS (ACCOUNTS SECTION) ──── */}
-                {activeTab === 'accounts' && user && (
+                {activeTab === 'settings' && user && (
                   <AdminAccountCenter
                     mode="my-account"
                     portalDark={portalDark}
@@ -5316,7 +5131,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                 )}
 
                 {/* ─── 10. ACCOUNT MANAGEMENT (PEOPLE & PROGRAMS) ────────── */}
-                {activeTab === 'account-management' && user && (
+                {activeTab === 'settings' && user && (
                   <AdminAccountCenter
                     mode="management"
                     portalDark={portalDark}
@@ -5544,11 +5359,215 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                       </button>
                     </div>
 
-                    {/* 3. Secondary Top Contact Bar Colors */}
                     <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
                       <div>
                         <h2 className="font-mono text-xs font-bold uppercase">
-                          3. Secondary Top Contact Bar Colors (Phone &amp; Email Bar)
+                          3. Hero Background Animation
+                        </h2>
+                        <p className={`mt-1 text-xs ${portalDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                          The animation behind the hero wordmark. Turn it on or off,
+                          or swap it for another variant — new variants appear here
+                          automatically when they are added to the registry.
+                        </p>
+                      </div>
+
+                      <label className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 text-xs font-semibold ${inputSurface}`}>
+                        <span>
+                          Background animation is{' '}
+                          <span className={heroBackgroundForm.enabled ? 'text-teal-600 dark:text-teal-300' : 'opacity-60'}>
+                            {heroBackgroundForm.enabled ? 'ON — live on the site' : 'OFF'}
+                          </span>
+                        </span>
+                        <input
+                          type="checkbox"
+                          role="switch"
+                          aria-label="Hero background animation on or off"
+                          checked={heroBackgroundForm.enabled}
+                          onChange={(e) => {
+                            setHeroBackgroundForm({
+                              ...heroBackgroundForm,
+                              enabled: e.target.checked,
+                            })
+                          }}
+                          className="h-5 w-5 shrink-0 cursor-pointer accent-teal-600"
+                        />
+                      </label>
+
+                      <label className="block text-xs font-semibold">
+                        Animation variant
+                        <select
+                          aria-label="Hero background animation variant"
+                          value={heroBackgroundForm.variant}
+                          disabled={!heroBackgroundForm.enabled}
+                          onChange={(e) =>
+                            setHeroBackgroundForm({
+                              ...heroBackgroundForm,
+                              variant: e.target.value as HeroBackgroundVariant,
+                            })
+                          }
+                          className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm disabled:opacity-50 ${inputSurface}`}
+                        >
+                          {HERO_BACKGROUND_VARIANTS.map((option) => (
+                            <option key={option.id} value={option.id}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <p className={`text-[11px] ${portalDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                        {
+                          HERO_BACKGROUND_VARIANTS.find(
+                            (option) => option.id === heroBackgroundForm.variant,
+                          )?.description
+                        }
+                      </p>
+
+                      <button
+                        type="button"
+                        onClick={handleSaveHeroBackground}
+                        disabled={saving}
+                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                      >
+                        <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{saving ? 'Saving...' : 'Save Background Animation'}</span>
+                      </button>
+                    </div>
+
+                    <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
+                      <div>
+                        <h2 className="font-mono text-xs font-bold uppercase">
+                          4. Hero Hanging Tiles
+                        </h2>
+                        <p className={`mt-1 text-xs ${portalDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                          Turn the rope tiles on or off, pick an icon per tile, or upload a small transparent logo to hang instead of the icon.
+                        </p>
+                      </div>
+
+                      <label className={`flex cursor-pointer items-center gap-2 rounded-xl border p-3 text-xs font-semibold ${inputSurface}`}>
+                        <input
+                          type="checkbox"
+                          checked={tilesForm.enabled}
+                          onChange={(e) =>
+                            setTilesForm({ ...tilesForm, enabled: e.target.checked })
+                          }
+                        />
+                        Show hanging tiles in the hero
+                      </label>
+
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                        {TILE_SLOTS.map((slot, index) => {
+                          const iconKey = tilesForm.icons[slot.id] || slot.defaultIcon;
+                          const Icon = TILE_ICONS[iconKey] || TILE_ICONS[slot.defaultIcon];
+                          const logo = tilesForm.logos?.[slot.id] || '';
+                          return (
+                            <div
+                              key={slot.id}
+                              className={`flex items-center gap-3 rounded-xl border p-2.5 ${inputSurface}`}
+                            >
+                              <span
+                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-300/60 bg-white/60 dark:border-white/15 dark:bg-white/5"
+                                style={{ color: slot.accent }}
+                              >
+                                {logo ? (
+                                  <img src={logo} alt="" className="h-7 w-7 object-contain" />
+                                ) : Icon ? (
+                                  <Icon className="h-4 w-4" aria-hidden="true" />
+                                ) : null}
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <div className="font-mono text-[10px] tracking-[0.08em] uppercase opacity-60">
+                                  Tile {String(index + 1).padStart(2, '0')} · {slot.id}
+                                </div>
+                                <select
+                                  aria-label={`Icon for tile ${index + 1}`}
+                                  value={iconKey}
+                                  onChange={(e) =>
+                                    setTilesForm({
+                                      ...tilesForm,
+                                      icons: { ...tilesForm.icons, [slot.id]: e.target.value },
+                                    })
+                                  }
+                                  className={`mt-1 w-full rounded-lg border px-2 py-1.5 text-xs ${inputSurface}`}
+                                >
+                                  {TILE_ICON_OPTIONS.map((option) => (
+                                    <option key={option.key} value={option.key}>
+                                      {option.label}
+                                    </option>
+                                  ))}
+                                </select>
+                                <div className="mt-1.5 flex items-center gap-1.5">
+                                  <label
+                                    className={`inline-flex cursor-pointer items-center rounded-lg border px-2 py-1 text-[11px] font-semibold ${inputSurface}`}
+                                  >
+                                    {logo ? 'Replace logo' : 'Upload logo'}
+                                    <input
+                                      type="file"
+                                      accept="image/png,image/webp,image/svg+xml,image/jpeg"
+                                      className="hidden"
+                                      aria-label={`Upload transparent logo for tile ${index + 1}`}
+                                      onChange={(e) =>
+                                        handleTileLogoFile(slot.id, e.target.files?.[0] || null)
+                                      }
+                                    />
+                                  </label>
+                                  {logo ? (
+                                    <button
+                                      type="button"
+                                      className={`inline-flex cursor-pointer items-center rounded-lg border px-2 py-1 text-[11px] font-semibold ${inputSurface}`}
+                                      onClick={() =>
+                                        setTilesForm({
+                                          ...tilesForm,
+                                          logos: Object.fromEntries(
+                                            Object.entries(tilesForm.logos || {}).filter(
+                                              ([key]) => key !== slot.id,
+                                            ),
+                                          ),
+                                        })
+                                      }
+                                    >
+                                      Remove logo
+                                    </button>
+                                  ) : null}
+                                </div>
+                                <input
+                                  type="url"
+                                  placeholder="…or paste logo image URL (transparent)"
+                                  aria-label={`Logo URL for tile ${index + 1}`}
+                                  value={logo.startsWith('data:') ? '' : logo}
+                                  onChange={(e) =>
+                                    setTilesForm({
+                                      ...tilesForm,
+                                      logos: {
+                                        ...(tilesForm.logos || {}),
+                                        [slot.id]: e.target.value.trim(),
+                                      },
+                                    })
+                                  }
+                                  className={`mt-1.5 w-full rounded-lg border px-2 py-1.5 text-xs ${inputSurface}`}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleSaveHangingTiles}
+                        disabled={saving}
+                        className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B1220] px-5 py-2 text-xs font-semibold text-white hover:bg-[#162136] dark:bg-teal-500 dark:text-[#070B12]"
+                      >
+                        <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{saving ? 'Saving...' : 'Save Hero Tiles'}</span>
+                      </button>
+                    </div>
+
+
+                    {/* 5. Secondary Top Contact Bar Colors */}
+                    <div className={`space-y-4 rounded-xl border p-4 sm:p-5 ${subSurface}`}>
+                      <div>
+                        <h2 className="font-mono text-xs font-bold uppercase">
+                          5. Secondary Top Contact Bar Colors (Phone &amp; Email Bar)
                         </h2>
                         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                           Customize the top utility bar background and text color so it stands out
