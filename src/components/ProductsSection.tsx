@@ -10,6 +10,34 @@ function productBadgeClasses(status: string): string {
   return 'text-emerald-600';
 }
 
+
+function PhoneMockup({ product, back = false }: { product: SiteProduct; back?: boolean }) {
+  const rows = (product.highlights.length ? product.highlights : [product.tagline]).slice(0, 3);
+  return (
+    <div aria-hidden="true" className={`relative w-[118px] shrink-0 overflow-hidden rounded-[26px] border-[5px] border-black/85 bg-white shadow-[0_24px_48px_rgba(0,0,0,0.28)] sm:w-[138px] ${back ? 'mt-8 -rotate-6 opacity-95' : 'z-10 rotate-3'}`}>
+      <div className="mx-auto mt-1.5 h-3.5 w-14 rounded-full bg-black/85" />
+      <div className="px-3 pt-2 pb-4">
+        <div className="flex items-center gap-1.5">
+          <span className="flex h-6 w-6 items-center justify-center rounded-lg text-[10px] font-bold text-white" style={{ backgroundColor: product.accentColor }}>{product.name.slice(0,1)}</span>
+          <span className="truncate text-[10px] font-bold text-black">{product.name}</span>
+        </div>
+        <div className="mt-3 rounded-xl p-2.5 text-white" style={{ backgroundColor: product.accentColor }}>
+          <div className="text-[8px] uppercase tracking-wider opacity-80">{product.category || product.status}</div>
+          <div className="mt-0.5 line-clamp-2 text-[10px] font-semibold leading-snug">{back ? product.pricingLabel || product.status : product.tagline}</div>
+        </div>
+        <div className="mt-2.5 space-y-1.5">
+          {rows.map((r,i)=>(
+            <div key={i} className="flex items-start gap-1.5 rounded-lg bg-black/[0.04] px-2 py-1.5">
+              <span className="mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full" style={{backgroundColor:product.accentColor}} />
+              <span className="line-clamp-2 text-[8.5px] leading-snug text-black/70">{r}</span>
+            </div>))}
+        </div>
+        <div className="mt-3 rounded-full py-1.5 text-center text-[9px] font-bold text-white" style={{backgroundColor:product.accentColor}}>{product.status}</div>
+      </div>
+    </div>
+  );
+}
+
 function ProductCard({ product }: { product: SiteProduct }) {
   const isLive = Boolean(product.liveUrl);
   const ctaLabel = isLive ? `Open ${product.name}` : '';
@@ -18,8 +46,16 @@ function ProductCard({ product }: { product: SiteProduct }) {
     <article
       key={product.id}
       style={{ borderRadius: 'var(--tc-radius)', borderTopColor: product.accentColor }}
-      className="flex flex-col border border-t-[3px] border-[var(--tc-border)] bg-[var(--tc-card)] p-5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-[var(--tc-accent)] hover:shadow-md sm:p-6"
+      className="flex flex-col overflow-hidden border border-t-[3px] border-[var(--tc-border)] bg-[var(--tc-card)] p-5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-[var(--tc-accent)] hover:shadow-md sm:p-6"
     >
+      <div className="relative -mx-5 -mt-5 mb-5 flex justify-center overflow-hidden px-4 pt-7 pb-0 sm:-mx-6 sm:-mt-6" style={{ background: `linear-gradient(150deg, ${product.accentColor} 0%, ${product.accentColor}cc 55%, #111827 130%)` }}>
+        <div className="pointer-events-none absolute -top-10 -right-10 h-36 w-36 rounded-full bg-white/15 blur-xl" />
+        <div className="flex items-start -space-x-5">
+          <PhoneMockup product={product} back />
+          <PhoneMockup product={product} />
+        </div>
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/25 to-transparent" />
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span
           className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--tc-border)] bg-[var(--tc-bg)] px-2.5 py-0.5 font-mono text-[10px] font-semibold tracking-wider uppercase ${productBadgeClasses(product.status)}`}
