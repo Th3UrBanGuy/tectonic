@@ -464,7 +464,7 @@ export function ProjectsFanSection({
     const rotate = offset * (isDesktop ? 6.5 : 9);
     const tx = offset * (isDesktop ? 64 : 36);
     const ty = abs * abs * (isDesktop ? 26 : 16);
-    const scale = isDesktop ? 0.84 + focus * 0.24 : 0.82 + focus * 0.24;
+    const scale = isDesktop ? 0.82 + focus * 0.2 : 0.8 + focus * 0.2;
     const visible = abs <= 2.6;
     return (
       <button
@@ -489,7 +489,7 @@ export function ProjectsFanSection({
           borderRadius: 'var(--tc-radius)',
           borderColor: isCentre ? project.artwork.accent : undefined,
         }}
-        className="absolute top-0 left-1/2 h-[320px] w-[min(58vw,228px)] shrink-0 cursor-pointer overflow-hidden border-2 border-[var(--tc-border)] bg-[#18191D] text-left will-change-transform focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--tc-accent)] sm:h-[400px] sm:w-[272px] lg:h-[402px] lg:w-[284px]"
+        className="absolute top-0 left-1/2 h-[300px] w-[min(56vw,214px)] shrink-0 cursor-pointer overflow-hidden border-2 border-[var(--tc-border)] bg-[#18191D] text-left will-change-transform focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--tc-accent)] sm:h-[372px] sm:w-[254px] lg:h-[380px] lg:w-[268px]"
       >
         <ProjectCardArtwork project={project} />
         <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-[5] bg-gradient-to-t from-black/80 via-black/10 to-white/14" />
@@ -572,14 +572,14 @@ export function ProjectsFanSection({
         className="relative bg-[var(--tc-bg)] text-center"
         style={{ height: `calc(100dvh + ${(count - 1) * 48}dvh)` }}
       >
-        <div className="sticky top-0 flex h-[100dvh] flex-col justify-center overflow-hidden pt-[72px] pb-5 sm:pt-[80px] lg:justify-start lg:pt-[92px]">
+        <div className="sticky top-0 flex h-[100dvh] flex-col justify-start overflow-x-clip overflow-y-visible pt-[76px] pb-4 sm:pt-[84px] lg:pt-[96px]">
           {heading}
-          <div className="relative mx-auto mt-6 h-[372px] w-full max-w-[980px] sm:mt-8 sm:h-[452px] lg:mt-9 lg:h-[452px] lg:max-w-[1180px]">
+          <div className="relative mx-auto mt-8 h-[344px] w-full max-w-[980px] sm:mt-10 sm:h-[420px] lg:mt-11 lg:h-[428px] lg:max-w-[1180px]">
             {/* fan pivot glow */}
             <div aria-hidden="true" className="absolute bottom-[-70px] left-1/2 h-[180px] w-[420px] -translate-x-1/2 rounded-full bg-[var(--tc-accent)] opacity-15 blur-3xl" />
             {TECTONIC_PROJECTS.map(renderCard)}
           </div>
-          <div className="mt-7 lg:mt-3">{readout}</div>
+          <div className="mt-5 lg:mt-2">{readout}</div>
         </div>
         {sheet}
       </section>

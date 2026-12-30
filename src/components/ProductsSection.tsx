@@ -50,7 +50,7 @@ function ProductCard({ product, offset, reduceMotion }: { product: SiteProduct; 
     <article
       data-product-card
       data-focus={focus.toFixed(3)}
-      className="relative flex h-[min(408px,56dvh)] w-[min(72vw,272px)] shrink-0 origin-center flex-col overflow-hidden rounded-[26px] text-white will-change-transform sm:h-[min(428px,58dvh)] sm:w-[292px]"
+      className="relative flex h-[min(392px,52dvh)] w-[min(70vw,262px)] shrink-0 origin-center flex-col overflow-hidden rounded-[26px] text-white will-change-transform sm:h-[min(412px,54dvh)] sm:w-[282px]"
       style={{
         background: `linear-gradient(155deg, ${product.accentColor} 0%, ${product.accentColor}cc 55%, #0b1220 140%)`,
         transform: reduceMotion
@@ -174,9 +174,9 @@ export function ProductsSection() {
       className="relative border-b border-[var(--tc-border)] bg-[var(--tc-bg)]"
       style={{ height: `calc(100dvh + ${(count - 1) * 62}dvh)` }}
     >
-      <div className="sticky top-0 flex h-[100dvh] flex-col justify-center overflow-hidden pt-[76px] pb-5 sm:pt-[84px]">
+      <div className="sticky top-0 flex h-[100dvh] flex-col justify-start overflow-x-clip overflow-y-visible pt-[88px] pb-4 sm:pt-[98px]">
         {heading}
-        <div className="mt-4 sm:mt-5">
+        <div className="mt-7 sm:mt-9">
           <motion.div
             ref={trackRef}
             className="flex w-max items-stretch gap-5 pr-[calc(50vw-min(36vw,136px))] pl-[calc(50vw-min(36vw,136px))] will-change-transform sm:pr-[calc(50vw-146px)] sm:pl-[calc(50vw-146px)]"

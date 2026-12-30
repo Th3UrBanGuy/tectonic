@@ -133,6 +133,16 @@ export function ProjectCardArtwork({
         className={`relative h-full w-full overflow-hidden ${className}`}
         style={{ background: project.artwork.bgGradient }}
       >
+        {/* Blurred fill behind, full image contain on top: no crop ever (owner 2026-12-31) */}
+        <img
+          src={project.artwork.src}
+          alt=""
+          aria-hidden="true"
+          referrerPolicy="no-referrer"
+          loading="eager"
+          decoding="async"
+          className="absolute inset-0 h-full w-full scale-110 object-cover object-center opacity-45 blur-xl saturate-150"
+        />
         <img
           src={project.artwork.src}
           alt={project.artwork.alt}
@@ -140,7 +150,7 @@ export function ProjectCardArtwork({
           loading="eager"
           decoding="async"
           onError={() => setImgFailed(true)}
-          className="h-full w-full object-cover object-center"
+          className="relative h-full w-full object-contain object-center p-1.5"
         />
         <div
           aria-hidden="true"
