@@ -699,7 +699,7 @@ body {
 
 
 /* Anchor targets clear the fixed notch navbar when scrolled to */
-#top,#projects,#clients,#wings,#products,#spotlight,#it-support{scroll-margin-top:64px}
+#top,#projects,#clients,#wings,#products,#spotlight{scroll-margin-top:64px}
 
 /* ── Native premium polish (owner 2026-12-31) ── */
 :root{--tc-ease:cubic-bezier(.22,1,.36,1);--tc-spring:cubic-bezier(.34,1.4,.4,1)}

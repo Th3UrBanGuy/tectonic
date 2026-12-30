@@ -348,7 +348,6 @@ export const HOME_SECTION_OPTIONS: { id: HomeSectionId; label: string; descripti
   { id: 'products', label: 'Products', description: 'Product cards section.' },
   { id: 'projects', label: 'Projects', description: 'Selected work / project fan.' },
   { id: 'clients', label: 'Clients', description: 'Trusted by Clients section.' },
-  { id: 'it-support', label: 'IT Support Partners', description: 'Trusted for IT SUPPORT partner cards.' },
   { id: 'testimonials', label: 'Testimonials', description: 'Client words (shows only when testimonials exist).' },
   { id: 'wings', label: 'Wings', description: 'Tectonic wings / teams section.' },
   { id: 'spotlight', label: 'Spotlight', description: 'Spotlight stories section.' },

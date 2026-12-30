@@ -4442,7 +4442,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                           IT Support Partners
                         </h2>
                         <p className={`mt-1 text-xs ${portalDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                          Database-driven cards in the “Trusted for IT SUPPORT” section.
+                          Official IT Support partners shown inside the Trusted by Clients marquee.
                           Add a partner here and it appears on the site — no code change.
                         </p>
                       </div>

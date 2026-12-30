@@ -90,7 +90,6 @@ class PageErrorBoundary extends Component<
 const ProductsSection = lazyWithRetry(() => import('./components/ProductsSection').then((m) => ({ default: m.ProductsSection })), 'ProductsSection');
 const ProjectsFanSection = lazyWithRetry(() => import('./components/ProjectsFanSection').then((m) => ({ default: m.ProjectsFanSection })), 'ProjectsFanSection');
 const ClientsSection = lazyWithRetry(() => import('./components/ClientsSection').then((m) => ({ default: m.ClientsSection })), 'ClientsSection');
-const ItSupportSection = lazyWithRetry(() => import('./components/ItSupportSection').then((m) => ({ default: m.ItSupportSection })), 'ItSupportSection');
 const TestimonialsSection = lazyWithRetry(() => import('./components/TestimonialsSection').then((m) => ({ default: m.TestimonialsSection })), 'TestimonialsSection');
 const WingsSection = lazyWithRetry(() => import('./components/WingsSection').then((m) => ({ default: m.WingsSection })), 'WingsSection');
 const ContactCtaSection = lazyWithRetry(() => import('./components/ContactCtaSection').then((m) => ({ default: m.ContactCtaSection })), 'ContactCtaSection');
@@ -311,8 +310,6 @@ function HomeSections({
               );
             case 'clients':
               return <ClientsSection key={section.id} />;
-            case 'it-support':
-              return <ItSupportSection key={section.id} />;
             case 'testimonials':
               return <TestimonialsSection key={section.id} />;
             case 'wings':

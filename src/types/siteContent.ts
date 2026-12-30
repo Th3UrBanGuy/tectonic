@@ -84,7 +84,6 @@ export type HomeSectionId =
   | 'products'
   | 'projects'
   | 'clients'
-  | 'it-support'
   | 'testimonials'
   | 'wings'
   | 'spotlight'
