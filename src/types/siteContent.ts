@@ -86,7 +86,8 @@ export type HomeSectionId =
   | 'it-support'
   | 'testimonials'
   | 'wings'
-  | 'spotlight';
+  | 'spotlight'
+  | 'contact-cta';
 
 export interface HomeSectionSetting {
   id: HomeSectionId;

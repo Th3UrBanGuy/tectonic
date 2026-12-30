@@ -273,10 +273,10 @@ export function WingsSection({ onNavigateCompany, onNavigateContact }: WingsSect
                     type="button"
                     onClick={() => openWingOverview(idx)}
                     onPointerEnter={(e) => {
-                      if (e.pointerType !== 'touch') setHoveredIndex(idx);
+                      setHoveredIndex(idx);
                     }}
                     onPointerLeave={(e) => {
-                      if (e.pointerType !== 'touch') setHoveredIndex(null);
+                      if (e.pointerType === 'mouse') setHoveredIndex(null);
                     }}
                     onFocus={() => setHoveredIndex(idx)}
                     onBlur={() => setHoveredIndex(null)}

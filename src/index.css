@@ -683,3 +683,17 @@ body {
     animation: none;
   }
 }
+
+/* ── Premium skeleton loading + staggered reveal ── */
+.tc-skel{position:relative;overflow:hidden;background:color-mix(in srgb,var(--tc-ink,#111) 9%,transparent);border-radius:12px}
+.tc-skel::after{content:'';position:absolute;inset:0;transform:translateY(-100%);background:linear-gradient(180deg,transparent,rgba(255,255,255,.55),transparent);animation:tcShimmer 1.4s ease-in-out infinite}
+@keyframes tcShimmer{100%{transform:translateY(100%)}}
+.tc-skel-dark{background:rgba(255,255,255,.14)}
+.tc-skel-dark::after{background:linear-gradient(180deg,transparent,rgba(255,255,255,.28),transparent)}
+@keyframes tcReveal{from{opacity:0;transform:translateY(-18px);clip-path:inset(0 0 100% 0)}to{opacity:1;transform:none;clip-path:inset(0 0 0 0)}}
+.tc-reveal>*{animation:tcReveal .8s cubic-bezier(.22,1,.36,1) backwards}
+.tc-reveal>*:nth-child(2){animation-delay:.08s}.tc-reveal>*:nth-child(3){animation-delay:.16s}
+.tc-reveal>*:nth-child(4){animation-delay:.24s}.tc-reveal>*:nth-child(5){animation-delay:.32s}
+.tc-reveal>*:nth-child(6){animation-delay:.4s}.tc-reveal>*:nth-child(n+7){animation-delay:.48s}
+@media (prefers-reduced-motion:reduce){.tc-skel::after,.tc-reveal>*{animation:none}}
+

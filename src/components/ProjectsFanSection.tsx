@@ -16,6 +16,7 @@ import {
   computeFanCardGeometry,
   computeSpiralCardPose,
   DECK_BATCH_SIZE,
+  FAN_SPREAD,
   getBatchForProjectIndex,
   getBatchSlice,
   stepBatchIndex,
@@ -38,13 +39,19 @@ export function ProjectsFanSection({
 } = {}) {
   const { projects: TECTONIC_PROJECTS } = useSiteData();
   const sectionRef = useRef<HTMLElement | null>(null);
-  const swipeOriginRef = useRef<{ x: number; y: number } | null>(null);
+  const swipeOriginRef = useRef<{ x: number; y: number; at: number } | null>(null);
   const sheetSwipeRef = useRef<{ x: number; y: number } | null>(null);
   const lastPointerTypeRef = useRef<string>('mouse');
+  // Touch pick bookkeeping: a tap that picks a card must not also open it,
+  // and a finger drag across cards must not fire the release click.
+  const touchPickRef = useRef<{ slot: number; at: number } | null>(null);
+  const dragMovedRef = useRef(false);
   const prefersReducedMotion = useReducedMotion();
 
   const [revealed, setRevealed] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth < 640,
+  );
   const [staggerActive, setStaggerActive] = useState(true);
 
   // 5-card batch pagination + spiral transition direction
@@ -61,7 +68,9 @@ export function ProjectsFanSection({
   const [toastText, setToastText] = useState<string | null>(null);
 
   useEffect(() => {
-    const syncViewport = () => setIsMobile(window.innerWidth < 768);
+    // 640 = Tailwind sm: breakpoint where card size changes; geometry,
+    // pointer math and CSS must agree or phone/tablet slots misalign.
+    const syncViewport = () => setIsMobile(window.innerWidth < 640);
     syncViewport();
     window.addEventListener('resize', syncViewport);
     return () => window.removeEventListener('resize', syncViewport);
@@ -97,7 +106,7 @@ export function ProjectsFanSection({
   // Only stagger card springs briefly during reveal or batch swap, never during hover/pick
   useEffect(() => {
     setStaggerActive(true);
-    const timer = window.setTimeout(() => setStaggerActive(false), 360);
+    const timer = window.setTimeout(() => setStaggerActive(false), 700);
     return () => window.clearTimeout(timer);
   }, [batchIndex, revealed]);
 
@@ -165,12 +174,9 @@ export function ProjectsFanSection({
   }, [TECTONIC_PROJECTS]);
 
   useEffect(() => {
-    if (!sheetOpen) {
-      document.body.style.overflow = '';
-      return;
-    }
-
-    document.body.style.overflow = 'hidden';
+    if (!sheetOpen) return;
+    // Sheet lives inside the projects section: never lock body scroll
+    // (that reset the page to the main interface/top on phones).
 
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -183,10 +189,7 @@ export function ProjectsFanSection({
     };
 
     window.addEventListener('keydown', handleKey);
-    return () => {
-      document.body.style.overflow = '';
-      window.removeEventListener('keydown', handleKey);
-    };
+    return () => window.removeEventListener('keydown', handleKey);
   }, [sheetOpen, activeProjectIndex, batchIndex]);
 
   const triggerToast = (msg: string) => {
@@ -219,6 +222,27 @@ export function ProjectsFanSection({
   const displayProject = previewEntry.item;
   const sheetProject = TECTONIC_PROJECTS[activeProjectIndex];
 
+  // ONE pointer path for mouse + touch + pen. The only inherent
+  // difference: mouse hovers without pressing, touch must be down.
+  // Everything else (slot math, pick, spring) is identical code.
+  const slotFromClientX = (clientX: number, deck: HTMLElement) => {
+    const rect = deck.getBoundingClientRect();
+    const relX = clientX - rect.left - rect.width / 2;
+    const spread = isMobile ? FAN_SPREAD.mobile : FAN_SPREAD.desktop;
+    const count = currentBatch.items.length;
+    return Math.max(0, Math.min(count - 1, Math.round(relX / spread + (count - 1) / 2)));
+  };
+  const pickSlot = (slot: number, pointerType: string) => {
+    if (pointerType === 'touch') {
+      setHoveredSlot((prev) => {
+        if (prev !== slot) touchPickRef.current = { slot, at: Date.now() };
+        return slot;
+      });
+    } else {
+      setHoveredSlot((prev) => (prev === slot ? prev : slot));
+    }
+  };
+
   return (
     <>
       <section
@@ -248,9 +272,42 @@ export function ProjectsFanSection({
             onClick={(e) => {
               if (e.target === e.currentTarget) setHoveredSlot(null);
             }}
+            onPointerDown={(e) => {
+              lastPointerTypeRef.current = e.pointerType || 'mouse';
+              dragMovedRef.current = false;
+              // Capture: finger sliding off the card/deck keeps tracking.
+              // Without this, phone drags died at card edges and the
+              // browser scroll takeover (pointercancel) froze the pick.
+              e.currentTarget.setPointerCapture?.(e.pointerId);
+              pickSlot(slotFromClientX(e.clientX, e.currentTarget), e.pointerType);
+            }}
+            onPointerMove={(e) => {
+              // Same tracking for every pointer. Mouse: hover (buttons 0).
+              // Touch/pen: only while pressed (buttons > 0).
+              if (e.pointerType !== 'mouse' && e.buttons === 0) return;
+              const rect = e.currentTarget.getBoundingClientRect();
+              const relY = e.clientY - rect.top;
+              if (relY < -40 || relY > rect.height + 40) return;
+              const slot = slotFromClientX(e.clientX, e.currentTarget);
+              if (e.pointerType === 'touch' && hoveredSlot !== null && slot !== hoveredSlot) {
+                dragMovedRef.current = true;
+              }
+              pickSlot(slot, e.pointerType);
+            }}
+            onPointerUp={(e) => {
+              e.currentTarget.releasePointerCapture?.(e.pointerId);
+            }}
+            onPointerCancel={() => {
+              // Browser took the gesture for page scroll: end cleanly
+              // instead of leaving a stuck pick state.
+              dragMovedRef.current = false;
+            }}
+            onPointerLeave={(e) => {
+              if (e.pointerType === 'mouse') setHoveredSlot(null);
+            }}
             onTouchStart={(e) => {
               const t = e.touches[0];
-              swipeOriginRef.current = { x: t.clientX, y: t.clientY };
+              swipeOriginRef.current = { x: t.clientX, y: t.clientY, at: Date.now() };
             }}
             onTouchEnd={(e) => {
               const origin = swipeOriginRef.current;
@@ -259,11 +316,17 @@ export function ProjectsFanSection({
               const t = e.changedTouches[0];
               const dx = t.clientX - origin.x;
               const dy = t.clientY - origin.y;
-              if (Math.abs(dx) > 54 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+              // Only a fast flick swaps batch; a slow finger drag across
+              // the cards is pick-tracking and must not flip the deck.
+              if (
+                Date.now() - origin.at < 300 &&
+                Math.abs(dx) > 80 &&
+                Math.abs(dx) > Math.abs(dy) * 1.35
+              ) {
                 handleStepBatch(dx < 0 ? 1 : -1);
               }
             }}
-            className="relative mx-auto mt-8 h-[296px] max-w-[1040px] select-none sm:mt-12 sm:h-[410px]"
+            className="relative mx-auto mt-8 h-[296px] max-w-[1040px] touch-pan-y select-none sm:mt-12 sm:h-[410px]"
           >
             {/* Subtle Desktop Accent Stickers (hidden on narrow phones to keep stage clean) */}
             <motion.div
@@ -344,7 +407,7 @@ export function ProjectsFanSection({
                       scale: exitPose.scale,
                       opacity: 0,
                       transition: {
-                        duration: prefersReducedMotion ? 0.16 : isMobile ? 0.3 : 0.36,
+                        duration: prefersReducedMotion ? 0.16 : 0.36,
                         delay: prefersReducedMotion ? 0 : slotIndex * 0.02,
                         ease: [0.22, 1, 0.36, 1],
                       },
@@ -353,32 +416,32 @@ export function ProjectsFanSection({
                       prefersReducedMotion
                         ? { duration: 0.16 }
                         : {
+                            // Premium smooth spring: soft settle, no snap
                             type: 'spring',
-                            stiffness: 340,
-                            damping: 28,
-                            mass: 0.68,
-                            delay: staggerActive ? slotIndex * 0.024 : 0,
+                            stiffness: 240,
+                            damping: 26,
+                            mass: 0.9,
+                            delay: staggerActive ? slotIndex * 0.05 : 0,
                           }
                     }
-                    onPointerDown={(e) => {
-                      lastPointerTypeRef.current = e.pointerType || 'mouse';
-                    }}
-                    onPointerEnter={(e) => {
-                      lastPointerTypeRef.current = e.pointerType || 'mouse';
-                      if (e.pointerType !== 'touch') {
-                        setHoveredSlot(slotIndex);
-                      }
-                    }}
-                    onPointerLeave={(e) => {
-                      if (e.pointerType !== 'touch') {
-                        setHoveredSlot(null);
-                      }
-                    }}
                     onClick={() => {
                       const isTouchInteraction = lastPointerTypeRef.current === 'touch';
-                      if ((isTouchInteraction || isMobile) && hoveredSlot !== slotIndex) {
-                        setHoveredSlot(slotIndex);
-                        return;
+                      if (isTouchInteraction || isMobile) {
+                        // This tap just picked the card (or dragged across
+                        // cards): lift only, don't open. Next tap opens.
+                        const pick = touchPickRef.current;
+                        if (dragMovedRef.current) {
+                          dragMovedRef.current = false;
+                          return;
+                        }
+                        if (pick && pick.slot === slotIndex && Date.now() - pick.at < 700) {
+                          touchPickRef.current = null;
+                          return;
+                        }
+                        if (hoveredSlot !== slotIndex) {
+                          setHoveredSlot(slotIndex);
+                          return;
+                        }
                       }
                       openProjectSheet(globalIndex);
                     }}
@@ -396,7 +459,7 @@ export function ProjectsFanSection({
                       borderRadius: 'var(--tc-radius)',
                       borderColor: isCardHovered ? 'var(--tc-accent)' : undefined,
                     }}
-                    className={`absolute top-[42px] left-1/2 -ml-[62px] h-[188px] w-[124px] cursor-pointer touch-manipulation overflow-hidden border bg-[#18191D] text-left will-change-transform focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--tc-accent)] sm:top-[46px] sm:-ml-[102px] sm:h-[288px] sm:w-[204px] ${
+                    className={`absolute top-[42px] left-1/2 -ml-[62px] h-[188px] w-[124px] cursor-pointer touch-pan-y overflow-hidden border bg-[#18191D] text-left will-change-transform focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--tc-accent)] sm:top-[46px] sm:-ml-[102px] sm:h-[288px] sm:w-[204px] ${
                       isCardHovered
                         ? 'shadow-[0_22px_44px_rgba(0,0,0,0.3)] ring-2 ring-[var(--tc-accent)]/75'
                         : 'border-[var(--tc-border)] shadow-[0_14px_30px_rgba(0,0,0,0.18)]'
@@ -528,8 +591,6 @@ export function ProjectsFanSection({
             </div>
           </div>
         </div>
-      </section>
-
       {/* Responsive Project Detail Sheet: Mobile Bottom-Sheet Drawer + Desktop Editorial Showcase */}
       <AnimatePresence>
         {sheetOpen && (
@@ -540,7 +601,7 @@ export function ProjectsFanSection({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             onClick={closeProjectSheet}
-            className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-[2px] md:items-stretch md:bg-transparent md:backdrop-blur-none"
+            className="absolute inset-0 z-50 flex items-end justify-center overflow-hidden rounded-t-3xl bg-black/45 backdrop-blur-[2px]"
           >
             <motion.aside
               role="dialog"
@@ -562,36 +623,16 @@ export function ProjectsFanSection({
                   stepActiveProject(dx < 0 ? 1 : -1);
                 }
               }}
-              initial={
-                prefersReducedMotion
-                  ? { opacity: 0 }
-                  : isMobile
-                    ? { y: '100%' }
-                    : { opacity: 0, scale: 0.985 }
-              }
-              animate={
-                prefersReducedMotion
-                  ? { opacity: 1 }
-                  : isMobile
-                    ? { y: 0 }
-                    : { opacity: 1, scale: 1 }
-              }
-              exit={
-                prefersReducedMotion
-                  ? { opacity: 0 }
-                  : isMobile
-                    ? { y: '100%' }
-                    : { opacity: 0, scale: 0.985 }
-              }
+              initial={prefersReducedMotion ? { opacity: 0 } : { y: '100%' }}
+              animate={prefersReducedMotion ? { opacity: 1 } : { y: 0 }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { y: '100%' }}
               transition={
                 prefersReducedMotion
                   ? { duration: 0.16 }
-                  : isMobile
-                    ? { type: 'spring', stiffness: 330, damping: 34 }
-                    : { duration: 0.28, ease: [0.16, 1, 0.3, 1] }
+                  : { type: 'spring', stiffness: 300, damping: 34, mass: 0.9 }
               }
               style={{ backgroundColor: sheetProject.sheetBg }}
-              className="relative flex max-h-[94svh] w-full flex-col overflow-hidden rounded-t-3xl text-[#111111] shadow-2xl transition-[background-color] duration-300 md:h-full md:max-h-none md:rounded-none"
+              className="relative flex h-[min(92svh,100%)] max-h-full w-full max-w-[1200px] flex-col overflow-hidden rounded-t-3xl text-[#111111] shadow-2xl transition-[background-color] duration-300"
             >
               {/* Mobile Top App Bar (52px compact height — stays within 15% mobile sticky cap with bottom bar) */}
               <div className="flex h-[52px] shrink-0 items-center justify-between border-b border-black/10 px-4 md:hidden">
@@ -625,7 +666,7 @@ export function ProjectsFanSection({
                 type="button"
                 onClick={closeProjectSheet}
                 aria-label="Close project detail sheet"
-                className="fixed top-6 right-6 z-20 hidden h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[#111111] text-white transition-transform hover:scale-105 md:inline-flex focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+                className="absolute top-6 right-6 z-20 hidden h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[#111111] text-white transition-transform hover:scale-105 md:inline-flex focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -920,7 +961,7 @@ export function ProjectsFanSection({
               </div>
 
               {/* Desktop Bottom Centered 5-Card Batch Thumbnail Dock */}
-              <div className="fixed bottom-5 left-1/2 z-20 hidden -translate-x-1/2 items-center gap-2.5 rounded-full bg-white/80 px-3.5 py-2 shadow-lg backdrop-blur-md md:flex">
+              <div className="absolute bottom-5 left-1/2 z-20 hidden -translate-x-1/2 items-center gap-2.5 rounded-full bg-white/80 px-3.5 py-2 shadow-lg backdrop-blur-md md:flex">
                 <button
                   type="button"
                   onClick={() => stepActiveProject(-1)}
@@ -969,6 +1010,7 @@ export function ProjectsFanSection({
           </motion.div>
         )}
       </AnimatePresence>
+      </section>
 
       {/* Bottom Toast Confirmation */}
       <div

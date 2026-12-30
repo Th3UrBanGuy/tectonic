@@ -352,6 +352,7 @@ export const HOME_SECTION_OPTIONS: { id: HomeSectionId; label: string; descripti
   { id: 'testimonials', label: 'Testimonials', description: 'Client words (shows only when testimonials exist).' },
   { id: 'wings', label: 'Wings', description: 'Tectonic wings / teams section.' },
   { id: 'spotlight', label: 'Spotlight', description: 'Spotlight stories section.' },
+  { id: 'contact-cta', label: 'Contact CTA (bottom panel)', description: 'Big black Have a project in mind panel at the very bottom. Turn off to hide it completely.' },
 ];
 
 export const DEFAULT_HOME_SECTIONS: HomeSectionSetting[] = HOME_SECTION_OPTIONS.map((option) => ({

@@ -153,7 +153,9 @@ export function ClientsSection({ onNavigateContact }: ClientsSectionProps) {
 
   const [activeSector, setActiveSector] = useState<ClientSectorGroup>('All');
   const [activeIndex, setActiveIndex] = useState(0);
-  const [isMobile, setIsMobile] = useState(false);
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth < 640,
+  );
 
   // Dedicated Client Profile Sheet (separate from Project Case Study Sheet)
   const [clientSheetOpen, setClientSheetOpen] = useState(false);
@@ -278,6 +280,15 @@ export function ClientsSection({ onNavigateContact }: ClientsSectionProps) {
     setClientSheetOpen(true);
   };
 
+  // Finger tracking like PC hover: panel under the finger becomes active.
+  const trackFinger = (clientX: number, clientY: number) => {
+    const el = document.elementFromPoint(clientX, clientY);
+    const panel = el?.closest<HTMLElement>('[data-client-idx]');
+    if (!panel) return;
+    const idx = Number(panel.dataset.clientIdx);
+    if (!Number.isNaN(idx)) setActiveIndex((prev) => (prev === idx ? prev : idx));
+  };
+
   const handlePanelActivate = (idx: number, client: TectonicClient) => {
     if (isMobile && activeIndex !== idx) {
       setActiveIndex(idx);
@@ -385,8 +396,13 @@ export function ClientsSection({ onNavigateContact }: ClientsSectionProps) {
         <div className="mx-auto max-w-[1360px] px-3 sm:hidden">
           <div
             style={{ borderRadius: 'var(--tc-radius)' }}
-            className="flex flex-col gap-2 overflow-hidden border border-[var(--tc-border)] bg-[var(--tc-bg)] p-2 shadow-[0_16px_40px_rgba(0,0,0,0.12)]"
+            className="flex touch-pan-y flex-col gap-2 overflow-hidden border border-[var(--tc-border)] bg-[var(--tc-bg)] p-2 shadow-[0_16px_40px_rgba(0,0,0,0.12)]"
             aria-label="Client showcase mobile list"
+            onPointerDown={(e) => trackFinger(e.clientX, e.clientY)}
+            onPointerMove={(e) => {
+              if (e.pointerType !== 'mouse' && e.buttons === 0) return;
+              trackFinger(e.clientX, e.clientY);
+            }}
           >
             {filteredClients.map((client, idx) => {
               const isActive = idx === activeIndex;
@@ -395,6 +411,7 @@ export function ClientsSection({ onNavigateContact }: ClientsSectionProps) {
               return (
                 <div
                   key={client.id}
+                  data-client-idx={idx}
                   style={{
                     backgroundImage: isActive && imgSrc ? `url(${imgSrc})` : undefined,
                   }}
@@ -434,8 +451,16 @@ export function ClientsSection({ onNavigateContact }: ClientsSectionProps) {
                     </span>
                   </button>
 
-                  {isActive && (
-                    <div className="relative z-[1] border-t border-white/15 px-4 pt-4 pb-5">
+                  <div
+                    className="relative z-[1] grid transition-[grid-template-rows,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                    style={{
+                      gridTemplateRows: isActive ? '1fr' : '0fr',
+                      opacity: isActive ? 1 : 0,
+                    }}
+                    aria-hidden={!isActive}
+                  >
+                    <div className="min-h-0 overflow-hidden">
+                    <div className="border-t border-white/15 px-4 pt-4 pb-5">
                       <div className="flex items-center gap-3.5">
                         <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/12 text-white backdrop-blur-md">
                           {client.logoUrl ? (
@@ -475,7 +500,8 @@ export function ClientsSection({ onNavigateContact }: ClientsSectionProps) {
                         <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
                     </div>
-                  )}
+                    </div>
+                  </div>
                 </div>
               );
             })}
@@ -487,8 +513,13 @@ export function ClientsSection({ onNavigateContact }: ClientsSectionProps) {
           <div
             ref={accRef}
             style={{ borderRadius: 'var(--tc-radius)' }}
-            className="flex h-[560px] flex-row gap-[3px] overflow-hidden border border-[var(--tc-border)] bg-[var(--tc-bg)] p-[3px] shadow-[0_24px_60px_rgba(0,0,0,0.14)] lg:h-[620px]"
+            className="flex h-[560px] touch-pan-y flex-row gap-[3px] overflow-hidden border border-[var(--tc-border)] bg-[var(--tc-bg)] p-[3px] shadow-[0_24px_60px_rgba(0,0,0,0.14)] lg:h-[620px]"
             aria-label="Client showcase image accordion"
+            onPointerDown={(e) => trackFinger(e.clientX, e.clientY)}
+            onPointerMove={(e) => {
+              if (e.pointerType !== 'mouse' && e.buttons === 0) return;
+              trackFinger(e.clientX, e.clientY);
+            }}
           >
             {filteredClients.map((client, idx) => {
               const isActive = idx === activeIndex;
@@ -498,6 +529,7 @@ export function ClientsSection({ onNavigateContact }: ClientsSectionProps) {
               return (
                 <div
                   key={client.id}
+                  data-client-idx={idx}
                   ref={(el) => {
                     panelRefs.current[idx] = el;
                   }}

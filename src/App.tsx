@@ -36,6 +36,9 @@ const TestimonialsSection = lazy(() =>
 const WingsSection = lazy(() =>
   import('./components/WingsSection').then((m) => ({ default: m.WingsSection })),
 );
+const ContactCtaSection = lazy(() =>
+  import('./components/ContactCtaSection').then((m) => ({ default: m.ContactCtaSection })),
+);
 const SpotlightSection = lazy(() =>
   import('./components/SpotlightSection').then((m) => ({ default: m.SpotlightSection })),
 );
@@ -111,10 +114,6 @@ function resolvePageFromLocation(): ActivePage {
   const rawPath = window.location.pathname.toLowerCase();
   const path = rawPath.length > 1 ? rawPath.replace(/\/+$/, '') : rawPath;
   const hash = window.location.hash.toLowerCase();
-  if (path === '/admin' || path.startsWith('/admin/') || hash === '#admin') {
-    window.history.replaceState(null, '', `/login${window.location.search}`);
-    return 'login';
-  }
   if (path === '/login' || path.startsWith('/login/')) return 'login';
   if (path === '/intern' || path.startsWith('/intern/')) return 'intern';
   if (path === '/internship' || path.startsWith('/internship/') || hash.startsWith('#internship')) {
@@ -291,6 +290,8 @@ function HomeSections({
               return (
                 <SpotlightSection key={section.id} onOpenSpotlightPage={onNavigateSpotlight} />
               );
+            case 'contact-cta':
+              return <ContactCtaSection key={section.id} onNavigateContact={onNavigateContact} />;
             default:
               return null;
           }
@@ -431,7 +432,7 @@ export default function App() {
           onPrefetch={prefetchRoute}
         />
 
-        <main className={activePage === 'home' ? undefined : 'pt-[48px] lg:pt-[52px]'}>
+        <main className={`tc-reveal ${activePage === 'home' ? '' : 'pt-[48px] lg:pt-[52px]'}`}>
           <Suspense fallback={<TectonicInlineLoader isDark={themeTokens.isDark} />}>
             {activePage === 'internship' ? (
               <InternshipPage
