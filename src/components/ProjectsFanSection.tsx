@@ -44,7 +44,8 @@ export function ProjectsFanSection({
   const lastPointerTypeRef = useRef<string>('mouse');
   // Touch pick bookkeeping: a tap that picks a card must not also open it,
   // and a finger drag across cards must not fire the release click.
-  const touchPickRef = useRef<{ slot: number; at: number } | null>(null);
+  const touchPickRef = useRef<{ slot: number; at: number; seq: number } | null>(null);
+  const tapSeqRef = useRef(0);
   const dragMovedRef = useRef(false);
   const prefersReducedMotion = useReducedMotion();
 
@@ -226,16 +227,20 @@ export function ProjectsFanSection({
   // difference: mouse hovers without pressing, touch must be down.
   // Everything else (slot math, pick, spring) is identical code.
   const slotFromClientX = (clientX: number, deck: HTMLElement) => {
-    const rect = deck.getBoundingClientRect();
-    const relX = clientX - rect.left - rect.width / 2;
-    const spread = isMobile ? FAN_SPREAD.mobile : FAN_SPREAD.desktop;
-    const count = currentBatch.items.length;
-    return Math.max(0, Math.min(count - 1, Math.round(relX / spread + (count - 1) / 2)));
+    // Nearest REAL card centre (cards move/scale when picked, so fixed
+    // spread math drifted: finger on card 4 selected card 5).
+    let best = 0; let bestDist = Infinity;
+    deck.querySelectorAll<HTMLElement>('[data-fan-slot]').forEach((el) => {
+      const r = el.getBoundingClientRect();
+      const d = Math.abs(clientX - (r.left + r.width / 2));
+      if (d < bestDist) { bestDist = d; best = Number(el.dataset.fanSlot || 0); }
+    });
+    return best;
   };
   const pickSlot = (slot: number, pointerType: string) => {
     if (pointerType === 'touch') {
       setHoveredSlot((prev) => {
-        if (prev !== slot) touchPickRef.current = { slot, at: Date.now() };
+        if (prev !== slot) touchPickRef.current = { slot, at: Date.now(), seq: tapSeqRef.current };
         return slot;
       });
     } else {
@@ -275,6 +280,7 @@ export function ProjectsFanSection({
             onPointerDown={(e) => {
               lastPointerTypeRef.current = e.pointerType || 'mouse';
               dragMovedRef.current = false;
+              tapSeqRef.current += 1;
               // Capture: finger sliding off the card/deck keeps tracking.
               // Without this, phone drags died at card edges and the
               // browser scroll takeover (pointercancel) froze the pick.
@@ -385,6 +391,7 @@ export function ProjectsFanSection({
                 return (
                   <motion.button
                     key={project.id}
+                    data-fan-slot={slotIndex}
                     type="button"
                     initial={{
                       x: enterPose.x,
@@ -434,7 +441,7 @@ export function ProjectsFanSection({
                           dragMovedRef.current = false;
                           return;
                         }
-                        if (pick && pick.slot === slotIndex && Date.now() - pick.at < 700) {
+                        if (pick && pick.slot === slotIndex && pick.seq === tapSeqRef.current && Date.now() - pick.at < 700) {
                           touchPickRef.current = null;
                           return;
                         }

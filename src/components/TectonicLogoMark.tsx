@@ -93,7 +93,7 @@ export function TectonicLogoMark({
               key={i}
               d={d}
               pathLength={100}
-              strokeWidth={STROKES[i]}
+              strokeWidth={animated ? STROKES[i] * 0.35 : STROKES[i]}
               className={animated ? 'tc-letter-animated' : undefined}
               style={animated ? { animationDelay: `${0.25 + i * 0.07}s` } : undefined}
             />
