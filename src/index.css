@@ -713,3 +713,13 @@ button,[role="button"],a{transition:transform .18s var(--tc-ease),opacity .18s v
 ::selection{background:rgba(53,196,181,.35)}
 img{user-select:none;-webkit-user-drag:none}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* ── Adaptive lite (weak phone / no GPU): transform+opacity only ──
+   Blur, backdrop-filter and big shadows are the #1 phone-hang cost.
+   Lite keeps every animation, drops only the expensive paint. */
+html.tc-lite *,html.tc-lite *::before,html.tc-lite *::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html.tc-lite [class*="blur-"]{filter:none!important}
+html.tc-lite [class*="shadow-"]{box-shadow:0 6px 18px rgba(0,0,0,.18)!important}
+html.tc-lite .tc-float{animation:none!important}
+html.tc-lite button,html.tc-lite a{transition:transform .16s var(--tc-ease),opacity .16s var(--tc-ease)}
+@media (hover:none){button:hover,[role="button"]:hover{will-change:auto}}

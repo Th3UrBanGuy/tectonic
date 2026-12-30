@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { buildClientsFromProjects, openClientPage } from '../data/clientsData';
+import { dampFactor } from '../utils/motionPhysics';
 import { useSiteData } from '../context/SiteDataContext';
 
 /**
@@ -65,7 +66,10 @@ function MarqueeRow({
 }) {
   const trackRef = useRef<HTMLDivElement | null>(null);
   const offsetRef = useRef(0);
-  const dragRef = useRef<{ x: number; moved: boolean } | null>(null);
+  const halfRef = useRef(0);
+  const visibleRef = useRef(true);
+  const velocityRef = useRef(0);
+  const dragRef = useRef<{ x: number; moved: boolean; lastT: number } | null>(null);
 
   // Repeat enough times that one half always covers the viewport.
   const repeated = useMemo(() => {
@@ -76,15 +80,26 @@ function MarqueeRow({
 
   useEffect(() => {
     if (reduced) return;
+    const track = trackRef.current;
+    if (!track) return;
+    // Measure once (resize only) — reading scrollWidth per frame forces
+    // layout and is the classic weak-phone marquee stutter.
+    const measure = () => { halfRef.current = track.scrollWidth / 2; };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(track);
+    const io = new IntersectionObserver(([e]) => { visibleRef.current = e.isIntersecting; }, { rootMargin: '120px' });
+    io.observe(track);
     let raf = 0;
     let last = performance.now();
     const tick = (now: number) => {
       const dt = Math.min(50, now - last);
       last = now;
-      const track = trackRef.current;
-      if (track && !dragRef.current) {
-        const half = track.scrollWidth / 2;
-        offsetRef.current += direction * speedRef.current * dt * 0.045;
+      if (visibleRef.current && !document.hidden && !dragRef.current) {
+        // Drag momentum decays into the steady drift (spring feel).
+        velocityRef.current *= Math.exp(-dt / 320);
+        offsetRef.current += direction * speedRef.current * dt * 0.045 + velocityRef.current * dt;
+        const half = halfRef.current;
         if (half > 0) {
           if (offsetRef.current <= -half) offsetRef.current += half;
           if (offsetRef.current > 0) offsetRef.current -= half;
@@ -94,14 +109,14 @@ function MarqueeRow({
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); };
   }, [direction, reduced, speedRef]);
 
   return (
     <div
       className="overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)]"
       onPointerDown={(e) => {
-        dragRef.current = { x: e.clientX, moved: false };
+        dragRef.current = { x: e.clientX, moved: false, lastT: performance.now() }; velocityRef.current = 0;
       }}
       onPointerMove={(e) => {
         const drag = dragRef.current;
@@ -110,7 +125,11 @@ function MarqueeRow({
         const dx = e.clientX - drag.x;
         if (Math.abs(dx) > 2) drag.moved = true;
         drag.x = e.clientX;
-        const half = track.scrollWidth / 2;
+        const now = performance.now();
+        const dt = Math.max(1, now - drag.lastT);
+        drag.lastT = now;
+        velocityRef.current = velocityRef.current * 0.7 + (dx / dt) * 0.3;
+        const half = halfRef.current;
         offsetRef.current += dx;
         if (half > 0) {
           if (offsetRef.current <= -half) offsetRef.current += half;
@@ -174,12 +193,15 @@ export function ClientsSection() {
     if (prefersReducedMotion) return;
     let raf = 0;
     let lastY = window.scrollY;
-    const tick = () => {
+    let last = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(50, now - last);
+      last = now;
       const y = window.scrollY;
       const boost = Math.min(2.5, Math.abs(y - lastY) / 40);
       lastY = y;
       const target = targetSpeedRef.current + boost;
-      speedRef.current += (target - speedRef.current) * 0.06;
+      speedRef.current += (target - speedRef.current) * dampFactor(4, dt);
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);

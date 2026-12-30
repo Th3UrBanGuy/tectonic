@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion, useMotionValue, useMotionValueEvent, useReducedMotion, useSpring, useTransform, type MotionValue } from 'motion/react';
+import { SCROLL_SPRING, focusFromOffset } from '../utils/motionPhysics';
 import { ArrowUpRight, Sparkles } from 'lucide-react';
 import { useSiteData } from '../context/SiteDataContext';
 import type { SiteProduct } from '../types/siteContent';
@@ -36,35 +37,29 @@ function PhoneMockup({ product }: { product: SiteProduct }) {
   );
 }
 
-function ProductCard({ product, offset, reduceMotion }: { product: SiteProduct; offset: number; reduceMotion: boolean }) {
+function ProductCard({ product, index, progress, count }: { product: SiteProduct; index: number; progress: MotionValue<number>; count: number }) {
   const solves = product.description || product.highlights[0] || '';
-  // Distance from stage centre (0 = dead centre, 1 = one card away).
-  // Smoothstep easing so growth feels premium: gentle at the edges,
-  // swelling as the card arrives in front, shrinking as it leaves.
-  const dist = Math.min(1, Math.abs(offset));
-  const eased = dist * dist * (3 - 2 * dist);
-  const focus = 1 - eased;
-  const scale = 0.9 + focus * 0.13; // 1.03 centre → 0.90 sides (headroom: never clipped)
-  const tilt = Math.max(-1, Math.min(1, offset)) * -7; // face the centre
+  // All per-frame values are MotionValues: no React render, no filter /
+  // box-shadow repaint — transform + opacity only, straight to GPU.
+  const offset = useTransform(progress, (v) => v * Math.max(1, count - 1) - index);
+  const scale = useTransform(offset, (o) => 0.9 + focusFromOffset(o) * 0.13);
+  const y = useTransform(offset, (o) => (1 - focusFromOffset(o)) * 14);
+  const rotateY = useTransform(offset, (o) => Math.max(-1, Math.min(1, o)) * -7);
+  const opacity = useTransform(offset, (o) => 0.55 + focusFromOffset(o) * 0.45);
+  const zIndex = useTransform(offset, (o) => Math.round(focusFromOffset(o) * 10));
   return (
-    <article
+    <motion.article
       data-product-card
-      data-focus={focus.toFixed(3)}
-      className="relative flex h-[min(392px,54dvh)] w-[min(70vw,260px)] shrink-0 origin-center flex-col overflow-hidden rounded-[26px] text-white will-change-transform sm:h-[min(448px,60dvh)] sm:w-[292px]"
+      className="relative flex h-[min(392px,54dvh)] w-[min(70vw,260px)] shrink-0 origin-center flex-col overflow-hidden rounded-[26px] text-white shadow-[0_28px_60px_rgba(0,0,0,0.28)] will-change-transform [transform-style:preserve-3d] [backface-visibility:hidden] sm:h-[min(448px,60dvh)] sm:w-[292px]"
       style={{
         background: `linear-gradient(155deg, ${product.accentColor} 0%, ${product.accentColor}cc 55%, #0b1220 140%)`,
-        transform: reduceMotion
-          ? undefined
-          : `perspective(1100px) translateY(${(1 - focus) * 14}px) rotateY(${tilt}deg) scale(${scale})`,
-        opacity: reduceMotion ? 1 : 0.55 + focus * 0.45,
-        filter: reduceMotion ? undefined : `saturate(${0.75 + focus * 0.35})`,
-        boxShadow: `0 ${18 + focus * 26}px ${40 + focus * 44}px rgba(0,0,0,${0.16 + focus * 0.2})`,
-        zIndex: Math.round(focus * 10),
+        scale, y, rotateY, opacity, zIndex,
+        transformPerspective: 1100,
       }}
     >
       <div aria-hidden="true" className="pointer-events-none absolute -top-16 -right-16 h-44 w-44 rounded-full bg-white/15 blur-3xl" />
       <div className="relative flex justify-center pt-4">
-        <div className={reduceMotion ? '' : 'tc-float'}>
+        <div className="tc-float">
           <PhoneMockup product={product} />
         </div>
       </div>
@@ -83,8 +78,13 @@ function ProductCard({ product, offset, reduceMotion }: { product: SiteProduct; 
           )}
         </div>
       </div>
-    </article>
+    </motion.article>
   );
+}
+
+function StaticProductCard({ product }: { product: SiteProduct }) {
+  const progress = useMotionValue(0);
+  return <ProductCard product={product} index={0} progress={progress} count={1} />;
 }
 
 /**
@@ -99,23 +99,19 @@ export function ProductsSection() {
   const count = visible.length;
   const outerRef = useRef<HTMLElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
-  const [progress, setProgress] = useState(0);
-  const targetRef = useRef(0);
-  const rafRef = useRef(0);
+  const [activeIndex, setActiveIndex] = useState(0);
   const [shift, setShift] = useState(0);
+  const target = useMotionValue(0);
+  const progress = useSpring(target, SCROLL_SPRING);
+  const trackX = useTransform(progress, (v) => -v * shift);
+  useMotionValueEvent(progress, 'change', (v) => {
+    const idx = Math.round(v * Math.max(0, count - 1));
+    setActiveIndex((cur) => (cur === idx ? cur : idx));
+  });
 
   useEffect(() => {
     if (reduceMotion || count < 2) return;
     let raf = 0;
-    const tick = () => {
-      rafRef.current = 0;
-      setProgress((cur) => {
-        const diff = targetRef.current - cur;
-        if (Math.abs(diff) < 0.0004) return targetRef.current;
-        rafRef.current = requestAnimationFrame(tick);
-        return cur + diff * 0.13;
-      });
-    };
     const update = () => {
       raf = 0;
       const outer = outerRef.current;
@@ -123,25 +119,25 @@ export function ProductsSection() {
       if (!outer || !track) return;
       const rect = outer.getBoundingClientRect();
       const scrollable = Math.max(1, outer.offsetHeight - window.innerHeight);
-      const p = Math.min(1, Math.max(0, -rect.top / scrollable));
-      targetRef.current = p;
-      if (!rafRef.current) rafRef.current = requestAnimationFrame(tick);
-      setShift(Math.max(0, track.scrollWidth - window.innerWidth));
+      target.set(Math.min(1, Math.max(0, -rect.top / scrollable)));
+    };
+    const measure = () => {
+      const track = trackRef.current;
+      if (track) setShift(Math.max(0, track.scrollWidth - window.innerWidth));
+      update();
     };
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
-    update();
+    measure();
     window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
+    window.addEventListener('resize', measure);
     return () => {
       window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
+      window.removeEventListener('resize', measure);
       if (raf) cancelAnimationFrame(raf);
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [reduceMotion, count]);
+  }, [reduceMotion, count, target]);
 
   if (count === 0) return null;
-  const activeIndex = Math.round(progress * (count - 1));
 
   const heading = (
     <div className="px-4 text-center">
@@ -160,7 +156,7 @@ export function ProductsSection() {
       <section id="products" aria-labelledby="products-heading" className="relative overflow-x-clip border-b border-[var(--tc-border)] bg-[var(--tc-bg)] py-12 sm:py-16">
         {heading}
         <div className="mt-8 flex gap-5 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:justify-center">
-          {visible.map((p) => <ProductCard key={p.id} product={p} offset={0} reduceMotion />)}
+          {visible.map((p) => <StaticProductCard key={p.id} product={p} />)}
         </div>
       </section>
     );
@@ -180,10 +176,10 @@ export function ProductsSection() {
           <motion.div
             ref={trackRef}
             className="flex w-max items-stretch gap-5 pr-[calc(50vw-min(36vw,136px))] pl-[calc(50vw-min(36vw,136px))] will-change-transform sm:pr-[calc(50vw-146px)] sm:pl-[calc(50vw-146px)]"
-            style={{ x: -progress * shift }}
+            style={{ x: trackX }}
           >
             {visible.map((p, i) => (
-              <ProductCard key={p.id} product={p} offset={progress * (count - 1) - i} reduceMotion={false} />
+              <ProductCard key={p.id} product={p} index={i} progress={progress} count={count} />
             ))}
           </motion.div>
         </div>

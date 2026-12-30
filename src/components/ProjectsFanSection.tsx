@@ -10,7 +10,8 @@ import {
   Smartphone,
   X,
 } from 'lucide-react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useSpring, useTransform, type MotionValue } from 'motion/react';
+import { SCROLL_SPRING, PANEL_SPRING, focusFromOffset } from '../utils/motionPhysics';
 import { useSiteData } from '../context/SiteDataContext';
 import {
   DECK_BATCH_SIZE,
@@ -49,6 +50,56 @@ function LiveDemoPanels({ project }: { project: { links?: { previewNormalUrl?: s
   );
 }
 
+function FanCard({ project, index, progress, count, isDesktop, reduced, onOpen }: {
+  project: { id: string; client: string; title: string; category: string; headlineMetric: string; index: string; artwork: { accent: string } };
+  index: number; progress: MotionValue<number>; count: number; isDesktop: boolean; reduced: boolean; onOpen: (i: number) => void;
+}) {
+  const offset = useTransform(progress, (v) => index - v * Math.max(1, count - 1));
+  const rotate = useTransform(offset, (o) => o * (isDesktop ? 6.5 : 9));
+  const x = useTransform(offset, (o) => `${-50 + o * (isDesktop ? 64 : 36)}%`);
+  const y = useTransform(offset, (o) => o * o * (isDesktop ? 26 : 16));
+  const scale = useTransform(offset, (o) => (isDesktop ? 0.82 : 0.8) + focusFromOffset(o) * 0.2);
+  const opacity = useTransform(offset, (o) => (Math.abs(o) > 2.6 ? 0 : 0.55 + focusFromOffset(o) * 0.45));
+  const zIndex = useTransform(offset, (o) => Math.round((3 - Math.abs(o)) * 10));
+  const [visible, setVisible] = useState(true);
+  useMotionValueEvent(offset, 'change', (o) => {
+    const v = Math.abs(o) <= 2.6;
+    setVisible((cur) => (cur === v ? cur : v));
+  });
+  return (
+    <motion.button
+      data-project-card
+      type="button"
+      onClick={() => onOpen(index)}
+      aria-label={`Open ${project.client} — ${project.title}`}
+      aria-hidden={!visible}
+      tabIndex={visible ? 0 : -1}
+      style={reduced ? { x: '-50%', zIndex: count - index } : {
+        x, y, rotate, scale, opacity, zIndex,
+        transformOrigin: '50% 115%',
+        pointerEvents: visible ? 'auto' : 'none',
+        borderRadius: 'var(--tc-radius)',
+      }}
+      className="absolute top-0 left-1/2 h-[min(300px,38dvh)] w-[min(56vw,214px)] shrink-0 cursor-pointer overflow-hidden border-2 border-[var(--tc-border)] bg-[#18191D] text-left shadow-[0_24px_48px_rgba(0,0,0,0.3)] will-change-transform [backface-visibility:hidden] [-webkit-user-drag:none] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--tc-accent)] sm:h-[min(340px,44dvh)] sm:w-[240px] lg:h-[min(344px,46dvh)] lg:w-[252px]"
+    >
+      <ProjectCardArtwork project={project as never} />
+      <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-[5] bg-gradient-to-t from-black/80 via-black/10 to-white/14" />
+      <span aria-hidden="true" className="pointer-events-none absolute -top-1 right-1 z-[6] font-['Michroma',sans-serif] text-[52px] leading-none font-bold text-white/16 select-none sm:text-[68px]">{project.index}</span>
+      <span aria-hidden="true" className="pointer-events-none absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 font-mono text-[9px] font-semibold tracking-[0.08em] text-white uppercase">
+        <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: project.artwork.accent }} />
+        {project.category}
+      </span>
+      <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 z-10 rounded-2xl border border-white/14 bg-black/55 px-3 py-2.5 text-white">
+        <span className="block truncate text-[13px] leading-tight font-bold sm:text-[15px]">{project.title}</span>
+        <span className="mt-0.5 flex items-center justify-between gap-1.5">
+          <span className="truncate font-mono text-[9px] tracking-[0.06em] text-white/75 uppercase sm:text-[10px]">{project.client}</span>
+          <span className="shrink-0 rounded-full px-1.5 py-px font-mono text-[8.5px] font-bold text-[#101114]" style={{ backgroundColor: project.artwork.accent }}>{project.headlineMetric}</span>
+        </span>
+      </div>
+    </motion.button>
+  );
+}
+
 export function ProjectsFanSection({
   onOpenAllProjects,
 }: {
@@ -66,9 +117,9 @@ export function ProjectsFanSection({
   // overlapping. Vertical scroll rotates the fan: next card swings
   // up to centre upright+bigger, previous swings down-left.
   // Click/tap any visible card opens the sheet.
-  const [progress, setProgress] = useState(0);
-  const targetRef = useRef(0);
-  const rafRef = useRef(0);
+  const [activeRailIndex, setActiveRailIndex] = useState(0);
+  const target = useMotionValue(0);
+  const progress = useSpring(target, SCROLL_SPRING);
   const [isDesktop, setIsDesktop] = useState(false);
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1024px)');
@@ -81,23 +132,13 @@ export function ProjectsFanSection({
   useEffect(() => {
     if (prefersReducedMotion || count < 2) return;
     let raf = 0;
-    const tick = () => {
-      rafRef.current = 0;
-      setProgress((cur) => {
-        const diff = targetRef.current - cur;
-        if (Math.abs(diff) < 0.0004) return targetRef.current;
-        rafRef.current = requestAnimationFrame(tick);
-        return cur + diff * 0.13; // sensitive damped glide — finger-following, no jump
-      });
-    };
     const update = () => {
       raf = 0;
       const outer = sectionRef.current;
       if (!outer) return;
       const rect = outer.getBoundingClientRect();
       const scrollable = Math.max(1, outer.offsetHeight - window.innerHeight);
-      targetRef.current = Math.min(1, Math.max(0, -rect.top / scrollable));
-      if (!rafRef.current) rafRef.current = requestAnimationFrame(tick);
+      target.set(Math.min(1, Math.max(0, -rect.top / scrollable)));
     };
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
     update();
@@ -107,9 +148,13 @@ export function ProjectsFanSection({
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
       if (raf) cancelAnimationFrame(raf);
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [prefersReducedMotion, count]);
+  }, [prefersReducedMotion, count, target]);
+
+  useMotionValueEvent(progress, 'change', (v) => {
+    const idx = Math.min(count - 1, Math.max(0, Math.round(v * Math.max(0, count - 1))));
+    setActiveRailIndex((cur) => (cur === idx ? cur : idx));
+  });
 
   // Project Detail Sheet state
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -204,7 +249,6 @@ export function ProjectsFanSection({
   }, [sheetOpen, activeProjectIndex]);
 
 
-  const activeRailIndex = Math.min(count - 1, Math.max(0, Math.round(progress * (count - 1))));
   const displayProject = TECTONIC_PROJECTS[activeRailIndex];
   const sheetProject = TECTONIC_PROJECTS[activeProjectIndex];
 
@@ -250,7 +294,7 @@ export function ProjectsFanSection({
               transition={
                 prefersReducedMotion
                   ? { duration: 0.16 }
-                  : { type: 'spring', stiffness: 300, damping: 34, mass: 0.9 }
+                  : PANEL_SPRING
               }
               style={{
                 background: `radial-gradient(120% 60% at 50% 0%, ${sheetProject.artwork.accent}33 0%, transparent 55%), linear-gradient(180deg, #17181d 0%, #101114 100%)`,
@@ -413,7 +457,7 @@ export function ProjectsFanSection({
   // card click so the sheet doesn't open after rotating.
   const onFanPointerDown = (e: React.PointerEvent) => {
     if (prefersReducedMotion || count < 2) return;
-    fanDragRef.current = { id: e.pointerId, startX: e.clientX, startProgress: targetRef.current, moved: false };
+    fanDragRef.current = { id: e.pointerId, startX: e.clientX, startProgress: target.get(), moved: false };
   };
   const onFanPointerMove = (e: React.PointerEvent) => {
     const drag = fanDragRef.current;
@@ -425,21 +469,9 @@ export function ProjectsFanSection({
     if (!outer) return;
     const perCard = isDesktop ? 190 : 150; // px of drag per card step
     const next = Math.min(1, Math.max(0, drag.startProgress - dx / (perCard * (count - 1))));
-    targetRef.current = next;
+    target.set(next);
     const scrollable = Math.max(1, outer.offsetHeight - window.innerHeight);
     window.scrollTo(0, outer.offsetTop + next * scrollable);
-    if (!rafRef.current) {
-      const tick = () => {
-        rafRef.current = 0;
-        setProgress((cur) => {
-          const diff = targetRef.current - cur;
-          if (Math.abs(diff) < 0.0004) return targetRef.current;
-          rafRef.current = requestAnimationFrame(tick);
-          return cur + diff * 0.22; // tighter follow while dragging
-        });
-      };
-      rafRef.current = requestAnimationFrame(tick);
-    }
   };
   const onFanPointerEnd = (e: React.PointerEvent) => {
     const drag = fanDragRef.current;
@@ -465,66 +497,9 @@ export function ProjectsFanSection({
     </div>
   );
 
-  const renderCard = (project: (typeof TECTONIC_PROJECTS)[number], i: number) => {
-    // Fan geometry: continuous offset from centre slot.
-    const offset = i - progress * (count - 1);
-    const abs = Math.abs(offset);
-    const dist = Math.min(1, abs);
-    const eased = dist * dist * (3 - 2 * dist);
-    const focus = prefersReducedMotion ? 1 : 1 - eased;
-    const isCentre = i === activeRailIndex;
-    // Fan: rotate around bottom pivot, arc drop, overlap spacing.
-    const rotate = offset * (isDesktop ? 6.5 : 9);
-    const tx = offset * (isDesktop ? 64 : 36);
-    const ty = abs * abs * (isDesktop ? 26 : 16);
-    const scale = isDesktop ? 0.82 + focus * 0.2 : 0.8 + focus * 0.2;
-    const visible = abs <= 2.6;
-    return (
-      <button
-        key={project.id}
-        data-project-card
-        data-focus={focus.toFixed(3)}
-        type="button"
-        onClick={() => openProjectSheet(i)}
-        aria-label={`Open ${project.client} — ${project.title}`}
-        aria-hidden={!visible}
-        tabIndex={visible ? 0 : -1}
-        style={{
-          transform: prefersReducedMotion
-            ? undefined
-            : `translate(-50%, 0) translateX(${tx}%) translateY(${ty}px) rotate(${rotate}deg) scale(${scale})`,
-          transformOrigin: '50% 115%',
-          opacity: prefersReducedMotion ? 1 : visible ? 0.55 + focus * 0.45 : 0,
-          pointerEvents: visible ? 'auto' : 'none',
-          filter: prefersReducedMotion ? undefined : `saturate(${0.75 + focus * 0.35}) brightness(${0.82 + focus * 0.18})`,
-          boxShadow: `0 ${14 + focus * 30}px ${34 + focus * 50}px rgba(0,0,0,${0.18 + focus * 0.24})`,
-          zIndex: Math.round((3 - abs) * 10),
-          borderRadius: 'var(--tc-radius)',
-          borderColor: isCentre ? project.artwork.accent : undefined,
-        }}
-        className="absolute top-0 left-1/2 h-[min(300px,38dvh)] [-webkit-user-drag:none] w-[min(56vw,214px)] shrink-0 cursor-pointer overflow-hidden border-2 border-[var(--tc-border)] bg-[#18191D] text-left will-change-transform focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--tc-accent)] sm:h-[min(340px,44dvh)] sm:w-[240px] lg:h-[min(344px,46dvh)] lg:w-[252px]"
-      >
-        <ProjectCardArtwork project={project} />
-        <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-[5] bg-gradient-to-t from-black/80 via-black/10 to-white/14" />
-        <span aria-hidden="true" className="pointer-events-none absolute -top-1 right-1 z-[6] font-['Michroma',sans-serif] text-[52px] leading-none font-bold text-white/16 select-none sm:text-[68px]">
-          {project.index}
-        </span>
-        <span aria-hidden="true" className="pointer-events-none absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 font-mono text-[9px] font-semibold tracking-[0.08em] text-white uppercase backdrop-blur-md">
-          <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: project.artwork.accent }} />
-          {project.category}
-        </span>
-        <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 z-10 rounded-2xl border border-white/14 bg-black/42 px-3 py-2.5 text-white backdrop-blur-md">
-          <span className="block truncate text-[13px] leading-tight font-bold sm:text-[15px]">{project.title}</span>
-          <span className="mt-0.5 flex items-center justify-between gap-1.5">
-            <span className="truncate font-mono text-[9px] tracking-[0.06em] text-white/75 uppercase sm:text-[10px]">{project.client}</span>
-            <span className="shrink-0 rounded-full px-1.5 py-px font-mono text-[8.5px] font-bold text-[#101114]" style={{ backgroundColor: project.artwork.accent }}>
-              {project.headlineMetric}
-            </span>
-          </span>
-        </div>
-      </button>
-    );
-  };
+  const renderCard = (project: (typeof TECTONIC_PROJECTS)[number], i: number) => (
+    <FanCard key={project.id} project={project} index={i} progress={progress} count={count} isDesktop={isDesktop} reduced={!!prefersReducedMotion} onOpen={openProjectSheet} />
+  );
 
   const readout = (
     <div className="px-4 text-center">
