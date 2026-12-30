@@ -310,7 +310,7 @@ function HomeSections({
                 <ProjectsFanSection key={section.id} onOpenAllProjects={onNavigatePortfolio} />
               );
             case 'clients':
-              return <ClientsSection key={section.id} onNavigateContact={onNavigateContact} />;
+              return <ClientsSection key={section.id} />;
             case 'it-support':
               return <ItSupportSection key={section.id} />;
             case 'testimonials':

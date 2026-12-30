@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { ArrowUpRight, LifeBuoy } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
 import { buildClientsFromProjects } from '../data/clientsData';
 import { useSiteData } from '../context/SiteDataContext';
@@ -139,11 +138,7 @@ function MarqueeRow({
   );
 }
 
-export function ClientsSection({
-  onNavigateContact,
-}: {
-  onNavigateContact?: () => void;
-}) {
+export function ClientsSection() {
   const { projects, clientProfiles, clientsHidden, itSupportPartners } = useSiteData();
   const prefersReducedMotion = useReducedMotion() ?? false;
   const speedRef = useRef(1);
@@ -257,16 +252,10 @@ export function ClientsSection({
           />
 
           {/* IT-support highlight — lives inside the trusted panel, no extra section */}
-          {(supportPartners.length > 0 || onNavigateContact) && (
-            <div className="mx-auto mt-6 flex max-w-[1200px] flex-col items-center justify-between gap-4 px-4 sm:px-6 lg:flex-row">
-              {supportPartners.length > 0 && (
-                <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-full border border-white/12 bg-white/[0.06] py-2 pr-4 pl-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-md">
-                  <span className="inline-flex items-center gap-2 font-mono text-[10px] font-semibold tracking-[0.14em] text-teal-300 uppercase">
-                    <span className="relative flex h-2 w-2">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-teal-300 opacity-60" />
-                      <span className="relative inline-flex h-2 w-2 rounded-full bg-teal-300" />
-                    </span>
-                    <LifeBuoy className="h-3.5 w-3.5" aria-hidden="true" />
+          {supportPartners.length > 0 && (
+            <div className="mx-auto mt-6 flex max-w-[1200px] items-center justify-center px-4 sm:px-6">
+                <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-full border border-white/12 bg-white/[0.06] py-2 pr-4 pl-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-md">
+                  <span className="font-mono text-[10px] font-semibold tracking-[0.14em] text-white/70 uppercase">
                     Official IT Support
                   </span>
                   <span aria-hidden="true" className="hidden h-4 w-px bg-white/15 sm:block" />
@@ -298,8 +287,8 @@ export function ClientsSection({
                               className="h-6 w-auto max-w-[72px] object-contain mix-blend-screen [filter:grayscale(1)_invert(1)_brightness(1.15)] transition duration-500 group-hover:[filter:none]"
                             />
                           )}
-                          {/* Wide wordmark logos already carry the name */}
-                          {!(partner.logoSrc && partner.logoWidth > partner.logoHeight * 1.6) && (
+                          {/* Logos carry the name; text only as fallback */}
+                          {!partner.logoSrc && (
                             <span className="text-[13px] font-bold tracking-tight whitespace-nowrap text-white/90 transition group-hover:text-white">
                               {partner.shortName || partner.name}
                             </span>
@@ -309,18 +298,6 @@ export function ClientsSection({
                     ))}
                   </span>
                 </div>
-              )}
-
-              {onNavigateContact && (
-                <button
-                  type="button"
-                  onClick={onNavigateContact}
-                  className="inline-flex min-h-[42px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs font-semibold whitespace-nowrap text-black transition duration-300 hover:bg-teal-300 active:scale-[0.97]"
-                >
-                  <span>Become a Client</span>
-                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              )}
             </div>
           )}
         </div>
