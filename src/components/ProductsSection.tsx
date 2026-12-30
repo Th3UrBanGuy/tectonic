@@ -17,7 +17,7 @@ function PhoneMockup({ product, back = false }: { product: SiteProduct; back?: b
     <div aria-hidden="true" className={`relative w-[118px] shrink-0 overflow-hidden rounded-[26px] border-[5px] border-black/85 bg-white shadow-[0_24px_48px_rgba(0,0,0,0.28)] sm:w-[138px] ${back ? 'mt-8 -rotate-6 opacity-95' : 'z-10 rotate-3'}`}>
       <div className="mx-auto mt-1.5 h-3.5 w-14 rounded-full bg-black/85" />
       {product.imageUrl ? (
-        <img src={product.imageUrl} alt="" loading="lazy" className={`mt-1.5 h-[210px] w-full object-cover object-top ${back ? 'opacity-90' : ''}`} />
+        <img src={product.imageUrl} alt="" loading="lazy" className={`mt-1.5 h-[210px] w-full object-contain bg-white ${back ? 'opacity-90' : ''}`} />
       ) : (
       <div className="px-3 pt-2 pb-4">
         <div className="flex items-center gap-1.5">

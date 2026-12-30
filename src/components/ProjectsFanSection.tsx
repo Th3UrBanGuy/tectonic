@@ -24,7 +24,7 @@ import {
 } from '../utils/fanDeck';
 import { ProjectCardArtwork } from './ProjectCardArtwork';
 
-type SheetView = 'mobile' | 'pc' | 'live' | 'preview-normal' | 'preview-admin';
+type SheetView = 'mobile' | 'pc' | 'live';
 
 function padTwo(value: number): string {
   return String(value).padStart(2, '0');
@@ -718,110 +718,98 @@ export function ProjectsFanSection({
                   ))}
                 </div>
 
-                {/* ── Preview Demo: Normal Site / Admin Panel ── */}
-                <div className="mt-3 flex items-center gap-2">
-                  <span className="shrink-0 font-mono text-[10.5px] tracking-[0.14em] text-white/50 uppercase">
-                    Preview Demo
-                  </span>
-                  <span aria-hidden="true" className="h-px flex-1 bg-white/12" />
-                  {([
-                    ['preview-normal', 'Normal Site', Globe],
-                    ['preview-admin', 'Admin Panel', LayoutDashboard],
-                  ] as const).map(([v, label, Icon]) => (
-                    <button
-                      key={v}
-                      type="button"
-                      aria-pressed={sheetView === v}
-                      onClick={() => setSheetView(v)}
-                      className={`inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[11.5px] font-semibold whitespace-nowrap sm:px-3.5 sm:text-[12px] transition-all active:scale-[0.98] ${
-                        sheetView === v
-                          ? 'border-transparent text-[#101114]'
-                          : 'border-white/18 bg-white/5 text-white/80 hover:bg-white/12 hover:text-white'
-                      }`}
-                      style={sheetView === v ? { backgroundColor: sheetProject.artwork.accent } : undefined}
-                    >
-                      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      {label}
-                    </button>
-                  ))}
-                </div>
               </div>
 
-              {/* ── Frame ── */}
+              {/* ── Frame: mobile = max 2 small phones, pc = 1 shot,
+                  live = only Normal Site / Admin Panel buttons → HTML demo ── */}
               <div className="flex min-h-0 flex-1 items-start justify-center overflow-y-auto overscroll-contain touch-pan-y px-5 pt-5 pb-4 md:px-8">
                 <motion.div
                   key={sheetProject.id + sheetView}
                   initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.985 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
-                  className={`relative overflow-hidden bg-[#18191D] shadow-[0_24px_50px_rgba(0,0,0,0.45)] ${
-                    sheetView === 'mobile'
-                      ? 'h-[430px] w-[215px] shrink-0 rounded-[38px] border-[6px] border-black ring-1 ring-white/20 md:h-[520px] md:w-[260px]'
-                      : 'h-[340px] w-full max-w-[820px] rounded-2xl border border-white/15 md:h-[460px]'
-                  }`}
+                  className="w-full"
                 >
-                  {sheetView === 'pc' && (
-                    <div aria-hidden="true" className="absolute inset-x-0 top-0 z-10 flex h-8 items-center gap-1.5 bg-[#1d1e24] px-3">
-                      <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" />
-                      <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
-                      <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
-                      <span className="ml-2 truncate rounded-md bg-white/8 px-2 py-0.5 font-mono text-[10px] text-white/55">
-                        {sheetProject.title}
-                      </span>
+                  {sheetView === 'live' ? (
+                    <div className="mx-auto flex w-full max-w-[520px] flex-col gap-3 pt-6">
+                      {([
+                        ['Normal Site', Globe, sheetProject.links?.previewNormalUrl],
+                        ['Admin Panel', LayoutDashboard, sheetProject.links?.previewAdminUrl],
+                      ] as const).map(([label, Icon, url]) =>
+                        url ? (
+                          <a
+                            key={label}
+                            href={url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex min-h-[64px] items-center justify-between rounded-2xl bg-white px-5 text-[15px] font-semibold text-[#101114] shadow-lg transition-transform hover:scale-[1.015] active:scale-[0.99]"
+                          >
+                            <span className="flex items-center gap-3">
+                              <Icon className="h-5 w-5" aria-hidden="true" />
+                              {label}
+                            </span>
+                            <Play className="h-4 w-4" aria-hidden="true" />
+                          </a>
+                        ) : (
+                          <div
+                            key={label}
+                            aria-disabled="true"
+                            className="flex min-h-[64px] items-center justify-between rounded-2xl border border-white/15 bg-white/5 px-5 text-[15px] font-semibold text-white/40"
+                          >
+                            <span className="flex items-center gap-3">
+                              <Icon className="h-5 w-5" aria-hidden="true" />
+                              {label}
+                            </span>
+                            <span className="font-mono text-[10px]">demo link admin থেকে যোগ করো</span>
+                          </div>
+                        ),
+                      )}
                     </div>
-                  )}
-                  {(() => {
-                    const frameUrl =
-                      sheetView === 'live'
-                        ? sheetProject.links?.liveUrl
-                        : sheetView === 'preview-normal'
-                          ? sheetProject.links?.previewNormalUrl || sheetProject.links?.liveUrl
-                          : sheetView === 'preview-admin'
-                            ? sheetProject.links?.previewAdminUrl
-                            : undefined;
-                    const shot =
-                      sheetView === 'mobile'
-                        ? sheetProject.screenshots?.mobile
-                        : sheetView === 'pc'
-                          ? sheetProject.screenshots?.pc
-                          : undefined;
-                    if (frameUrl) {
-                      return (
-                        <iframe
-                          title={`${sheetProject.title} ${sheetView}`}
-                          src={frameUrl}
-                          loading="lazy"
-                          sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-                          className="h-full w-full bg-white"
-                        />
-                      );
-                    }
-                    if (shot) {
-                      return (
-                        <img
-                          src={shot}
-                          alt={`${sheetProject.title} ${sheetView} screenshot`}
-                          className={`h-full w-full object-cover object-top ${sheetView === 'pc' ? 'pt-8' : ''}`}
-                        />
-                      );
-                    }
-                    return (
-                      <>
-                        <ProjectCardArtwork project={sheetProject} />
-                        <div className="absolute inset-x-3 bottom-3 rounded-full bg-black/70 px-3 py-1.5 text-center font-mono text-[10px] text-white">
-                          {sheetView === 'preview-admin'
-                            ? 'Admin Panel demo link admin থেকে যোগ করো'
-                            : sheetView === 'preview-normal'
-                              ? 'Normal Site demo link admin থেকে যোগ করো'
-                              : sheetView === 'live'
-                                ? 'Live URL admin থেকে যোগ করো'
-                                : `${sheetView === 'mobile' ? 'Mobile' : 'PC'} screenshot admin থেকে যোগ করো`}
+                  ) : sheetView === 'mobile' ? (
+                    <div className="flex items-start justify-center gap-3 sm:gap-5">
+                      {(sheetProject.screenshots?.mobile?.length
+                        ? sheetProject.screenshots.mobile.slice(0, 2)
+                        : [undefined]
+                      ).map((shot, i) => (
+                        <div
+                          key={i}
+                          className="relative w-[178px] shrink-0 overflow-hidden rounded-[34px] border-[6px] border-black bg-black p-1.5 shadow-[0_24px_50px_rgba(0,0,0,0.45)] ring-1 ring-white/20 md:w-[216px]"
+                        >
+                          {shot ? (
+                            <img src={shot} alt={`${sheetProject.title} mobile screenshot ${i + 1}`} className="block h-auto max-h-[448px] w-full rounded-[24px] object-contain" />
+                          ) : (
+                            <div className="relative h-[380px] md:h-[460px]">
+                              <ProjectCardArtwork project={sheetProject} />
+                              <div className="absolute inset-x-3 bottom-3 rounded-full bg-black/70 px-3 py-1.5 text-center font-mono text-[10px] text-white">
+                                Mobile screenshot admin থেকে যোগ করো
+                              </div>
+                            </div>
+                          )}
+                          <div aria-hidden="true" className="absolute top-1.5 left-1/2 h-4 w-16 -translate-x-1/2 rounded-full bg-black" />
                         </div>
-                      </>
-                    );
-                  })()}
-                  {sheetView === 'mobile' && (
-                    <div aria-hidden="true" className="absolute top-1.5 left-1/2 h-4 w-20 -translate-x-1/2 rounded-full bg-black" />
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="relative mx-auto w-full max-w-[760px] overflow-hidden rounded-2xl border border-white/15 bg-white shadow-[0_24px_50px_rgba(0,0,0,0.45)]">
+                      <div aria-hidden="true" className="absolute inset-x-0 top-0 z-10 flex h-8 items-center gap-1.5 bg-[#1d1e24] px-3">
+                        <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" />
+                        <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
+                        <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
+                        <span className="ml-2 truncate rounded-md bg-white/8 px-2 py-0.5 font-mono text-[10px] text-white/55">
+                          {sheetProject.title}
+                        </span>
+                      </div>
+                      {sheetProject.screenshots?.pc ? (
+                        <img src={sheetProject.screenshots.pc} alt={`${sheetProject.title} PC screenshot`} className="block h-auto max-h-[440px] w-full object-contain pt-8" />
+                      ) : (
+                        <div className="relative h-[300px] md:h-[420px]">
+                          <ProjectCardArtwork project={sheetProject} />
+                          <div className="absolute inset-x-3 bottom-3 mx-auto w-fit rounded-full bg-black/70 px-3 py-1.5 text-center font-mono text-[10px] text-white">
+                            PC screenshot admin থেকে যোগ করো
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </motion.div>
               </div>

@@ -55,7 +55,7 @@ export interface TectonicProject {
   outcomes: ProjectOutcome[];
   artwork: ProjectCardArtwork;
   links?: ProjectLinks;
-  screenshots?: { mobile?: string; pc?: string };
+  screenshots?: { mobile?: string[]; pc?: string };
   customButtons?: CustomButtonSpec[];
 }
 

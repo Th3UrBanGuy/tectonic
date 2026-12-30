@@ -287,6 +287,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
     approach_desc: '',
     image_url: '',
     mobileScreenshot: '',
+    mobileScreenshot2: '',
     pcScreenshot: '',
     liveUrl: '',
     previewNormalUrl: '',
@@ -444,6 +445,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
       approach_desc: p.approach_desc || '',
       image_url: p.image_url || '',
       mobileScreenshot: String(m.mobileScreenshot || ''),
+      mobileScreenshot2: String(m.mobileScreenshot2 || ''),
       pcScreenshot: String(m.pcScreenshot || ''),
       liveUrl: String(m.liveUrl || m.live || ''),
       previewNormalUrl: String(m.previewNormalUrl || ''),
@@ -468,6 +470,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
       approach_desc: '',
       image_url: '',
       mobileScreenshot: '',
+      mobileScreenshot2: '',
       pcScreenshot: '',
       liveUrl: '',
       previewNormalUrl: '',
@@ -2519,21 +2522,28 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                           onNotify={notify}
                         />
                         <ImageUploadField
-                          label="Mobile Screenshot (phone frame)"
+                          label="Mobile Screenshot 1 (max 2)"
                           value={projForm.mobileScreenshot}
                           onChange={(next) => setProjForm((prev) => ({ ...prev, mobileScreenshot: next }))}
                           inputSurface={inputSurface}
                           onNotify={notify}
                         />
                         <ImageUploadField
-                          label="PC Screenshot (browser frame)"
+                          label="Mobile Screenshot 2 (optional)"
+                          value={projForm.mobileScreenshot2}
+                          onChange={(next) => setProjForm((prev) => ({ ...prev, mobileScreenshot2: next }))}
+                          inputSurface={inputSurface}
+                          onNotify={notify}
+                        />
+                        <ImageUploadField
+                          label="PC Screenshot (1 only)"
                           value={projForm.pcScreenshot}
                           onChange={(next) => setProjForm((prev) => ({ ...prev, pcScreenshot: next }))}
                           inputSurface={inputSurface}
                           onNotify={notify}
                         />
                       </div>
-                      <p className="-mt-1 text-[11px] text-slate-400">Upload করলে Urban Cloud hosting-এ উঠে link auto connect হবে, অথবা image URL paste করো। Live URL দিলে project sheet-এ Live Demo চালু হবে।</p>
+                      <p className="-mt-1 text-[11px] text-slate-400">Mobile সর্বোচ্চ ২টা screenshot পাশাপাশি, PC ১টা — ছোট showcase। Upload করলে Urban Cloud hosting-এ উঠে link auto connect হবে।</p>
 
                       <label className="block text-xs font-semibold">
                         Challenge / Overview
@@ -2585,29 +2595,20 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
 
                       <div className="grid gap-3 border-t border-slate-200/70 pt-3 sm:grid-cols-3 dark:border-white/10">
                         <label className="block text-xs font-semibold">
-                          Live URL
-                          <input
-                            value={projForm.liveUrl}
-                            onChange={(e) => setProjForm({ ...projForm, liveUrl: e.target.value })}
-                            placeholder="https://..."
-                            className={`mt-1 w-full rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`}
-                          />
-                        </label>
-                        <label className="block text-xs font-semibold">
-                          Preview Demo — Normal Site URL
+                          Live Demo — Normal Site (HTML demo URL)
                           <input
                             value={projForm.previewNormalUrl}
                             onChange={(e) => setProjForm({ ...projForm, previewNormalUrl: e.target.value })}
-                            placeholder="https://... (demo clone)"
+                            placeholder="https://.../demo.html"
                             className={`mt-1 w-full rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`}
                           />
                         </label>
                         <label className="block text-xs font-semibold">
-                          Preview Demo — Admin Panel URL
+                          Live Demo — Admin Panel (HTML demo URL)
                           <input
                             value={projForm.previewAdminUrl}
                             onChange={(e) => setProjForm({ ...projForm, previewAdminUrl: e.target.value })}
-                            placeholder="https://... (admin demo)"
+                            placeholder="https://.../admin-demo.html"
                             className={`mt-1 w-full rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`}
                           />
                         </label>
