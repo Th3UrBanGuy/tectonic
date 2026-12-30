@@ -365,6 +365,7 @@ export function mapProductRow(row: Record<string, unknown>): SiteProduct {
     accessModel: String(row.access_model || 'Subscription'),
     status: String(row.status || 'Live'),
     liveUrl: row.live_url ? String(row.live_url) : '',
+    imageUrl: row.image_url ? String(row.image_url) : '',
     pricingLabel: String(row.pricing_label || ''),
     highlights: rawHighlights.map(String).filter(Boolean),
     accentColor: /^#[0-9a-fA-F]{3,8}$/.test(String(row.accent_color || '')) ? String(row.accent_color) : '#0F766E',
@@ -373,8 +374,17 @@ export function mapProductRow(row: Record<string, unknown>): SiteProduct {
   };
 }
 
+let productImageColumnReady: Promise<void> | null = null;
+export async function ensureProductImageColumn(): Promise<void> {
+  if (productImageColumnReady) return productImageColumnReady;
+  productImageColumnReady = pool.query(
+    `ALTER TABLE public.products ADD COLUMN IF NOT EXISTS image_url TEXT`,
+  ).then(() => undefined).catch((err) => { productImageColumnReady = null; throw err; });
+  return productImageColumnReady;
+}
+
 export const PRODUCT_SELECT_COLUMNS =
-  'id, slug, name, tagline, description, category, access_model, status, live_url, pricing_label, highlights, accent_color, featured, order_index';
+  'id, slug, name, tagline, description, category, access_model, status, live_url, image_url, pricing_label, highlights, accent_color, featured, order_index';
 
 /** Navbar links come from menus/menu_items (navbar_main); brand and CTA from site_settings.navbar_config. */
 export async function fetchNavbarConfig(): Promise<NavbarConfig | undefined> {
@@ -501,6 +511,7 @@ export async function fetchItSupportPartners(
   activeOnly = true,
 ): Promise<ItSupportPartner[]> {
   await ensureItSupportPartnersTable();
+  await ensureProductImageColumn();
   await ensureTestimonialsTable();
   const res = await pool.query(
     `SELECT slug, name, short_name, location, description, highlights, logo_src, logo_alt,
@@ -670,6 +681,8 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
   await ensureSpotlightTable();
   await ensureSiteContentSeeded();
   await ensureItSupportPartnersTable();
+  await ensureProductImageColumn();
+  await ensureTestimonialsTable();
   const [
     projectsRes,
     wingsRes,
@@ -886,10 +899,16 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
       },
       links: {
         liveUrl,
+        previewNormalUrl: typeof metrics.previewNormalUrl === 'string' && metrics.previewNormalUrl.trim() ? metrics.previewNormalUrl.trim() : undefined,
+        previewAdminUrl: typeof metrics.previewAdminUrl === 'string' && metrics.previewAdminUrl.trim() ? metrics.previewAdminUrl.trim() : undefined,
         docsUrl,
         repoUrl,
         architectureFileUrl,
         architectureFileName,
+      },
+      screenshots: {
+        mobile: [metrics.mobileScreenshot, metrics.mobileScreenshot2].filter((v): v is string => typeof v === 'string' && !!v.trim()).map((v) => v.trim()).slice(0, 2),
+        pc: typeof metrics.pcScreenshot === 'string' && metrics.pcScreenshot.trim() ? metrics.pcScreenshot.trim() : undefined,
       },
       customButtons: Array.isArray(metrics.customButtons)
         ? (metrics.customButtons as CustomButtonSpec[])

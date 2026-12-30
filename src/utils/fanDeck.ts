@@ -1,5 +1,8 @@
 export const DECK_BATCH_SIZE = 5;
 
+/** Single source for fan spread: geometry AND pointer slot math use this. */
+export const FAN_SPREAD = { mobile: 26, desktop: 62 } as const;
+
 export interface FanCardGeometry {
   angleDeg: number;
   offsetX: number;
@@ -105,7 +108,7 @@ export function computeFanCardGeometry(
   const baseAngle = delta * (isMobile ? 8.4 : 11.5);
   const archDrop = delta * delta * (isMobile ? 3.8 : 5.2);
 
-  let spreadX = delta * (isMobile ? 26 : 62);
+  let spreadX = delta * (isMobile ? FAN_SPREAD.mobile : FAN_SPREAD.desktop);
   let liftY = 0;
   let scale = 1;
   let angleDeg = baseAngle;

@@ -1,6 +1,5 @@
-const CACHE_NAME = 'tectonic-pwa-v1';
+const CACHE_NAME = 'tectonic-pwa-v2';
 const PRECACHE_URLS = [
-  '/',
   '/site.webmanifest',
   '/favicon.svg',
   '/icon-192.png',

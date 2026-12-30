@@ -10,6 +10,7 @@ interface BeforeInstallPromptEvent extends Event {
 export function PwaInstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [dismissed, setDismissed] = useState(false);
+  const [engaged, setEngaged] = useState(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -24,9 +25,28 @@ export function PwaInstallPrompt() {
       setDeferredPrompt(null);
     };
 
+    // Intelligent timing: never on arrival. Show only after real exploration —
+    // scrolled deep (>=60%), or 45s active with some scroll, or a return visit.
+    try {
+      const until = Number(localStorage.getItem('tc-install-dismissed-until') || 0);
+      if (until > Date.now()) return;
+      const visits = Number(localStorage.getItem('tc-visits') || 0) + 1;
+      localStorage.setItem('tc-visits', String(visits));
+      if (visits >= 2) setTimeout(() => setEngaged(true), 20000);
+    } catch {}
+    const started = Date.now();
+    const onScroll = () => {
+      const h = document.documentElement;
+      const depth = (h.scrollTop + innerHeight) / Math.max(1, h.scrollHeight);
+      if (depth >= 0.6 || (Date.now() - started > 45000 && depth >= 0.3)) setEngaged(true);
+    };
+    const timer = setInterval(onScroll, 5000);
+    addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
     window.addEventListener('appinstalled', onAppInstalled);
     return () => {
+      clearInterval(timer);
+      removeEventListener('scroll', onScroll);
       window.removeEventListener('beforeinstallprompt', onBeforeInstall);
       window.removeEventListener('appinstalled', onAppInstalled);
     };
@@ -43,7 +63,7 @@ export function PwaInstallPrompt() {
 
   return (
     <AnimatePresence>
-      {deferredPrompt && !dismissed && (
+      {deferredPrompt && engaged && !dismissed && (
         <motion.div
           initial={{ opacity: 0, y: 12, scale: 0.96 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -66,7 +86,7 @@ export function PwaInstallPrompt() {
           </button>
           <button
             type="button"
-            onClick={() => setDismissed(true)}
+            onClick={() => { setDismissed(true); try { localStorage.setItem('tc-install-dismissed-until', String(Date.now() + 14*864e5)); } catch {} }}
             aria-label="Dismiss install prompt"
             className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-[var(--tc-muted)] hover:text-[var(--tc-ink)]"
           >

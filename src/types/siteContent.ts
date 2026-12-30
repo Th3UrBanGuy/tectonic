@@ -9,6 +9,7 @@ export interface SiteProduct {
   accessModel: string;
   status: string;
   liveUrl: string;
+  imageUrl: string;
   pricingLabel: string;
   highlights: string[];
   accentColor: string;
@@ -83,10 +84,10 @@ export type HomeSectionId =
   | 'products'
   | 'projects'
   | 'clients'
-  | 'it-support'
   | 'testimonials'
   | 'wings'
-  | 'spotlight';
+  | 'spotlight'
+  | 'contact-cta';
 
 export interface HomeSectionSetting {
   id: HomeSectionId;

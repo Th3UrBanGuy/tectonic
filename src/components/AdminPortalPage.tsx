@@ -286,7 +286,12 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
     impact_desc: '',
     approach_desc: '',
     image_url: '',
+    mobileScreenshot: '',
+    mobileScreenshot2: '',
+    pcScreenshot: '',
     liveUrl: '',
+    previewNormalUrl: '',
+    previewAdminUrl: '',
     docsUrl: '',
     repoUrl: '',
     architectureFileUrl: '',
@@ -439,7 +444,12 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
       impact_desc: p.impact_desc || '',
       approach_desc: p.approach_desc || '',
       image_url: p.image_url || '',
+      mobileScreenshot: String(m.mobileScreenshot || ''),
+      mobileScreenshot2: String(m.mobileScreenshot2 || ''),
+      pcScreenshot: String(m.pcScreenshot || ''),
       liveUrl: String(m.liveUrl || m.live || ''),
+      previewNormalUrl: String(m.previewNormalUrl || ''),
+      previewAdminUrl: String(m.previewAdminUrl || ''),
       docsUrl: String(m.docsUrl || m.docs || ''),
       repoUrl: String(m.repoUrl || m.githubUrl || ''),
       architectureFileUrl: String(m.architectureFileUrl || ''),
@@ -459,7 +469,12 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
       impact_desc: '',
       approach_desc: '',
       image_url: '',
+      mobileScreenshot: '',
+      mobileScreenshot2: '',
+      pcScreenshot: '',
       liveUrl: '',
+      previewNormalUrl: '',
+      previewAdminUrl: '',
       docsUrl: '',
       repoUrl: '',
       architectureFileUrl: '',
@@ -2506,7 +2521,29 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                           inputSurface={inputSurface}
                           onNotify={notify}
                         />
+                        <ImageUploadField
+                          label="Mobile Screenshot 1 (max 2)"
+                          value={projForm.mobileScreenshot}
+                          onChange={(next) => setProjForm((prev) => ({ ...prev, mobileScreenshot: next }))}
+                          inputSurface={inputSurface}
+                          onNotify={notify}
+                        />
+                        <ImageUploadField
+                          label="Mobile Screenshot 2 (optional)"
+                          value={projForm.mobileScreenshot2}
+                          onChange={(next) => setProjForm((prev) => ({ ...prev, mobileScreenshot2: next }))}
+                          inputSurface={inputSurface}
+                          onNotify={notify}
+                        />
+                        <ImageUploadField
+                          label="PC Screenshot (1 only)"
+                          value={projForm.pcScreenshot}
+                          onChange={(next) => setProjForm((prev) => ({ ...prev, pcScreenshot: next }))}
+                          inputSurface={inputSurface}
+                          onNotify={notify}
+                        />
                       </div>
+                      <p className="-mt-1 text-[11px] text-slate-400">Mobile সর্বোচ্চ ২টা screenshot পাশাপাশি, PC ১টা — ছোট showcase। Upload করলে Urban Cloud hosting-এ উঠে link auto connect হবে।</p>
 
                       <label className="block text-xs font-semibold">
                         Challenge / Overview
@@ -2558,11 +2595,20 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
 
                       <div className="grid gap-3 border-t border-slate-200/70 pt-3 sm:grid-cols-3 dark:border-white/10">
                         <label className="block text-xs font-semibold">
-                          Live URL
+                          Live Demo — Normal Site (HTML demo URL)
                           <input
-                            value={projForm.liveUrl}
-                            onChange={(e) => setProjForm({ ...projForm, liveUrl: e.target.value })}
-                            placeholder="https://..."
+                            value={projForm.previewNormalUrl}
+                            onChange={(e) => setProjForm({ ...projForm, previewNormalUrl: e.target.value })}
+                            placeholder="https://.../demo.html"
+                            className={`mt-1 w-full rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`}
+                          />
+                        </label>
+                        <label className="block text-xs font-semibold">
+                          Live Demo — Admin Panel (HTML demo URL)
+                          <input
+                            value={projForm.previewAdminUrl}
+                            onChange={(e) => setProjForm({ ...projForm, previewAdminUrl: e.target.value })}
+                            placeholder="https://.../admin-demo.html"
                             className={`mt-1 w-full rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`}
                           />
                         </label>
@@ -3848,6 +3894,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                                 accessModel: 'Subscription',
                                 status: 'Live',
                                 liveUrl: '',
+                                imageUrl: '',
                                 pricingLabel: '',
                                 highlights: [],
                                 accentColor: '#0F766E',
@@ -3993,6 +4040,13 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                                   className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm ${inputSurface}`}
                                 />
                               </label>
+                              <ImageUploadField
+                                label="Product image / screenshot (shows in phone mockup)"
+                                value={product.imageUrl || ''}
+                                onChange={(v) => patch({ imageUrl: v })}
+                                inputSurface={inputSurface}
+                                onNotify={notify}
+                              />
                               <label className="block text-xs font-semibold">
                                 Pricing label
                                 <input
@@ -4388,7 +4442,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                           IT Support Partners
                         </h2>
                         <p className={`mt-1 text-xs ${portalDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                          Database-driven cards in the “Trusted for IT SUPPORT” section.
+                          Official IT Support partners shown inside the Trusted by Clients marquee.
                           Add a partner here and it appears on the site — no code change.
                         </p>
                       </div>

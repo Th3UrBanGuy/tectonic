@@ -1,6 +1,9 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <script>/* Adaptive quality: weak phone = lite mode (no blur/shadow cost) */
+(function(){try{var n=navigator,c=n.connection||{};var weak=(n.hardwareConcurrency&&n.hardwareConcurrency<=4)||(n.deviceMemory&&n.deviceMemory<=4)||c.saveData||/2g/.test(c.effectiveType||'');if(weak)document.documentElement.classList.add('tc-lite')}catch(e){}})();
+</script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>TECTONIC — Software, AI, Robotics &amp; IoT Engineering</title>
@@ -90,7 +93,7 @@
     </script>
   </head>
   <body class="bg-[var(--tc-bg,#F3F1EC)] text-[var(--tc-ink,#111111)] antialiased selection:bg-[var(--tc-accent,#F0287A)] selection:text-white">
-    <div id="root"></div>
+    <div id="root"><div aria-hidden="true" style="min-height:100vh;background:var(--tc-bg,#F3F1EC)"></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

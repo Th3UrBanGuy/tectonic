@@ -3,10 +3,11 @@ import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useSiteData } from '../context/SiteDataContext';
 import type { SiteNavLink } from '../types/siteContent';
+import { TectonicLogoMark } from './TectonicLogoMark';
 
 type NavAnchor = '#top' | '#projects' | '#clients' | '#wings' | '#products';
 type SubPage = 'company' | 'contact' | 'internship' | 'login' | 'spotlight' | 'portfolio';
-type ActivePage = 'home' | SubPage | 'notfound';
+type ActivePage = 'home' | SubPage | 'client' | 'notfound';
 
 type ResolvedTarget =
   | { kind: 'home'; anchor: NavAnchor }
@@ -82,6 +83,7 @@ export function NotchNavbar({
     const handle = () => {
       if (mq.matches) setOpen(false);
     };
+    handle();
     mq.addEventListener('change', handle);
     return () => mq.removeEventListener('change', handle);
   }, []);
@@ -177,8 +179,7 @@ export function NotchNavbar({
               onNavigateHome('#top');
             }}
           >
-            <img src="/favicon.svg" alt="" width="30" height="30" draggable="false" />
-            <span>{brandName}</span>
+            <TectonicLogoMark inverted height={28} />
           </a>
 
           <nav className="notch-primary" aria-label="Main navigation">

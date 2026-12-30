@@ -166,7 +166,13 @@ export async function ensureInternTables(): Promise<void> {
         );
         `,
       )
-      .then(() => undefined);
+      .then(() => undefined)
+      .catch((err) => {
+        // Never cache a failed migration (e.g. DB not ready at startup) —
+        // the next request must retry instead of 500ing forever.
+        tablesReadyPromise = null;
+        throw err;
+      });
   }
   return tablesReadyPromise;
 }

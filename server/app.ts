@@ -170,7 +170,7 @@ if (!process.env.VERCEL && process.env.NODE_ENV === 'production') {
     // Known SPA routes get 200; anything else still serves the app shell
     // (which renders the not-found view) but with a real 404 status.
     const knownRoute =
-      /^\/(projects|clients|wings|products|company|contact)?\/?$|^\/(admin|login|intern|internship|spotlight|portfolio)(\/.*)?$/;
+      /^\/(projects|clients|wings|products|company|contact)?\/?$|^\/(admin|login|intern|internship|spotlight|portfolio|clients)(\/.*)?$/;
     app.get('/{*splat}', (req, res) => {
       if (!knownRoute.test(req.path.toLowerCase())) res.status(404);
       res.sendFile(path.join(distDir, 'index.html'));

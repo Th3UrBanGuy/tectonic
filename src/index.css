@@ -683,3 +683,51 @@ body {
     animation: none;
   }
 }
+
+/* ── Premium skeleton loading + staggered reveal ── */
+.tc-skel{position:relative;overflow:hidden;background:color-mix(in srgb,var(--tc-ink,#111) 9%,transparent);border-radius:12px}
+.tc-skel::after{content:'';position:absolute;inset:0;transform:translateY(-100%);background:linear-gradient(180deg,transparent,rgba(255,255,255,.55),transparent);animation:tcShimmer 1.4s ease-in-out infinite}
+@keyframes tcShimmer{100%{transform:translateY(100%)}}
+.tc-skel-dark{background:rgba(255,255,255,.14)}
+.tc-skel-dark::after{background:linear-gradient(180deg,transparent,rgba(255,255,255,.28),transparent)}
+@keyframes tcReveal{from{opacity:0;transform:translateY(-18px)}to{opacity:1;transform:none}}
+.tc-reveal>*{animation:tcReveal .8s cubic-bezier(.22,1,.36,1) backwards}
+.tc-reveal>*:nth-child(2){animation-delay:.08s}.tc-reveal>*:nth-child(3){animation-delay:.16s}
+.tc-reveal>*:nth-child(4){animation-delay:.24s}.tc-reveal>*:nth-child(5){animation-delay:.32s}
+.tc-reveal>*:nth-child(6){animation-delay:.4s}.tc-reveal>*:nth-child(n+7){animation-delay:.48s}
+@media (prefers-reduced-motion:reduce){.tc-skel::after,.tc-reveal>*{animation:none}}
+
+
+/* Anchor targets clear the fixed notch navbar when scrolled to */
+#top,#projects,#clients,#wings,#products,#spotlight{scroll-margin-top:64px}
+
+/* ── Native premium polish (owner 2026-12-31) ── */
+:root{--tc-ease:cubic-bezier(.22,1,.36,1);--tc-spring:cubic-bezier(.34,1.4,.4,1)}
+html{scroll-behavior:smooth;-webkit-tap-highlight-color:transparent}
+body{text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;overscroll-behavior-y:none}
+button,a,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:active,[role="button"]:active{transform:scale(.97)}
+button,[role="button"],a{transition:transform .18s var(--tc-ease),opacity .18s var(--tc-ease),background-color .25s var(--tc-ease),color .25s var(--tc-ease),border-color .25s var(--tc-ease),box-shadow .3s var(--tc-ease)}
+@media(hover:hover){button:hover,[role="button"]:hover{will-change:transform}}
+:focus-visible{outline:2px solid #35c4b5;outline-offset:3px;border-radius:8px}
+::selection{background:rgba(53,196,181,.35)}
+img{user-select:none;-webkit-user-drag:none}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* ── Adaptive lite (weak phone / no GPU): transform+opacity only ──
+   Blur, backdrop-filter and big shadows are the #1 phone-hang cost.
+   Lite keeps every animation, drops only the expensive paint. */
+html.tc-lite *,html.tc-lite *::before,html.tc-lite *::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html.tc-lite [class*="blur-"]{filter:none!important}
+html.tc-lite [class*="shadow-"]{box-shadow:0 6px 18px rgba(0,0,0,.18)!important}
+html.tc-lite .tc-float{animation:none!important}
+html.tc-lite button,html.tc-lite a{transition:transform .16s var(--tc-ease),opacity .16s var(--tc-ease)}
+@media (hover:none){button:hover,[role="button"]:hover{will-change:auto}}
+
+/* Small black & white stylish touches only (owner 2026-12-31):
+   proper colours stay everywhere; just selection + scrollbar go mono. */
+::selection{background:#0a0a0a;color:#fff}
+html{scrollbar-color:#0a0a0a transparent}
+::-webkit-scrollbar{width:10px}
+::-webkit-scrollbar-thumb{background:#0a0a0a;border-radius:999px;border:2px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-track{background:transparent}

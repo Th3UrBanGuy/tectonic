@@ -209,10 +209,10 @@ export function TechStackSpiral({
               href="#projects"
               aria-label={`${tech.name} — ${tech.role}`}
               onPointerEnter={(e) => {
-                if (e.pointerType !== 'touch') showTip(slotIndex, tech);
+                showTip(slotIndex, tech);
               }}
               onPointerLeave={(e) => {
-                if (e.pointerType !== 'touch') hideTip();
+                if (e.pointerType === 'mouse') hideTip();
               }}
               onFocus={() => showTip(slotIndex, tech)}
               onBlur={hideTip}
