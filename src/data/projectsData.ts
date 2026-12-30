@@ -30,6 +30,8 @@ export interface ProjectOutcome {
 
 export interface ProjectLinks {
   liveUrl?: string;
+  previewNormalUrl?: string;
+  previewAdminUrl?: string;
   docsUrl?: string;
   repoUrl?: string;
   architectureFileUrl?: string;

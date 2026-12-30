@@ -1,12 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowUpRight,
-  Check,
   ChevronLeft,
   ChevronRight,
-  Copy,
-  FileText,
-  Github,
+  Globe,
+  LayoutDashboard,
   Monitor,
   Play,
   RefreshCw,
@@ -26,9 +23,8 @@ import {
   stepDeckIndex,
 } from '../utils/fanDeck';
 import { ProjectCardArtwork } from './ProjectCardArtwork';
-import { CustomButtonsBar } from './CustomButtonsBar';
 
-type SheetView = 'mobile' | 'pc' | 'live';
+type SheetView = 'mobile' | 'pc' | 'live' | 'preview-normal' | 'preview-admin';
 
 function padTwo(value: number): string {
   return String(value).padStart(2, '0');
@@ -43,11 +39,13 @@ export function ProjectsFanSection({
   const sectionRef = useRef<HTMLElement | null>(null);
   const swipeOriginRef = useRef<{ x: number; y: number; at: number } | null>(null);
   const sheetSwipeRef = useRef<{ x: number; y: number } | null>(null);
-  const lastPointerTypeRef = useRef<string>('mouse');
-  // Touch pick bookkeeping: a tap that picks a card must not also open it,
-  // and a finger drag across cards must not fire the release click.
-  const touchPickRef = useRef<{ slot: number; at: number; seq: number } | null>(null);
-  const tapSeqRef = useRef(0);
+  // Tap vs drag bookkeeping. A tap/click on a card OPENS it (one tap,
+  // phone and PC alike); only a real drag across the deck or a page
+  // scroll suppresses the release click. Distance-based, never
+  // slot-change-based: mobile card centres sit 26px apart, so natural
+  // finger drift during a tap crossed a slot boundary and the old
+  // slot-change guard silently ate the click (card enlarged, never opened).
+  const pointerDownRef = useRef<{ x: number; y: number; at: number } | null>(null);
   const dragMovedRef = useRef(false);
   const prefersReducedMotion = useReducedMotion();
 
@@ -66,9 +64,6 @@ export function ProjectsFanSection({
   const [sheetOpen, setSheetOpen] = useState(false);
   const [activeProjectIndex, setActiveProjectIndex] = useState(0);
   const [sheetView, setSheetView] = useState<SheetView>('mobile');
-  const [focusedStack, setFocusedStack] = useState<string | null>(null);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [toastText, setToastText] = useState<string | null>(null);
 
   useEffect(() => {
     // 640 = Tailwind sm: breakpoint where card size changes; geometry,
@@ -148,11 +143,19 @@ export function ProjectsFanSection({
     setBatchIndex(targetBatch);
   };
 
+  // Sheet opens on pointerup; the click that follows lands on the
+  // freshly-mounted backdrop and would instantly close it (phone tap
+  // bug). Backdrop clicks within 450ms of opening are that echo.
+  const sheetOpenedAtRef = useRef(0);
   const openProjectSheet = (globalIndex: number) => {
+    sheetOpenedAtRef.current = Date.now();
     setActiveProjectIndex(globalIndex);
     setSheetView('mobile');
-    setFocusedStack(null);
     setSheetOpen(true);
+  };
+  const handleBackdropClick = () => {
+    if (Date.now() - sheetOpenedAtRef.current < 450) return;
+    closeProjectSheet();
   };
 
   const closeProjectSheet = () => {
@@ -166,7 +169,6 @@ export function ProjectsFanSection({
 
   const stepActiveProject = (delta: 1 | -1) => {
     setActiveProjectIndex((prev) => stepDeckIndex(prev, TECTONIC_PROJECTS.length, delta));
-    setFocusedStack(null);
   };
 
   useEffect(() => {
@@ -177,11 +179,11 @@ export function ProjectsFanSection({
       const idx = TECTONIC_PROJECTS.findIndex((p) => p.id === targetId);
       if (idx === -1) return;
       const targetBatch = getBatchForProjectIndex(idx, DECK_BATCH_SIZE);
+      sheetOpenedAtRef.current = Date.now();
       setBatchIndex(targetBatch);
       setActiveProjectIndex(idx);
       setSheetView('mobile');
-      setFocusedStack(null);
-      setSheetOpen(true);
+        setSheetOpen(true);
     };
 
     window.addEventListener('tectonic:inspect-project', handleInspectProject);
@@ -207,27 +209,6 @@ export function ProjectsFanSection({
     return () => window.removeEventListener('keydown', handleKey);
   }, [sheetOpen, activeProjectIndex, batchIndex]);
 
-  const triggerToast = (msg: string) => {
-    setToastText(msg);
-    window.setTimeout(() => {
-      setToastText((curr) => (curr === msg ? null : curr));
-    }, 2000);
-  };
-
-  const handleCopySpec = async () => {
-    const p = TECTONIC_PROJECTS[activeProjectIndex];
-    const specLine = `${p.client} — ${p.title} (${p.headlineMetric}) · Stack: ${p.techStack.join(', ')}`;
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(specLine);
-      }
-    } catch {
-      // Clipboard may be restricted in non-HTTPS contexts
-    }
-    setCopiedId(p.id);
-    window.setTimeout(() => setCopiedId((curr) => (curr === p.id ? null : curr)), 1800);
-    triggerToast(`${p.client} spec copied`);
-  };
 
   const defaultSlot = Math.min(2, Math.max(0, currentBatch.items.length - 1));
   const previewEntry =
@@ -251,15 +232,8 @@ export function ProjectsFanSection({
     });
     return best;
   };
-  const pickSlot = (slot: number, pointerType: string) => {
-    if (pointerType === 'touch') {
-      setHoveredSlot((prev) => {
-        if (prev !== slot) touchPickRef.current = { slot, at: Date.now(), seq: tapSeqRef.current };
-        return slot;
-      });
-    } else {
-      setHoveredSlot((prev) => (prev === slot ? prev : slot));
-    }
+  const pickSlot = (slot: number) => {
+    setHoveredSlot((prev) => (prev === slot ? prev : slot));
   };
 
   return (
@@ -292,14 +266,13 @@ export function ProjectsFanSection({
               if (e.target === e.currentTarget) setHoveredSlot(null);
             }}
             onPointerDown={(e) => {
-              lastPointerTypeRef.current = e.pointerType || 'mouse';
               dragMovedRef.current = false;
-              tapSeqRef.current += 1;
+              pointerDownRef.current = { x: e.clientX, y: e.clientY, at: Date.now() };
               // Capture: finger sliding off the card/deck keeps tracking.
               // Without this, phone drags died at card edges and the
               // browser scroll takeover (pointercancel) froze the pick.
               e.currentTarget.setPointerCapture?.(e.pointerId);
-              pickSlot(slotFromClientX(e.clientX, e.currentTarget), e.pointerType);
+              pickSlot(slotFromClientX(e.clientX, e.currentTarget));
             }}
             onPointerMove={(e) => {
               // Same tracking for every pointer. Mouse: hover (buttons 0).
@@ -308,19 +281,39 @@ export function ProjectsFanSection({
               const rect = e.currentTarget.getBoundingClientRect();
               const relY = e.clientY - rect.top;
               if (relY < -40 || relY > rect.height + 40) return;
-              const slot = slotFromClientX(e.clientX, e.currentTarget);
-              if (e.pointerType === 'touch' && hoveredSlot !== null && slot !== hoveredSlot) {
+              const down = pointerDownRef.current;
+              if (down && e.buttons > 0 && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 32) {
+                // Real drag (across cards or scrolling): release must not open.
                 dragMovedRef.current = true;
               }
-              pickSlot(slot, e.pointerType);
+              pickSlot(slotFromClientX(e.clientX, e.currentTarget));
             }}
             onPointerUp={(e) => {
               e.currentTarget.releasePointerCapture?.(e.pointerId);
+              // Open on pointerup at deck level, NOT button onClick:
+              // setPointerCapture on the deck retargets the click to the
+              // deck container, so on PC the card button never received
+              // it (card enlarged on hover, click did nothing). Same
+              // path for mouse/touch/pen: a tap (<=32px travel) on a
+              // card opens it; a drag/scroll release does not.
+              const down = pointerDownRef.current;
+              pointerDownRef.current = null;
+              const travelled = down ? Math.hypot(e.clientX - down.x, e.clientY - down.y) : Infinity;
+              const wasDrag = dragMovedRef.current;
+              dragMovedRef.current = false;
+              if (!down || wasDrag || travelled > 32) return;
+              const hit = document
+                .elementFromPoint(e.clientX, e.clientY)
+                ?.closest<HTMLElement>('[data-fan-slot]');
+              if (!hit) return;
+              const entry = currentBatch.items[Number(hit.dataset.fanSlot || -1)];
+              if (entry) openProjectSheet(entry.globalIndex);
             }}
             onPointerCancel={() => {
               // Browser took the gesture for page scroll: end cleanly
               // instead of leaving a stuck pick state.
               dragMovedRef.current = false;
+              pointerDownRef.current = null;
             }}
             onPointerLeave={(e) => {
               if (e.pointerType === 'mouse') setHoveredSlot(null);
@@ -445,26 +438,12 @@ export function ProjectsFanSection({
                             delay: staggerActive ? slotIndex * 0.05 : 0,
                           }
                     }
-                    onClick={() => {
-                      const isTouchInteraction = lastPointerTypeRef.current === 'touch';
-                      if (isTouchInteraction || isMobile) {
-                        // This tap just picked the card (or dragged across
-                        // cards): lift only, don't open. Next tap opens.
-                        const pick = touchPickRef.current;
-                        if (dragMovedRef.current) {
-                          dragMovedRef.current = false;
-                          return;
-                        }
-                        if (pick && pick.slot === slotIndex && pick.seq === tapSeqRef.current && Date.now() - pick.at < 700) {
-                          touchPickRef.current = null;
-                          return;
-                        }
-                        if (hoveredSlot !== slotIndex) {
-                          setHoveredSlot(slotIndex);
-                          return;
-                        }
-                      }
-                      openProjectSheet(globalIndex);
+                    onClick={(e) => {
+                      // Pointer taps/clicks open via deck onPointerUp
+                      // (capture retargets click away from this button
+                      // on PC). Only keyboard activation (detail 0)
+                      // lands here.
+                      if (e.detail === 0) openProjectSheet(globalIndex);
                     }}
                     onFocus={() => setHoveredSlot(slotIndex)}
                     onBlur={() => setHoveredSlot(null)}
@@ -488,31 +467,43 @@ export function ProjectsFanSection({
                   >
                     <ProjectCardArtwork project={project} />
 
-                    {/* Crisp Pick / Peek Pill Indicator */}
+                    {/* Premium card dressing: sheen, ghost index, glass label */}
+                    <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-[5] bg-gradient-to-t from-black/78 via-black/8 to-white/14" />
                     <span
                       aria-hidden="true"
-                      className={`pointer-events-none absolute top-2 left-2 z-10 inline-flex items-center gap-1 rounded-full bg-[#111111]/85 px-2 py-0.5 font-mono text-[8.5px] font-semibold text-white backdrop-blur-xs transition-opacity duration-150 sm:top-2.5 sm:left-2.5 sm:text-[9px] ${
-                        isCardHovered ? 'opacity-100' : 'opacity-0'
+                      className="pointer-events-none absolute -top-1 right-1 z-[6] font-['Michroma',sans-serif] text-[44px] leading-none font-bold text-white/16 select-none sm:text-[64px]"
+                    >
+                      {project.index}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-0 left-1/2 z-[6] h-[3px] w-10 -translate-x-1/2 rounded-b-full transition-all duration-300"
+                      style={{ backgroundColor: project.artwork.accent, opacity: isCardHovered ? 1 : 0.55, width: isCardHovered ? 56 : 40 }}
+                    />
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 font-mono text-[8.5px] font-semibold tracking-[0.08em] text-white uppercase backdrop-blur-md transition-opacity duration-150 sm:text-[9px] ${
+                        isCardHovered ? 'opacity-100' : 'opacity-80'
                       }`}
                     >
-                      <span
-                        className="h-1.5 w-1.5 rounded-full"
-                        style={{ backgroundColor: 'var(--tc-accent)' }}
-                      />
-                      {isMobile ? 'Tap to open' : project.category}
+                      <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: project.artwork.accent }} />
+                      {isCardHovered ? 'Tap to open' : project.category}
                     </span>
 
-                    <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 z-10 flex items-end justify-between gap-1.5 text-white sm:inset-x-3 sm:bottom-3">
-                      <div className="min-w-0">
-                        <span className="block truncate font-mono text-[9px] font-semibold tracking-[0.06em] text-white/95 uppercase sm:text-[10px]">
+                    <div className="pointer-events-none absolute inset-x-2 bottom-2 z-10 rounded-2xl border border-white/14 bg-black/42 px-2.5 py-2 text-white backdrop-blur-md sm:inset-x-2.5 sm:bottom-2.5 sm:px-3">
+                      <span className="block truncate text-[11px] leading-tight font-bold tracking-[0.01em] sm:text-[13px]">
+                        {project.title}
+                      </span>
+                      <span className="mt-0.5 flex items-center justify-between gap-1.5">
+                        <span className="truncate font-mono text-[8.5px] tracking-[0.06em] text-white/75 uppercase sm:text-[9.5px]">
                           {project.client}
                         </span>
-                        <span className="hidden truncate text-[10px] text-white/75 sm:block">
+                        <span
+                          className="shrink-0 rounded-full px-1.5 py-px font-mono text-[8px] font-bold text-[#101114] sm:text-[8.5px]"
+                          style={{ backgroundColor: project.artwork.accent }}
+                        >
                           {project.headlineMetric}
                         </span>
-                      </div>
-                      <span className="shrink-0 font-mono text-[9px] text-white/80 tabular-nums">
-                        {project.index}
                       </span>
                     </div>
                   </motion.button>
@@ -584,8 +575,8 @@ export function ProjectsFanSection({
               <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--tc-muted)]">
                 {isMobile
                   ? hoveredSlot !== null
-                    ? 'Picked! Tap card again or the button below to see screenshots and live demo.'
-                    : 'Tap any card to pick & peek, swipe left or right to spiral load the next 5 projects.'
+                    ? 'Tap the card to open screenshots and live demo, or drag across cards to peek.'
+                    : 'Tap any card to open it, drag across cards to peek, swipe to spiral load the next 5 projects.'
                   : `${TECTONIC_PROJECTS.length} production systems shown 5 at a time. Hover cards to pick, spiral to load the next set, or click to inspect.`}
               </p>
               <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
@@ -612,7 +603,8 @@ export function ProjectsFanSection({
             </div>
           </div>
         </div>
-      {/* Responsive Project Detail Sheet: Mobile Bottom-Sheet Drawer + Desktop Editorial Showcase */}
+      {/* Project sheet: data on top, view buttons below, frame last.
+          No long text, no Copy Spec (owner redesign 2026-12-31). */}
       <AnimatePresence>
         {sheetOpen && (
           <motion.div
@@ -621,8 +613,8 @@ export function ProjectsFanSection({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            onClick={closeProjectSheet}
-            className="fixed inset-0 z-[90] flex items-end justify-center overflow-hidden bg-black/45 backdrop-blur-[2px] touch-none"
+            onClick={handleBackdropClick}
+            className="fixed inset-0 z-[90] flex items-end justify-center overflow-hidden bg-black/55 backdrop-blur-[3px] touch-none md:items-center md:p-6"
           >
             <motion.aside
               role="dialog"
@@ -652,340 +644,223 @@ export function ProjectsFanSection({
                   ? { duration: 0.16 }
                   : { type: 'spring', stiffness: 300, damping: 34, mass: 0.9 }
               }
-              style={{ backgroundColor: sheetProject.sheetBg }}
-              className="relative flex h-[min(92svh,100%)] max-h-full w-full max-w-[1200px] flex-col overflow-hidden rounded-t-3xl text-[#111111] shadow-2xl transition-[background-color] duration-300"
+              style={{
+                background: `radial-gradient(120% 60% at 50% 0%, ${sheetProject.artwork.accent}33 0%, transparent 55%), linear-gradient(180deg, #17181d 0%, #101114 100%)`,
+              }}
+              className="relative flex h-[min(94svh,100%)] max-h-full w-full max-w-[980px] flex-col overflow-hidden rounded-t-[28px] text-white shadow-2xl md:h-[min(92svh,880px)] md:rounded-[28px]"
             >
-              {/* Mobile Top App Bar (52px compact height — stays within 15% mobile sticky cap with bottom bar) */}
-              <div className="flex h-[52px] shrink-0 items-center justify-between border-b border-black/10 px-4 md:hidden">
-                <div className="min-w-0">
-                  <div className="mx-auto mb-1 hidden h-1 w-9 rounded-full bg-black/20" />
-                  <div className="flex items-center gap-2 font-mono text-[11px] font-semibold text-[#111111] tabular-nums">
-                    <span>
-                      {sheetProject.index} / {padTwo(TECTONIC_PROJECTS.length)}
-                    </span>
-                    <span aria-hidden="true" className="text-black/35">
-                      ·
-                    </span>
-                    <span className="truncate font-sans text-xs font-semibold text-[#111111]">
-                      {sheetProject.client}
-                    </span>
-                  </div>
-                </div>
+              <div aria-hidden="true" className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-white/25 md:hidden" />
 
+              {/* ── Top: data only ── */}
+              <div className="relative shrink-0 px-5 pt-4 md:px-8 md:pt-7">
                 <button
                   type="button"
                   onClick={closeProjectSheet}
                   aria-label="Close project detail sheet"
-                  className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#111111] text-white active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+                  className="absolute top-4 right-5 inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-white text-[#111111] transition-transform hover:scale-105 active:scale-95 md:top-6 md:right-8"
                 >
                   <X className="h-4 w-4" />
                 </button>
-              </div>
-
-              {/* Desktop Top-Right Close Button */}
-              <button
-                type="button"
-                onClick={closeProjectSheet}
-                aria-label="Close project detail sheet"
-                className="absolute top-6 right-6 z-20 hidden h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[#111111] text-white transition-transform hover:scale-105 md:inline-flex focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-
-              {/* Main Scrollable Sheet Content */}
-              <div className="flex-1 overflow-y-auto overscroll-contain touch-pan-y px-4 pt-3 pb-6 md:grid md:grid-cols-12 md:items-center md:gap-10 md:px-[6vw] md:pt-16 md:pb-24">
-                {/* Device frame: Mobile | PC screenshots, or Live Demo */}
-                <div className="md:col-span-6 md:flex md:justify-end">
-                  <div className="w-full md:w-[min(44vw,520px)]">
-                    <div role="tablist" aria-label="Project preview view" className="mb-3 grid grid-cols-3 gap-1 rounded-full border border-black/10 bg-white/75 p-1">
-                      {([['mobile','Mobile',Smartphone],['pc','PC',Monitor],['live','Live Demo',Play]] as const).map(([v,label,Icon])=>(
-                        <button key={v} type="button" role="tab" aria-selected={sheetView===v} onClick={()=>setSheetView(v)}
-                          className={`inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-full px-2 text-xs font-semibold transition-colors ${sheetView===v?'bg-[#111111] text-white shadow-sm':'text-[#333333] hover:bg-white'}`}>
-                          <Icon className="h-3.5 w-3.5" aria-hidden="true"/>{label}
-                        </button>))}
-                    </div>
-                    <motion.div key={sheetProject.id+sheetView} initial={prefersReducedMotion?{opacity:0}:{opacity:0,y:12,scale:0.98}} animate={{opacity:1,y:0,scale:1}} transition={{duration:0.24,ease:[0.16,1,0.3,1]}}
-                      className={`relative mx-auto overflow-hidden bg-[#18191D] shadow-[0_20px_44px_rgba(0,0,0,0.22)] ${sheetView==='mobile'?'h-[420px] w-[210px] rounded-[36px] border-[6px] border-[#111111] md:h-[520px] md:w-[260px]':'h-[300px] w-full rounded-2xl border border-black/15 md:h-[420px]'}`}>
-                      {sheetView==='live' && sheetProject.links?.liveUrl ? (
-                        <iframe title={`${sheetProject.title} live demo`} src={sheetProject.links.liveUrl} loading="lazy" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" className="h-full w-full bg-white"/>
-                      ) : (sheetView==='mobile'&&sheetProject.screenshots?.mobile)||(sheetView==='pc'&&sheetProject.screenshots?.pc) ? (
-                        <img src={sheetView==='mobile'?sheetProject.screenshots!.mobile:sheetProject.screenshots!.pc} alt={`${sheetProject.title} ${sheetView} screenshot`} className="h-full w-full object-cover object-top"/>
-                      ) : (
-                        <><ProjectCardArtwork project={sheetProject}/><div className="absolute inset-x-3 bottom-3 rounded-full bg-black/70 px-3 py-1.5 text-center font-mono text-[10px] text-white">{sheetView==='live'?'Live URL admin থেকে দিলে demo এখানে চলবে':`${sheetView==='mobile'?'Mobile':'PC'} screenshot admin থেকে যোগ করো`}</div></>
-                      )}
-                      {sheetView==='mobile' && <div aria-hidden="true" className="absolute top-1.5 left-1/2 h-4 w-20 -translate-x-1/2 rounded-full bg-[#111111]"/>}
-                    </motion.div>
-                    {sheetView==='live' && sheetProject.links?.liveUrl && (
-                      <a href={sheetProject.links.liveUrl} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#111111] px-4 py-1.5 font-mono text-[11px] font-semibold text-white">Open full site <ArrowUpRight className="h-3.5 w-3.5"/></a>
-                    )}
-                  </div>
+                <div className="font-mono text-[11px] tracking-[0.14em] text-white/55 uppercase tabular-nums">
+                  {sheetProject.index} / {padTwo(TECTONIC_PROJECTS.length)} · {sheetProject.category}
                 </div>
-
-                {/* Specification Details Column */}
-                <div className="mt-4 md:col-span-6 md:mt-0 md:max-w-[440px]">
-                  <div className="hidden font-mono text-[11px] text-[#444444] tabular-nums md:block">
-                    {sheetProject.index} / {padTwo(TECTONIC_PROJECTS.length)} ·{' '}
-                    {sheetProject.category} · {sheetProject.duration}
-                  </div>
-
-                  <h3
-                    id="project-sheet-title"
-                    className="font-['Michroma',sans-serif] text-[20px] leading-[1.12] font-normal tracking-[0.02em] text-[#111111] uppercase [text-wrap:balance] sm:text-[24px] md:mt-2 md:text-[clamp(24px,2.5vw,34px)] [-webkit-text-stroke:0.55px_currentColor] [paint-order:stroke_fill]"
+                <h3
+                  id="project-sheet-title"
+                  className="mt-1.5 pr-14 font-['Michroma',sans-serif] text-[22px] leading-[1.12] font-normal tracking-[0.02em] uppercase [text-wrap:balance] md:text-[34px]"
+                >
+                  {sheetProject.title}
+                </h3>
+                <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-white/70">
+                  <span className="font-semibold text-white">{sheetProject.client}</span>
+                  <span aria-hidden="true" className="text-white/30">·</span>
+                  <span>{sheetProject.year}</span>
+                  <span aria-hidden="true" className="text-white/30">·</span>
+                  <span>{sheetProject.duration}</span>
+                  <span
+                    className="rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#101114]"
+                    style={{ backgroundColor: sheetProject.artwork.accent }}
                   >
-                    {sheetProject.title}
-                  </h3>
-
-                  <div className="mt-2 flex flex-wrap items-baseline gap-2 text-sm font-semibold text-[#111111] md:mt-3 md:text-base">
-                    <span className="font-mono text-[#C81B64] tabular-nums">
-                      {sheetProject.headlineMetric}
+                    {sheetProject.headlineMetric}
+                  </span>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {sheetProject.techStack.map((tech) => (
+                    <span key={tech} className="rounded-full border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[10.5px] text-white/75">
+                      {tech}
                     </span>
-                    <span aria-hidden="true" className="text-black/30">
-                      ·
-                    </span>
-                    <span className="text-xs font-medium text-[#444444]">
-                      {sheetProject.client} ({sheetProject.year})
-                    </span>
-                  </div>
-
-                  <div className="mt-4 font-mono text-[11px] font-semibold tracking-[0.08em] text-[#444444] uppercase">Overview</div>
-                  <p className="mt-2 text-[14px] leading-relaxed text-[#222222] md:text-[14.5px]">{sheetProject.summary}</p>
-
-                  {/* Interactive Stack Breakdown */}
-                  <div className="mt-4">
-                    <div className="flex items-center justify-between text-[11px] text-[#333333]">
-                      <span className="font-mono font-semibold">Core Stack</span>
-                      <span className="truncate font-mono text-[10px] text-[#555555]">
-                        {focusedStack ? `Selected: ${focusedStack}` : 'Tap to highlight'}
-                      </span>
-                    </div>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {sheetProject.techStack.map((tech) => {
-                        const isSelected = focusedStack === tech;
-                        return (
-                          <button
-                            key={tech}
-                            type="button"
-                            onClick={() => setFocusedStack(isSelected ? null : tech)}
-                            className={`min-h-[38px] cursor-pointer rounded-lg border px-3 py-1 font-mono text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${
-                              isSelected
-                                ? 'border-[#111111] bg-[#111111] text-white'
-                                : 'border-black/15 bg-white/80 text-[#111111] hover:bg-white'
-                            }`}
-                          >
-                            {tech}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Mobile Inline Batch Rail (shows active 5-card batch without overflowing 390px) */}
-                  <div className="mt-5 border-t border-black/10 pt-3.5 md:hidden">
-                    <div className="flex items-center justify-between font-mono text-[10px] text-[#444444] tabular-nums">
-                      <span>
-                        Batch {padTwo(sheetBatch.batchIndex + 1)} / {padTwo(sheetBatch.totalBatches)} (
-                        {padTwo(sheetBatch.startIndex + 1)}–{padTwo(sheetBatch.endIndex + 1)})
-                      </span>
-                      <span>Swipe left / right</span>
-                    </div>
-                    <div className="mt-2 grid grid-cols-5 gap-2">
-                      {sheetBatch.items.map(({ item, globalIndex }) => {
-                        const isCurrent = globalIndex === activeProjectIndex;
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => {
-                              setActiveProjectIndex(globalIndex);
-                              setFocusedStack(null);
-                            }}
-                            aria-label={`Switch to ${item.client}`}
-                            className={`relative h-12 cursor-pointer overflow-hidden rounded-xl border-2 transition-transform ${
-                              isCurrent
-                                ? 'scale-[1.03] border-[#111111] opacity-100'
-                                : 'border-transparent opacity-65 hover:opacity-95'
-                            }`}
-                          >
-                            <ProjectCardArtwork project={item} compact />
-                            <span className="pointer-events-none absolute right-1 bottom-0.5 font-mono text-[8px] font-semibold text-white">
-                              {item.index}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Desktop & Mobile Project Links (Live / Docs / Repo / Architecture File) */}
-                  {(sheetProject.links?.liveUrl ||
-                    sheetProject.links?.docsUrl ||
-                    sheetProject.links?.repoUrl ||
-                    sheetProject.links?.architectureFileUrl) && (
-                    <div className="mt-5 flex flex-wrap items-center gap-2">
-                      {sheetProject.links.liveUrl && (
-                        <a
-                          href={sheetProject.links.liveUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#111111] px-4 py-1.5 font-mono text-[11px] font-semibold text-white transition-colors hover:bg-[#F0287A]"
-                        >
-                          <span>Live Preview</span>
-                          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                        </a>
-                      )}
-                      {sheetProject.links.docsUrl && (
-                        <a
-                          href={sheetProject.links.docsUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-black/20 bg-white/80 px-4 py-1.5 font-mono text-[11px] font-semibold text-[#111111] transition-colors hover:bg-white"
-                        >
-                          <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Docs</span>
-                        </a>
-                      )}
-                      {sheetProject.links.repoUrl && (
-                        <a
-                          href={sheetProject.links.repoUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-black/20 bg-white/80 px-4 py-1.5 font-mono text-[11px] font-semibold text-[#111111] transition-colors hover:bg-white"
-                        >
-                          <Github className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>GitHub</span>
-                        </a>
-                      )}
-                      {sheetProject.links.architectureFileUrl && (
-                        <a
-                          href={sheetProject.links.architectureFileUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          download={sheetProject.links.architectureFileName || 'architecture-spec'}
-                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-black/20 bg-white/80 px-4 py-1.5 font-mono text-[11px] font-semibold text-[#111111] transition-colors hover:bg-white"
-                        >
-                          <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>{sheetProject.links.architectureFileName || 'Architecture File'}</span>
-                        </a>
-                      )}
-                    </div>
-                  )}
-
-                  {sheetProject.customButtons && sheetProject.customButtons.length > 0 && (
-                    <div className="mt-3">
-                      <CustomButtonsBar
-                        buttons={sheetProject.customButtons}
-                        onBeforeNavigate={closeProjectSheet}
-                      />
-                    </div>
-                  )}
-
-                  {/* Desktop Inline Actions */}
-                  <div className="mt-4 hidden flex-wrap items-center gap-3 md:flex">
-                    <button
-                      type="button"
-                      onClick={handleCopySpec}
-                      className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full bg-[#111111] px-6 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#F0287A] whitespace-nowrap shrink-0"
-                    >
-                      {copiedId === sheetProject.id ? (
-                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                      ) : (
-                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                      )}
-                      <span>
-                        {copiedId === sheetProject.id ? 'Spec Copied' : 'Copy Project Spec'}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={closeProjectSheet}
-                      className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border border-black/20 bg-white/85 px-5 py-2.5 text-xs font-semibold text-[#111111] transition-colors hover:bg-white whitespace-nowrap shrink-0"
-                    >
-                      Back to Projects
-                    </button>
-                  </div>
+                  ))}
                 </div>
               </div>
 
-              {/* Mobile Ergonomic Bottom Thumb Bar (62px — combined sticky = 114px <= 15% of 844px) */}
-              <div className="flex h-[62px] shrink-0 items-center gap-2.5 border-t border-black/10 bg-white/75 px-4 backdrop-blur-md md:hidden">
+              {/* ── View buttons: Mobile primary, PC, Live Demo ── */}
+              <div className="shrink-0 px-5 pt-5 md:px-8">
+                <div role="tablist" aria-label="Project view" className="grid grid-cols-3 gap-1 rounded-full border border-white/12 bg-white/6 p-1">
+                  {([
+                    ['mobile', 'Mobile View', Smartphone],
+                    ['pc', 'PC View', Monitor],
+                    ['live', 'Live Demo', Play],
+                  ] as const).map(([v, label, Icon]) => (
+                    <button
+                      key={v}
+                      type="button"
+                      role="tab"
+                      aria-selected={sheetView === v}
+                      onClick={() => setSheetView(v)}
+                      className={`inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-full px-1.5 text-[11.5px] font-semibold whitespace-nowrap sm:gap-1.5 sm:px-2 sm:text-[12.5px] transition-all active:scale-[0.98] ${
+                        sheetView === v
+                          ? 'bg-white text-[#101114] shadow-md'
+                          : 'text-white/70 hover:bg-white/10 hover:text-white'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{label}</span>
+                    </button>
+                  ))}
+                </div>
+
+                {/* ── Preview Demo: Normal Site / Admin Panel ── */}
+                <div className="mt-3 flex items-center gap-2">
+                  <span className="shrink-0 font-mono text-[10.5px] tracking-[0.14em] text-white/50 uppercase">
+                    Preview Demo
+                  </span>
+                  <span aria-hidden="true" className="h-px flex-1 bg-white/12" />
+                  {([
+                    ['preview-normal', 'Normal Site', Globe],
+                    ['preview-admin', 'Admin Panel', LayoutDashboard],
+                  ] as const).map(([v, label, Icon]) => (
+                    <button
+                      key={v}
+                      type="button"
+                      aria-pressed={sheetView === v}
+                      onClick={() => setSheetView(v)}
+                      className={`inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[11.5px] font-semibold whitespace-nowrap sm:px-3.5 sm:text-[12px] transition-all active:scale-[0.98] ${
+                        sheetView === v
+                          ? 'border-transparent text-[#101114]'
+                          : 'border-white/18 bg-white/5 text-white/80 hover:bg-white/12 hover:text-white'
+                      }`}
+                      style={sheetView === v ? { backgroundColor: sheetProject.artwork.accent } : undefined}
+                    >
+                      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* ── Frame ── */}
+              <div className="flex min-h-0 flex-1 items-start justify-center overflow-y-auto overscroll-contain touch-pan-y px-5 pt-5 pb-4 md:px-8">
+                <motion.div
+                  key={sheetProject.id + sheetView}
+                  initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.985 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
+                  className={`relative overflow-hidden bg-[#18191D] shadow-[0_24px_50px_rgba(0,0,0,0.45)] ${
+                    sheetView === 'mobile'
+                      ? 'h-[430px] w-[215px] shrink-0 rounded-[38px] border-[6px] border-black ring-1 ring-white/20 md:h-[520px] md:w-[260px]'
+                      : 'h-[340px] w-full max-w-[820px] rounded-2xl border border-white/15 md:h-[460px]'
+                  }`}
+                >
+                  {sheetView === 'pc' && (
+                    <div aria-hidden="true" className="absolute inset-x-0 top-0 z-10 flex h-8 items-center gap-1.5 bg-[#1d1e24] px-3">
+                      <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" />
+                      <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
+                      <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
+                      <span className="ml-2 truncate rounded-md bg-white/8 px-2 py-0.5 font-mono text-[10px] text-white/55">
+                        {sheetProject.title}
+                      </span>
+                    </div>
+                  )}
+                  {(() => {
+                    const frameUrl =
+                      sheetView === 'live'
+                        ? sheetProject.links?.liveUrl
+                        : sheetView === 'preview-normal'
+                          ? sheetProject.links?.previewNormalUrl || sheetProject.links?.liveUrl
+                          : sheetView === 'preview-admin'
+                            ? sheetProject.links?.previewAdminUrl
+                            : undefined;
+                    const shot =
+                      sheetView === 'mobile'
+                        ? sheetProject.screenshots?.mobile
+                        : sheetView === 'pc'
+                          ? sheetProject.screenshots?.pc
+                          : undefined;
+                    if (frameUrl) {
+                      return (
+                        <iframe
+                          title={`${sheetProject.title} ${sheetView}`}
+                          src={frameUrl}
+                          loading="lazy"
+                          sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                          className="h-full w-full bg-white"
+                        />
+                      );
+                    }
+                    if (shot) {
+                      return (
+                        <img
+                          src={shot}
+                          alt={`${sheetProject.title} ${sheetView} screenshot`}
+                          className={`h-full w-full object-cover object-top ${sheetView === 'pc' ? 'pt-8' : ''}`}
+                        />
+                      );
+                    }
+                    return (
+                      <>
+                        <ProjectCardArtwork project={sheetProject} />
+                        <div className="absolute inset-x-3 bottom-3 rounded-full bg-black/70 px-3 py-1.5 text-center font-mono text-[10px] text-white">
+                          {sheetView === 'preview-admin'
+                            ? 'Admin Panel demo link admin থেকে যোগ করো'
+                            : sheetView === 'preview-normal'
+                              ? 'Normal Site demo link admin থেকে যোগ করো'
+                              : sheetView === 'live'
+                                ? 'Live URL admin থেকে যোগ করো'
+                                : `${sheetView === 'mobile' ? 'Mobile' : 'PC'} screenshot admin থেকে যোগ করো`}
+                        </div>
+                      </>
+                    );
+                  })()}
+                  {sheetView === 'mobile' && (
+                    <div aria-hidden="true" className="absolute top-1.5 left-1/2 h-4 w-20 -translate-x-1/2 rounded-full bg-black" />
+                  )}
+                </motion.div>
+              </div>
+
+              {/* ── Footer: prev / batch thumbs / next ── */}
+              <div className="flex shrink-0 items-center justify-center gap-2.5 border-t border-white/10 bg-white/4 px-4 py-3 backdrop-blur-md">
                 <button
                   type="button"
                   onClick={() => stepActiveProject(-1)}
                   aria-label="Previous project"
-                  className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/15 bg-white text-[#111111] active:scale-95"
+                  className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/6 text-white transition-colors hover:bg-white hover:text-[#101114] active:scale-95"
                 >
                   <ChevronLeft className="h-5 w-5" />
                 </button>
-
-                <button
-                  type="button"
-                  onClick={handleCopySpec}
-                  className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#111111] px-4 text-xs font-semibold text-white active:scale-[0.98] whitespace-nowrap"
-                >
-                  {copiedId === sheetProject.id ? (
-                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                  <span>
-                    {copiedId === sheetProject.id ? 'Spec Copied' : 'Copy Project Spec'}
-                  </span>
-                </button>
-
+                <div className="flex items-center gap-2">
+                  {sheetBatch.items.map(({ item, globalIndex }) => {
+                    const isCurrent = globalIndex === activeProjectIndex;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setActiveProjectIndex(globalIndex)}
+                        aria-label={`Switch to ${item.client}`}
+                        className={`h-11 w-9 cursor-pointer overflow-hidden rounded-lg border-2 transition-all ${
+                          isCurrent ? 'scale-105 border-white opacity-100' : 'border-transparent opacity-55 hover:opacity-95'
+                        }`}
+                      >
+                        <ProjectCardArtwork project={item} compact />
+                      </button>
+                    );
+                  })}
+                </div>
                 <button
                   type="button"
                   onClick={() => stepActiveProject(1)}
                   aria-label="Next project"
-                  className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/15 bg-white text-[#111111] active:scale-95"
+                  className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/6 text-white transition-colors hover:bg-white hover:text-[#101114] active:scale-95"
                 >
                   <ChevronRight className="h-5 w-5" />
-                </button>
-              </div>
-
-              {/* Desktop Bottom Centered 5-Card Batch Thumbnail Dock */}
-              <div className="absolute bottom-5 left-1/2 z-20 hidden -translate-x-1/2 items-center gap-2.5 rounded-full bg-white/80 px-3.5 py-2 shadow-lg backdrop-blur-md md:flex">
-                <button
-                  type="button"
-                  onClick={() => stepActiveProject(-1)}
-                  aria-label="Previous project"
-                  className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-black/15 bg-white text-[#111111] transition-colors hover:bg-[#111111] hover:text-white"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-
-                <span className="px-1 font-mono text-[10px] font-semibold text-[#555555] tabular-nums whitespace-nowrap">
-                  B{sheetBatch.batchIndex + 1}/{sheetBatch.totalBatches}
-                </span>
-
-                {sheetBatch.items.map(({ item, globalIndex }) => {
-                  const isCurrent = globalIndex === activeProjectIndex;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setActiveProjectIndex(globalIndex);
-                        setFocusedStack(null);
-                      }}
-                      aria-label={`Switch to ${item.client}`}
-                      className={`h-11 w-9 cursor-pointer overflow-hidden rounded-lg border-2 transition-transform ${
-                        isCurrent
-                          ? 'scale-105 border-[#111111] opacity-100'
-                          : 'border-transparent opacity-60 hover:opacity-95'
-                      }`}
-                    >
-                      <ProjectCardArtwork project={item} compact />
-                    </button>
-                  );
-                })}
-
-                <button
-                  type="button"
-                  onClick={() => stepActiveProject(1)}
-                  aria-label="Next project"
-                  className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-black/15 bg-white text-[#111111] transition-colors hover:bg-[#111111] hover:text-white"
-                >
-                  <ChevronRight className="h-4 w-4" />
                 </button>
               </div>
             </motion.aside>
@@ -994,16 +869,6 @@ export function ProjectsFanSection({
       </AnimatePresence>
       </section>
 
-      {/* Bottom Toast Confirmation */}
-      <div
-        role="status"
-        aria-live="polite"
-        className={`pointer-events-none fixed bottom-20 left-1/2 z-[60] -translate-x-1/2 rounded-full bg-[#111111] px-4 py-2 text-xs font-medium text-white shadow-xl transition-all duration-300 ${
-          toastText ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'
-        }`}
-      >
-        {toastText}
-      </div>
     </>
   );
 }

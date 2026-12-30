@@ -289,6 +289,8 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
     mobileScreenshot: '',
     pcScreenshot: '',
     liveUrl: '',
+    previewNormalUrl: '',
+    previewAdminUrl: '',
     docsUrl: '',
     repoUrl: '',
     architectureFileUrl: '',
@@ -444,6 +446,8 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
       mobileScreenshot: String(m.mobileScreenshot || ''),
       pcScreenshot: String(m.pcScreenshot || ''),
       liveUrl: String(m.liveUrl || m.live || ''),
+      previewNormalUrl: String(m.previewNormalUrl || ''),
+      previewAdminUrl: String(m.previewAdminUrl || ''),
       docsUrl: String(m.docsUrl || m.docs || ''),
       repoUrl: String(m.repoUrl || m.githubUrl || ''),
       architectureFileUrl: String(m.architectureFileUrl || ''),
@@ -466,6 +470,8 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
       mobileScreenshot: '',
       pcScreenshot: '',
       liveUrl: '',
+      previewNormalUrl: '',
+      previewAdminUrl: '',
       docsUrl: '',
       repoUrl: '',
       architectureFileUrl: '',
@@ -2584,6 +2590,24 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                             value={projForm.liveUrl}
                             onChange={(e) => setProjForm({ ...projForm, liveUrl: e.target.value })}
                             placeholder="https://..."
+                            className={`mt-1 w-full rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`}
+                          />
+                        </label>
+                        <label className="block text-xs font-semibold">
+                          Preview Demo — Normal Site URL
+                          <input
+                            value={projForm.previewNormalUrl}
+                            onChange={(e) => setProjForm({ ...projForm, previewNormalUrl: e.target.value })}
+                            placeholder="https://... (demo clone)"
+                            className={`mt-1 w-full rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`}
+                          />
+                        </label>
+                        <label className="block text-xs font-semibold">
+                          Preview Demo — Admin Panel URL
+                          <input
+                            value={projForm.previewAdminUrl}
+                            onChange={(e) => setProjForm({ ...projForm, previewAdminUrl: e.target.value })}
+                            placeholder="https://... (admin demo)"
                             className={`mt-1 w-full rounded-xl border px-3 py-2 font-mono text-xs ${inputSurface}`}
                           />
                         </label>

@@ -607,6 +607,8 @@ adminRouter.post('/admin/projects', requireAdminAuth, async (req, res, next) => 
       architectureFileName: sanitizePlainText(b.architectureFileName, 120),
       mobileScreenshot: safeUrl(b.mobileScreenshot, true) || '',
       pcScreenshot: safeUrl(b.pcScreenshot, true) || '',
+      previewNormalUrl: safeUrl(b.previewNormalUrl) || '',
+      previewAdminUrl: safeUrl(b.previewAdminUrl) || '',
       customButtons: sanitizeCustomButtons(b.customButtons),
     };
 
@@ -676,6 +678,8 @@ adminRouter.put('/admin/projects/:id', requireAdminAuth, async (req, res, next) 
       architectureFileName: sanitizePlainText(b.architectureFileName, 120),
       mobileScreenshot: safeUrl(b.mobileScreenshot, true) || '',
       pcScreenshot: safeUrl(b.pcScreenshot, true) || '',
+      previewNormalUrl: safeUrl(b.previewNormalUrl) || '',
+      previewAdminUrl: safeUrl(b.previewAdminUrl) || '',
       customButtons: sanitizeCustomButtons(b.customButtons),
     };
 

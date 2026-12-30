@@ -897,6 +897,8 @@ export async function fetchBootstrapData(): Promise<DbBootstrapPayload> {
       },
       links: {
         liveUrl,
+        previewNormalUrl: typeof metrics.previewNormalUrl === 'string' && metrics.previewNormalUrl.trim() ? metrics.previewNormalUrl.trim() : undefined,
+        previewAdminUrl: typeof metrics.previewAdminUrl === 'string' && metrics.previewAdminUrl.trim() ? metrics.previewAdminUrl.trim() : undefined,
         docsUrl,
         repoUrl,
         architectureFileUrl,
