@@ -466,20 +466,20 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
   };
 
   const fieldCls =
-    'mt-1 w-full rounded-xl border border-[var(--tectonic-border)] bg-[var(--tectonic-bg)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--tectonic-ink)]';
+    'mt-1 w-full rounded-xl border border-[var(--tc-border)] bg-[var(--tc-bg)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--tc-ink)]';
 
   return (
-    <div className="min-h-screen bg-[var(--tectonic-bg)] text-[var(--tectonic-ink)]">
+    <div className="min-h-screen bg-[var(--tc-bg)] text-[var(--tc-ink)]">
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-[var(--tectonic-border)] bg-[var(--tectonic-bg)]/90 backdrop-blur-md print:hidden">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4 sm:px-8">
+      <header className="sticky top-0 z-30 border-b border-[var(--tc-border)] bg-[var(--tc-bg)]/90 backdrop-blur-md print:hidden">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
           <button
             type="button"
             onClick={onNavigateHome}
             className="inline-flex cursor-pointer items-center gap-2 font-mono text-xs font-semibold opacity-75 transition-opacity hover:opacity-100"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Back to Tect0nic</span>
+            <span className="hidden sm:inline">Back to Tect0nic</span>
           </button>
 
           <TectonicBrandLogo variant="header" />
@@ -487,53 +487,75 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
           <button
             type="button"
             onClick={onNavigatePortal}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--tectonic-border)] px-3.5 py-1.5 font-mono text-[11px] font-semibold transition-colors hover:bg-[var(--tectonic-ink)] hover:text-[var(--tectonic-bg)]"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--tc-border)] px-3.5 py-1.5 font-mono text-[11px] font-semibold transition-colors hover:bg-[var(--tc-ink)] hover:text-[var(--tc-bg)]"
           >
-            <span>Intern / Admin Login</span>
+            <span className="whitespace-nowrap"><span className="sm:hidden">Login</span><span className="hidden sm:inline">Intern / Admin Login</span></span>
             <ArrowRight className="h-3 w-3" aria-hidden="true" />
           </button>
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-5 py-10 sm:px-8 sm:py-14">
-        {/* Hero Header + Apply Button (Only when Open) */}
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-[var(--tectonic-border)] pb-6 print:hidden">
-          <div>
-            <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-[var(--tectonic-border)] px-3 py-1 font-mono text-[10.5px] tracking-[0.16em] uppercase opacity-75">
-              <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Tect0nic Engineering Cohort</span>
+      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-10">
+        {/* Hero — black panel, white type, colour accents stay */}
+        <section className="relative mb-8 overflow-hidden rounded-[2rem] bg-[#0a0a0b] px-6 py-9 text-white shadow-2xl sm:px-10 sm:py-12 print:hidden">
+          <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-28 h-72 w-72 rounded-full bg-teal-400/20 opacity-70 blur-3xl" />
+          <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 left-1/3 h-64 w-64 rounded-full bg-sky-500/15 opacity-70 blur-3xl" />
+          <div className="relative">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 font-mono text-[10.5px] font-semibold tracking-[0.16em] uppercase">
+                <GraduationCap className="h-3.5 w-3.5 text-teal-300" aria-hidden="true" />
+                Tect0nic Engineering Cohort
+              </span>
+              <span className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 font-mono text-[10.5px] font-semibold tracking-[0.14em] uppercase ${isOpen ? 'bg-emerald-400/15 text-emerald-300' : 'bg-rose-400/15 text-rose-300'}`}>
+                <span className={`h-1.5 w-1.5 rounded-full ${isOpen ? 'bg-emerald-300' : 'bg-rose-300'}`} />
+                {loadingPublic ? 'Loading' : isOpen ? `${activeCohort} · Applications open` : 'Applications closed'}
+              </span>
             </div>
-            <h1 className="font-display text-3xl font-bold tracking-tight sm:text-5xl">
-              Internship Program
+            <h1 className="mt-6 max-w-3xl text-4xl font-bold leading-[1.02] tracking-tight sm:text-6xl">
+              Build real systems.<br /><span className="text-white/55">Grow with Tect0nic.</span>
             </h1>
-            <p className="mt-2 max-w-xl text-sm opacity-75 sm:text-base">
-              Meet our cohort interns across Tect0nic and our specialized engineering wings.
+            <p className="mt-4 max-w-2xl text-sm leading-relaxed text-white/70 sm:text-base">
+              Meet the interns building across Tect0nic, CODEX and Logic Lab — then apply to join the next cohort.
             </p>
-          </div>
-
-          {!loadingPublic && isOpen && !submitted && (
-            <button
-              type="button"
-              onClick={() => setShowForm((v) => !v)}
-              className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full bg-[var(--tectonic-ink)] px-6 py-2.5 text-sm font-semibold text-[var(--tectonic-bg)] shadow-sm transition-transform hover:-translate-y-0.5"
-            >
-              <UserPlus className="h-4 w-4" aria-hidden="true" />
-              <span>{showForm ? 'View Interns Directory' : 'Apply as an Intern'}</span>
-            </button>
-          )}
-
-          {!loadingPublic && !isOpen && (
-            <div className="inline-flex items-center gap-2 rounded-full border border-rose-500/30 bg-rose-500/10 px-4 py-2 font-mono text-xs font-semibold text-rose-500">
-              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Applications Currently Closed</span>
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              {!loadingPublic && isOpen && !submitted && (
+                <button type="button" onClick={() => setShowForm((v) => !v)} className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full bg-white px-7 py-3 text-sm font-bold text-black transition-transform duration-300 hover:-translate-y-0.5 active:scale-[0.98]">
+                  <UserPlus className="h-4 w-4" aria-hidden="true" />
+                  {showForm ? 'View Interns Directory' : 'Apply as an Intern'}
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+              {!loadingPublic && !isOpen && (
+                <span className="inline-flex items-center gap-2 rounded-full border border-white/20 px-5 py-3 font-mono text-xs font-semibold text-white/80">
+                  <Lock className="h-3.5 w-3.5" aria-hidden="true" /> Applications Currently Closed
+                </span>
+              )}
+              <div className="flex items-center gap-5 font-mono text-[11px] text-white/60">
+                {interns.length > 0 && <span><strong className="text-base text-white">{interns.length}</strong> interns</span>}
+                <span><strong className="text-base text-white">{cohorts.length}</strong> {cohorts.length === 1 ? 'cohort' : 'cohorts'}</span>
+                <span><strong className="text-base text-white">{wingOptions.length}</strong> wings</span>
+              </div>
             </div>
-          )}
-        </div>
+            <div className="mt-9 grid gap-3 border-t border-white/10 pt-6 sm:grid-cols-3">
+              {wingOptions.map((wing) => (
+                <div key={wing} className="rounded-2xl border border-white/10 bg-white/[0.06] p-4 transition-colors duration-300 hover:bg-white/[0.1]">
+                  <div className="font-mono text-[10px] font-bold tracking-[0.16em] text-teal-300 uppercase">{wing === 'Tect0nic' ? 'Mother Company' : 'Engineering Wing'}</div>
+                  <div className="mt-1 text-lg font-bold">{wing}</div>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {(tracksByWing[wing] || FALLBACK_TRACKS[wing] || []).slice(0, 4).map((t) => (
+                      <span key={t} className="rounded-full bg-white/10 px-2.5 py-1 text-[10.5px] font-medium text-white/75">{t}</span>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
 
         {/* 1. Printable Admission Card after Submit */}
         {submitted ? (
-          <section className="rounded-3xl border border-[var(--tectonic-border)] bg-[var(--tectonic-surface)] p-6 shadow-sm sm:p-10">
-            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--tectonic-border)] pb-6">
+          <section className="rounded-[2rem] border border-[var(--tc-border)] bg-[var(--tc-card)] p-6 shadow-xl sm:p-10">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--tc-border)] pb-6">
               <div>
                 <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 font-mono text-[11px] font-semibold text-emerald-600 uppercase">
                   <Check className="h-3.5 w-3.5" aria-hidden="true" />
@@ -550,7 +572,7 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[var(--tectonic-ink)] px-4 py-2 text-xs font-semibold text-[var(--tectonic-bg)] print:hidden"
+                className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[var(--tc-ink)] px-4 py-2 text-xs font-semibold text-[var(--tc-bg)] print:hidden"
               >
                 <Printer className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Print / Save PDF</span>
@@ -558,13 +580,13 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
             </div>
 
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              <div className="rounded-2xl border border-[var(--tectonic-border)] bg-[var(--tectonic-bg)] p-4">
+              <div className="rounded-2xl border border-[var(--tc-border)] bg-[var(--tc-bg)] p-4">
                 <div className="font-mono text-[10px] tracking-[0.14em] uppercase opacity-55">
                   Admission Reference ID
                 </div>
                 <div className="mt-1 font-mono text-xl font-bold">{submitted.reference_code}</div>
               </div>
-              <div className="rounded-2xl border border-[var(--tectonic-border)] bg-[var(--tectonic-bg)] p-4">
+              <div className="rounded-2xl border border-[var(--tc-border)] bg-[var(--tc-bg)] p-4">
                 <div className="font-mono text-[10px] tracking-[0.14em] uppercase opacity-55">
                   Cohort · Wing · Track
                 </div>
@@ -572,14 +594,14 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
                   {submitted.cohort || activeCohort} · {submitted.preferred_wing} · {submitted.track}
                 </div>
               </div>
-              <div className="rounded-2xl border border-[var(--tectonic-border)] bg-[var(--tectonic-bg)] p-4">
+              <div className="rounded-2xl border border-[var(--tc-border)] bg-[var(--tc-bg)] p-4">
                 <div className="font-mono text-[10px] tracking-[0.14em] uppercase opacity-55">
                   Applicant
                 </div>
                 <div className="mt-1 text-sm font-semibold">{submitted.full_name}</div>
                 <div className="font-mono text-xs opacity-70">{submitted.email}</div>
               </div>
-              <div className="rounded-2xl border border-[var(--tectonic-border)] bg-[var(--tectonic-bg)] p-4">
+              <div className="rounded-2xl border border-[var(--tc-border)] bg-[var(--tc-bg)] p-4">
                 <div className="font-mono text-[10px] tracking-[0.14em] uppercase opacity-55">
                   Status
                 </div>
@@ -599,14 +621,14 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
                   setSubmitted(null);
                   setShowForm(false);
                 }}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[var(--tectonic-border)] px-5 py-2.5 text-sm font-semibold"
+                className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[var(--tc-border)] px-5 py-2.5 text-sm font-semibold"
               >
                 <span>Back to Interns Directory</span>
               </button>
               <button
                 type="button"
                 onClick={onNavigatePortal}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[var(--tectonic-ink)] px-5 py-2.5 text-sm font-semibold text-[var(--tectonic-bg)]"
+                className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[var(--tc-ink)] px-5 py-2.5 text-sm font-semibold text-[var(--tc-bg)]"
               >
                 <span>Go to Portal Login</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -617,9 +639,9 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
           /* 2. Full Admission Application Form (only when isOpen && clicked Apply) */
           <form
             onSubmit={handleSubmit}
-            className="space-y-6 rounded-3xl border border-[var(--tectonic-border)] bg-[var(--tectonic-surface)] p-6 shadow-sm sm:p-8"
+            className="space-y-6 rounded-[2rem] border border-[var(--tc-border)] bg-[var(--tc-card)] p-6 shadow-xl sm:p-8"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--tectonic-border)] pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--tc-border)] pb-4">
               <div>
                 <h2 className="font-display text-xl font-bold">Internship Admission Form</h2>
                 <p className="text-xs opacity-70">
@@ -734,7 +756,7 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
             </div>
 
             {/* Section 2: Parents & Guardian Information */}
-            <div className="space-y-3 border-t border-[var(--tectonic-border)] pt-5">
+            <div className="space-y-3 border-t border-[var(--tc-border)] pt-5">
               <div className="font-mono text-[11px] font-bold tracking-[0.14em] uppercase opacity-70">
                 02 · Parents / Guardian Information
               </div>
@@ -823,7 +845,7 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
             </div>
 
             {/* Section 3: Wing, Track, Academic & Files */}
-            <div className="space-y-3 border-t border-[var(--tectonic-border)] pt-5">
+            <div className="space-y-3 border-t border-[var(--tc-border)] pt-5">
               <div className="font-mono text-[11px] font-bold tracking-[0.14em] uppercase opacity-70">
                 03 · Wing, Engineering Track &amp; Portfolio
               </div>
@@ -910,7 +932,7 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
                 <div className="mb-1 text-xs font-semibold">
                   Your Photo (JPG, PNG or WebP — optional)
                 </div>
-                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-[var(--tectonic-border)] bg-[var(--tectonic-bg)] px-4 py-3 text-xs transition-colors hover:border-[var(--tectonic-ink)]">
+                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-[var(--tc-border)] bg-[var(--tc-bg)] px-4 py-3 text-xs transition-colors hover:border-[var(--tc-ink)]">
                   <span className="flex items-center gap-3">
                     {form.photoUrl ? (
                       <>
@@ -953,7 +975,7 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
                 <div className="mb-1 text-xs font-semibold">
                   Attach CV / Resume / Project File (PDF, DOCX, PNG — up to 15 MB)
                 </div>
-                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-[var(--tectonic-border)] bg-[var(--tectonic-bg)] px-4 py-3 text-xs transition-colors hover:border-[var(--tectonic-ink)]">
+                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-[var(--tc-border)] bg-[var(--tc-bg)] px-4 py-3 text-xs transition-colors hover:border-[var(--tc-ink)]">
                   <span className="flex items-center gap-2">
                     {form.attachmentName ? (
                       <>
@@ -990,7 +1012,7 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
             </div>
 
             {/* Section 4: Interest & Motivation */}
-            <div className="space-y-3 border-t border-[var(--tectonic-border)] pt-5">
+            <div className="space-y-3 border-t border-[var(--tc-border)] pt-5">
               <div className="font-mono text-[11px] font-bold tracking-[0.14em] uppercase opacity-70">
                 04 · Interest &amp; Skills
               </div>
@@ -1022,7 +1044,7 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--tectonic-ink)] px-6 py-3 text-sm font-semibold text-[var(--tectonic-bg)] disabled:opacity-60 sm:w-auto"
+              className="inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--tc-ink)] px-6 py-3 text-sm font-semibold text-[var(--tc-bg)] disabled:opacity-60 sm:w-auto"
             >
               <Send className="h-4 w-4" aria-hidden="true" />
               <span>{submitting ? 'Submitting...' : 'Submit Admission Form'}</span>
@@ -1049,7 +1071,7 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
                   setCopiedSlug(true);
                   window.setTimeout(() => setCopiedSlug(false), 2000);
                 }}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--tectonic-border)] bg-[var(--tectonic-surface)] px-3.5 py-1.5 font-mono text-[11px] font-semibold transition-colors hover:border-[var(--tectonic-ink)]"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--tc-border)] bg-[var(--tc-card)] px-3.5 py-1.5 font-mono text-[11px] font-semibold transition-colors hover:border-[var(--tc-ink)]"
               >
                 {copiedSlug ? (
                   <>
@@ -1065,16 +1087,16 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
               </button>
             </div>
 
-            <div className="rounded-3xl border border-[var(--tectonic-border)] bg-[var(--tectonic-surface)] p-6 shadow-sm sm:p-8">
-              <div className="flex flex-wrap items-center gap-5 border-b border-[var(--tectonic-border)] pb-6">
+            <div className="rounded-[2rem] border border-[var(--tc-border)] bg-[var(--tc-card)] p-6 shadow-xl sm:p-8">
+              <div className="flex flex-wrap items-center gap-5 border-b border-[var(--tc-border)] pb-6">
                 {selectedIntern.avatar_url ? (
                   <img
                     src={selectedIntern.avatar_url}
                     alt={selectedIntern.full_name}
-                    className="h-20 w-20 shrink-0 rounded-2xl border border-[var(--tectonic-border)] object-cover"
+                    className="h-20 w-20 shrink-0 rounded-2xl border border-[var(--tc-border)] object-cover"
                   />
                 ) : (
-                  <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-[var(--tectonic-ink)] font-mono text-xl font-bold text-[var(--tectonic-bg)]">
+                  <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-[var(--tc-ink)] font-mono text-xl font-bold text-[var(--tc-bg)]">
                     {selectedIntern.full_name
                       .split(' ')
                       .map((p) => p[0])
@@ -1108,7 +1130,7 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
                     href={selectedIntern.portfolio_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--tectonic-border)] px-4 py-2 font-mono text-xs font-semibold hover:bg-[var(--tectonic-ink)] hover:text-[var(--tectonic-bg)]"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--tc-border)] px-4 py-2 font-mono text-xs font-semibold hover:bg-[var(--tc-ink)] hover:text-[var(--tc-bg)]"
                   >
                     <span>Portfolio</span>
                     <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1152,10 +1174,10 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
                         <img
                           src={selectedIntern.avatar_url}
                           alt={selectedIntern.full_name}
-                          className="relative h-14 w-14 rounded-full border-2 border-[var(--tectonic-bg)] object-cover"
+                          className="relative h-14 w-14 rounded-full border-2 border-[var(--tc-bg)] object-cover"
                         />
                       ) : (
-                        <div className="relative flex h-14 w-14 items-center justify-center rounded-full bg-[var(--tectonic-ink)] font-mono text-sm font-bold text-[var(--tectonic-bg)]">
+                        <div className="relative flex h-14 w-14 items-center justify-center rounded-full bg-[var(--tc-ink)] font-mono text-sm font-bold text-[var(--tc-bg)]">
                           {selectedIntern.full_name.slice(0, 2).toUpperCase()}
                         </div>
                       )}
@@ -1191,7 +1213,7 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
                     {selectedIntern.skills.map((s) => (
                       <span
                         key={s}
-                        className="rounded-full border border-[var(--tectonic-border)] bg-[var(--tectonic-bg)] px-3 py-1 font-mono text-xs font-medium"
+                        className="rounded-full border border-[var(--tc-border)] bg-[var(--tc-bg)] px-3 py-1 font-mono text-xs font-medium"
                       >
                         {s}
                       </span>
@@ -1202,7 +1224,7 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
 
               {/* Public AI-Extracted Projects */}
               {selectedIntern.projects && selectedIntern.projects.length > 0 && (
-                <div className="mt-6 space-y-3 border-t border-[var(--tectonic-border)] pt-6">
+                <div className="mt-6 space-y-3 border-t border-[var(--tc-border)] pt-6">
                   <div className="flex items-center gap-2 font-mono text-[10.5px] font-bold tracking-[0.14em] uppercase opacity-60">
                     <FolderGit2 className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Featured Projects</span>
@@ -1211,7 +1233,7 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
                     {selectedIntern.projects.map((p, idx) => (
                       <div
                         key={idx}
-                        className="rounded-2xl border border-[var(--tectonic-border)] bg-[var(--tectonic-bg)] p-4"
+                        className="rounded-2xl border border-[var(--tc-border)] bg-[var(--tc-bg)] p-4"
                       >
                         <div className="text-sm font-bold">{p.title}</div>
                         <p className="mt-1 text-xs opacity-75">{p.summary}</p>
@@ -1235,7 +1257,7 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
 
               {/* Public Showcase Gallery */}
               {selectedIntern.showcaseItems.length > 0 && (
-                <div className="mt-6 space-y-3 border-t border-[var(--tectonic-border)] pt-6">
+                <div className="mt-6 space-y-3 border-t border-[var(--tc-border)] pt-6">
                   <div className="flex items-center gap-2 font-mono text-[10.5px] font-bold tracking-[0.14em] uppercase opacity-60">
                     <FolderGit2 className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Work &amp; Showcase Gallery</span>
@@ -1244,7 +1266,7 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
                     {selectedIntern.showcaseItems.map((item) => (
                       <article
                         key={item.id}
-                        className="overflow-hidden rounded-2xl border border-[var(--tectonic-border)] bg-[var(--tectonic-bg)]"
+                        className="overflow-hidden rounded-2xl border border-[var(--tc-border)] bg-[var(--tc-bg)]"
                       >
                         {item.image_url && (
                           <img
@@ -1282,7 +1304,7 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
               {/* Public Achievements & Certificates */}
               {(selectedIntern.achievementItems.length > 0 ||
                 (selectedIntern.aiAchievements && selectedIntern.aiAchievements.length > 0)) && (
-                <div className="mt-6 space-y-3 border-t border-[var(--tectonic-border)] pt-6">
+                <div className="mt-6 space-y-3 border-t border-[var(--tc-border)] pt-6">
                   <div className="flex items-center gap-2 font-mono text-[10.5px] font-bold tracking-[0.14em] uppercase opacity-60">
                     <Award className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Achievements &amp; Certificates</span>
@@ -1291,7 +1313,7 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
                     {selectedIntern.achievementItems.map((item) => (
                       <article
                         key={item.id}
-                        className="overflow-hidden rounded-2xl border border-[var(--tectonic-border)] bg-[var(--tectonic-bg)]"
+                        className="overflow-hidden rounded-2xl border border-[var(--tc-border)] bg-[var(--tc-bg)]"
                       >
                         {item.image_url && (
                           <img
@@ -1316,7 +1338,7 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
                     {selectedIntern.aiAchievements?.map((ach, idx) => (
                       <article
                         key={`ai-${idx}`}
-                        className="rounded-2xl border border-[var(--tectonic-border)] bg-[var(--tectonic-bg)] p-4"
+                        className="rounded-2xl border border-[var(--tc-border)] bg-[var(--tc-bg)] p-4"
                       >
                         <h3 className="text-sm font-bold">{ach.title}</h3>
                         {(ach.issuer || ach.date) && (
@@ -1333,7 +1355,7 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
 
               {/* Public AI-Extracted Experience */}
               {selectedIntern.experience && selectedIntern.experience.length > 0 && (
-                <div className="mt-6 space-y-3 border-t border-[var(--tectonic-border)] pt-6">
+                <div className="mt-6 space-y-3 border-t border-[var(--tc-border)] pt-6">
                   <div className="flex items-center gap-2 font-mono text-[10.5px] font-bold tracking-[0.14em] uppercase opacity-60">
                     <Briefcase className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Experience</span>
@@ -1342,7 +1364,7 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
                     {selectedIntern.experience.map((ex, idx) => (
                       <div
                         key={idx}
-                        className="rounded-2xl border border-[var(--tectonic-border)] bg-[var(--tectonic-bg)] p-4"
+                        className="rounded-2xl border border-[var(--tc-border)] bg-[var(--tc-bg)] p-4"
                       >
                         <div className="text-sm font-bold">{ex.role}</div>
                         <div className="font-mono text-[11px] opacity-60">
@@ -1364,7 +1386,7 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
                 !selectedIntern.companyReview &&
                 selectedIntern.showcaseItems.length === 0 &&
                 selectedIntern.achievementItems.length === 0 && (
-                  <div className="mt-6 rounded-2xl border border-dashed border-[var(--tectonic-border)] p-6 text-center font-mono text-xs opacity-60">
+                  <div className="mt-6 rounded-2xl border border-dashed border-[var(--tc-border)] p-6 text-center font-mono text-xs opacity-60">
                     This intern hasn&apos;t made any additional showcase or achievement items public yet.
                   </div>
                 )}
@@ -1374,13 +1396,13 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
           /* 3. Cohort-wise Interns Directory (Photo + Name + Email ONLY, Clickable to View Public Profile) */
           <section className="space-y-8">
             {loadingPublic || loadingProfile ? (
-              <div className="rounded-3xl border border-[var(--tectonic-border)] bg-[var(--tectonic-surface)] p-6">
+              <div className="rounded-3xl border border-[var(--tc-border)] bg-[var(--tc-card)] p-6">
                 <TectonicInlineLoader
                   label={loadingProfile ? 'Opening Intern Profile' : 'Loading Cohorts & Interns'}
                 />
               </div>
             ) : interns.length === 0 ? (
-              <div className="rounded-3xl border border-[var(--tectonic-border)] bg-[var(--tectonic-surface)] p-10 text-center">
+              <div className="rounded-3xl border border-[var(--tc-border)] bg-[var(--tc-card)] p-10 text-center">
                 <Users className="mx-auto mb-3 h-7 w-7 opacity-40" aria-hidden="true" />
                 <div className="text-sm font-semibold">No active interns listed yet</div>
                 <p className="mt-1 text-xs opacity-65">
@@ -1395,14 +1417,12 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
                 return (
                   <div key={cohortName} className="space-y-4">
                     {/* Cohort Header Above Each Cohort's List */}
-                    <div className="flex items-center justify-between border-b border-[var(--tectonic-border)] pb-2.5">
-                      <div className="flex items-center gap-2">
-                        <span className="h-2 w-2 rounded-full bg-teal-500" />
-                        <h2 className="font-mono text-xs font-bold tracking-[0.14em] uppercase">
-                          {cohortName}
-                        </h2>
+                    <div className="flex items-end justify-between gap-3">
+                      <div>
+                        <div className="font-mono text-[10px] font-bold tracking-[0.18em] text-teal-600 uppercase">The Cohort</div>
+                        <h2 className="mt-1 text-2xl font-bold tracking-tight">{cohortName}</h2>
                       </div>
-                      <span className="font-mono text-[11px] opacity-60">
+                      <span className="rounded-full bg-black px-3.5 py-1.5 font-mono text-[11px] font-semibold text-white">
                         {cohortInterns.length} {cohortInterns.length === 1 ? 'Intern' : 'Interns'}
                       </span>
                     </div>
@@ -1422,16 +1442,16 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
                             onMouseEnter={() => prefetchInternProfile(intern.profile_slug || intern.id)}
                             onFocus={() => prefetchInternProfile(intern.profile_slug || intern.id)}
                             onClick={() => openInternProfile(intern.profile_slug || intern.id)}
-                            className="flex cursor-pointer items-center gap-4 rounded-2xl border border-[var(--tectonic-border)] bg-[var(--tectonic-surface)] p-5 text-left shadow-xs transition-transform hover:-translate-y-0.5 hover:border-[var(--tectonic-ink)]"
+                            className="group relative flex cursor-pointer items-center gap-4 overflow-hidden rounded-[1.6rem] border border-[var(--tc-border)] bg-[var(--tc-card)] p-5 text-left shadow-sm transition-all duration-300 hover:-translate-y-1 hover:bg-black hover:text-white hover:shadow-2xl active:scale-[0.99]"
                           >
                             {intern.avatar_url ? (
                               <img
                                 src={intern.avatar_url}
                                 alt={intern.full_name}
-                                className="h-14 w-14 shrink-0 rounded-full border border-[var(--tectonic-border)] object-cover"
+                                className="h-16 w-16 shrink-0 rounded-2xl object-cover ring-1 ring-black/10 transition-transform duration-300 group-hover:scale-105"
                               />
                             ) : (
-                              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[var(--tectonic-ink)] font-mono text-sm font-bold text-[var(--tectonic-bg)]">
+                              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-black font-mono text-base font-bold text-white transition-colors duration-300 group-hover:bg-white group-hover:text-black">
                                 {initials}
                               </div>
                             )}
@@ -1441,6 +1461,7 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
                                 {intern.full_name}
                               </h3>
                               <p className="truncate font-mono text-xs opacity-65">{intern.email}</p>
+                              <span className="mt-2 inline-flex items-center gap-1 font-mono text-[10px] font-bold tracking-[0.14em] text-teal-600 uppercase group-hover:text-teal-300">View profile <ArrowRight className="h-3 w-3 transition-transform duration-300 group-hover:translate-x-1" aria-hidden="true" /></span>
                             </div>
                           </button>
                         );
@@ -1453,7 +1474,7 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
 
             {/* Premium Animated Intern Review / Journey Cards */}
             {reviews.length > 0 && (
-              <div className="space-y-5 border-t border-[var(--tectonic-border)] pt-10">
+              <div className="space-y-5 border-t border-[var(--tc-border)] pt-10">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <div className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-bold tracking-[0.14em] text-teal-600 uppercase dark:text-teal-400">
@@ -1479,7 +1500,7 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
                         key={rev.id}
                         onMouseEnter={() => prefetchInternProfile(rev.profile_slug || rev.id)}
                         onClick={() => openInternProfile(rev.profile_slug || rev.id)}
-                        className="group relative cursor-pointer overflow-hidden rounded-3xl border border-[var(--tectonic-border)] bg-[var(--tectonic-surface)] p-6 shadow-xs transition-all duration-300 hover:-translate-y-1.5 hover:border-teal-500/50 hover:shadow-xl"
+                        className="group relative cursor-pointer overflow-hidden rounded-3xl border border-[var(--tc-border)] bg-[var(--tc-card)] p-6 shadow-xs transition-all duration-300 hover:-translate-y-1.5 hover:bg-black hover:text-white hover:shadow-2xl"
                       >
                         <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-teal-400 via-sky-400 to-emerald-400 opacity-70 transition-opacity duration-300 group-hover:opacity-100" />
                         <div className="flex flex-col items-center text-center">
@@ -1489,10 +1510,10 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
                               <img
                                 src={rev.avatar_url}
                                 alt={rev.full_name}
-                                className="relative h-16 w-16 rounded-full border-2 border-[var(--tectonic-bg)] object-cover"
+                                className="relative h-16 w-16 rounded-full border-2 border-[var(--tc-bg)] object-cover"
                               />
                             ) : (
-                              <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-[var(--tectonic-ink)] font-mono text-sm font-bold text-[var(--tectonic-bg)]">
+                              <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-[var(--tc-ink)] font-mono text-sm font-bold text-[var(--tc-bg)]">
                                 {initials}
                               </div>
                             )}
