@@ -495,14 +495,16 @@ export default function App() {
     <MotionConfig reducedMotion={theme.calmMotion ? 'always' : 'user'}>
       <TectonicPreloader isDark={themeTokens.isDark} />
       <div className="min-h-screen bg-[var(--tc-bg)] text-[var(--tc-ink)] transition-colors duration-200">
-        <NotchNavbar
-          activePage={activePage}
-          onNavigateHome={navigateToHome}
-          onNavigatePage={navigateToSubPage}
-          onPrefetch={prefetchRoute}
-        />
+        {activePage !== 'internship' && (
+          <NotchNavbar
+            activePage={activePage}
+            onNavigateHome={navigateToHome}
+            onNavigatePage={navigateToSubPage}
+            onPrefetch={prefetchRoute}
+          />
+        )}
 
-        <main className={`tc-reveal ${activePage === 'home' ? '' : 'pt-[48px] lg:pt-[52px]'}`}>
+        <main className={`tc-reveal ${activePage === 'home' || activePage === 'internship' ? '' : 'pt-[48px] lg:pt-[52px]'}`}>
           <PageErrorBoundary key={activePage}>
           <Suspense fallback={<TectonicInlineLoader isDark={themeTokens.isDark} />}>
             {activePage === 'internship' ? (
@@ -650,6 +652,7 @@ export default function App() {
           </PageErrorBoundary>
         </main>
 
+        {activePage !== 'internship' && (<>
         <FloatingLanguageTranslator
           activeLang={translator.activeLang}
           activeOption={translator.activeOption}
@@ -660,6 +663,7 @@ export default function App() {
           onPrepare={translator.ensureGoogleTranslateScript}
         />
         <PwaInstallPrompt />
+        </>)}
         <CustomScriptInjector />
       </div>
     </MotionConfig>

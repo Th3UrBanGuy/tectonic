@@ -8,8 +8,6 @@ import {
   ExternalLink,
   FileCheck2,
   FolderGit2,
-  GraduationCap,
-  Lock,
   MessageSquareQuote,
   Printer,
   Send,
@@ -17,7 +15,6 @@ import {
   ShieldCheck,
   Sparkles,
   Upload,
-  UserPlus,
   Users,
 } from 'lucide-react';
 import { useSiteData } from '../context/SiteDataContext';
@@ -154,7 +151,6 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
   const [activeCohort, setActiveCohort] = useState('Cohort 01');
   const [cohorts, setCohorts] = useState<string[]>(['Cohort 01']);
   const [interns, setInterns] = useState<PublicInternCard[]>([]);
-  const [reviews, setReviews] = useState<PublicInternReview[]>([]);
   const [tracksByWing, setTracksByWing] = useState<Record<string, string[]>>(FALLBACK_TRACKS);
   const [loadingPublic, setLoadingPublic] = useState(true);
   const [selectedIntern, setSelectedIntern] = useState<PublicInternProfileDetail | null>(null);
@@ -335,7 +331,6 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
           : ['Cohort 01'],
       );
       setInterns((json.interns as PublicInternCard[]) || []);
-      setReviews((json.reviews as PublicInternReview[]) || []);
       const tracks = json.tracksByWing as Record<string, string[]> | undefined;
       if (tracks && Object.keys(tracks).length > 0) {
         setTracksByWing(tracks);
@@ -472,14 +467,14 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
     <div className="min-h-screen bg-[var(--tc-bg)] text-[var(--tc-ink)]">
       {/* Top Bar */}
       <header className="sticky top-0 z-30 border-b border-[var(--tc-border)] bg-[var(--tc-bg)]/90 backdrop-blur-md print:hidden">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
+        <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto_1fr] items-center px-4 py-3.5 sm:px-8">
           <button
             type="button"
             onClick={onNavigateHome}
-            className="inline-flex cursor-pointer items-center gap-2 font-mono text-xs font-semibold opacity-75 transition-opacity hover:opacity-100"
+            className="inline-flex cursor-pointer items-center gap-1.5 justify-self-start font-mono text-xs font-semibold opacity-75 transition-opacity hover:opacity-100"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Back to Tect0nic</span>
+            <span>Back<span className="hidden sm:inline"> to Tect0nic</span></span>
           </button>
 
           <TectonicBrandLogo variant="header" />
@@ -487,71 +482,15 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
           <button
             type="button"
             onClick={onNavigatePortal}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--tc-border)] px-3.5 py-1.5 font-mono text-[11px] font-semibold transition-colors hover:bg-[var(--tc-ink)] hover:text-[var(--tc-bg)]"
+            className="inline-flex cursor-pointer items-center gap-1.5 justify-self-end rounded-full bg-black px-4 py-2 font-mono text-[11px] font-semibold text-white transition-transform hover:-translate-y-px active:scale-[0.98] dark:bg-white dark:text-black"
           >
-            <span className="whitespace-nowrap"><span className="sm:hidden">Login</span><span className="hidden sm:inline">Intern / Admin Login</span></span>
+            <span className="whitespace-nowrap">Login</span>
             <ArrowRight className="h-3 w-3" aria-hidden="true" />
           </button>
         </div>
       </header>
 
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-10">
-        {/* Hero — black panel, white type, colour accents stay */}
-        <section className="relative mb-8 overflow-hidden rounded-[2rem] bg-[#0a0a0b] px-6 py-9 text-white shadow-2xl sm:px-10 sm:py-12 print:hidden">
-          <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-28 h-72 w-72 rounded-full bg-teal-400/20 opacity-70 blur-3xl" />
-          <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 left-1/3 h-64 w-64 rounded-full bg-sky-500/15 opacity-70 blur-3xl" />
-          <div className="relative">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 font-mono text-[10.5px] font-semibold tracking-[0.16em] uppercase">
-                <GraduationCap className="h-3.5 w-3.5 text-teal-300" aria-hidden="true" />
-                Tect0nic Engineering Cohort
-              </span>
-              <span className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 font-mono text-[10.5px] font-semibold tracking-[0.14em] uppercase ${isOpen ? 'bg-emerald-400/15 text-emerald-300' : 'bg-rose-400/15 text-rose-300'}`}>
-                <span className={`h-1.5 w-1.5 rounded-full ${isOpen ? 'bg-emerald-300' : 'bg-rose-300'}`} />
-                {loadingPublic ? 'Loading' : isOpen ? `${activeCohort} · Applications open` : 'Applications closed'}
-              </span>
-            </div>
-            <h1 className="mt-6 max-w-3xl text-4xl font-bold leading-[1.02] tracking-tight sm:text-6xl">
-              Build real systems.<br /><span className="text-white/55">Grow with Tect0nic.</span>
-            </h1>
-            <p className="mt-4 max-w-2xl text-sm leading-relaxed text-white/70 sm:text-base">
-              Meet the interns building across Tect0nic, CODEX and Logic Lab — then apply to join the next cohort.
-            </p>
-            <div className="mt-7 flex flex-wrap items-center gap-3">
-              {!loadingPublic && isOpen && !submitted && (
-                <button type="button" onClick={() => setShowForm((v) => !v)} className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full bg-white px-7 py-3 text-sm font-bold text-black transition-transform duration-300 hover:-translate-y-0.5 active:scale-[0.98]">
-                  <UserPlus className="h-4 w-4" aria-hidden="true" />
-                  {showForm ? 'View Interns Directory' : 'Apply as an Intern'}
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </button>
-              )}
-              {!loadingPublic && !isOpen && (
-                <span className="inline-flex items-center gap-2 rounded-full border border-white/20 px-5 py-3 font-mono text-xs font-semibold text-white/80">
-                  <Lock className="h-3.5 w-3.5" aria-hidden="true" /> Applications Currently Closed
-                </span>
-              )}
-              <div className="flex items-center gap-5 font-mono text-[11px] text-white/60">
-                {interns.length > 0 && <span><strong className="text-base text-white">{interns.length}</strong> interns</span>}
-                <span><strong className="text-base text-white">{cohorts.length}</strong> {cohorts.length === 1 ? 'cohort' : 'cohorts'}</span>
-                <span><strong className="text-base text-white">{wingOptions.length}</strong> wings</span>
-              </div>
-            </div>
-            <div className="mt-9 grid gap-3 border-t border-white/10 pt-6 sm:grid-cols-3">
-              {wingOptions.map((wing) => (
-                <div key={wing} className="rounded-2xl border border-white/10 bg-white/[0.06] p-4 transition-colors duration-300 hover:bg-white/[0.1]">
-                  <div className="font-mono text-[10px] font-bold tracking-[0.16em] text-teal-300 uppercase">{wing === 'Tect0nic' ? 'Mother Company' : 'Engineering Wing'}</div>
-                  <div className="mt-1 text-lg font-bold">{wing}</div>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {(tracksByWing[wing] || FALLBACK_TRACKS[wing] || []).slice(0, 4).map((t) => (
-                      <span key={t} className="rounded-full bg-white/10 px-2.5 py-1 text-[10.5px] font-medium text-white/75">{t}</span>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
         {/* 1. Printable Admission Card after Submit */}
         {submitted ? (
           <section className="rounded-[2rem] border border-[var(--tc-border)] bg-[var(--tc-card)] p-6 shadow-xl sm:p-10">
@@ -1395,21 +1334,21 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
         ) : (
           /* 3. Cohort-wise Interns Directory (Photo + Name + Email ONLY, Clickable to View Public Profile) */
           <section className="space-y-8">
+            <div className="flex items-end justify-between gap-4">
+              <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Interns</h1>
+              {interns.length > 0 && <span className="font-mono text-xs opacity-60">{interns.length} {interns.length === 1 ? 'intern' : 'interns'}</span>}
+            </div>
             {loadingPublic || loadingProfile ? (
               <div className="rounded-3xl border border-[var(--tc-border)] bg-[var(--tc-card)] p-6">
                 <TectonicInlineLoader
-                  label={loadingProfile ? 'Opening Intern Profile' : 'Loading Cohorts & Interns'}
+                  label={loadingProfile ? 'Opening profile' : 'Loading interns'}
                 />
               </div>
             ) : interns.length === 0 ? (
               <div className="rounded-3xl border border-[var(--tc-border)] bg-[var(--tc-card)] p-10 text-center">
                 <Users className="mx-auto mb-3 h-7 w-7 opacity-40" aria-hidden="true" />
                 <div className="text-sm font-semibold">No active interns listed yet</div>
-                <p className="mt-1 text-xs opacity-65">
-                  {isOpen
-                    ? 'Click "Apply as an Intern" above to submit your admission application.'
-                    : 'Internship applications are currently closed.'}
-                </p>
+
               </div>
             ) : (
               internsByCohort.map(([cohortName, cohortInterns]) => {
@@ -1419,15 +1358,14 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
                     {/* Cohort Header Above Each Cohort's List */}
                     <div className="flex items-end justify-between gap-3">
                       <div>
-                        <div className="font-mono text-[10px] font-bold tracking-[0.18em] text-teal-600 uppercase">The Cohort</div>
-                        <h2 className="mt-1 text-2xl font-bold tracking-tight">{cohortName}</h2>
+                        <h2 className="text-lg font-bold tracking-tight">{cohortName}</h2>
                       </div>
                       <span className="rounded-full bg-black px-3.5 py-1.5 font-mono text-[11px] font-semibold text-white">
                         {cohortInterns.length} {cohortInterns.length === 1 ? 'Intern' : 'Interns'}
                       </span>
                     </div>
 
-                    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
                       {cohortInterns.map((intern) => {
                         const initials = intern.full_name
                           .split(' ')
@@ -1442,22 +1380,22 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
                             onMouseEnter={() => prefetchInternProfile(intern.profile_slug || intern.id)}
                             onFocus={() => prefetchInternProfile(intern.profile_slug || intern.id)}
                             onClick={() => openInternProfile(intern.profile_slug || intern.id)}
-                            className="group relative flex cursor-pointer items-center gap-4 overflow-hidden rounded-[1.6rem] border border-[var(--tc-border)] bg-[var(--tc-card)] p-5 text-left shadow-sm transition-all duration-300 hover:-translate-y-1 hover:bg-black hover:text-white hover:shadow-2xl active:scale-[0.99]"
+                            className="group relative cursor-pointer overflow-hidden rounded-[1.6rem] border border-[var(--tc-border)] bg-[var(--tc-card)] p-3 text-left shadow-sm transition-all duration-300 hover:-translate-y-1 hover:bg-black hover:text-white hover:shadow-2xl active:scale-[0.99] sm:p-4"
                           >
                             {intern.avatar_url ? (
                               <img
                                 src={intern.avatar_url}
                                 alt={intern.full_name}
-                                className="h-16 w-16 shrink-0 rounded-2xl object-cover ring-1 ring-black/10 transition-transform duration-300 group-hover:scale-105"
+                                className="aspect-[4/3] w-full rounded-[1.15rem] object-cover ring-1 ring-black/10 transition-transform duration-500 group-hover:scale-[1.03]"
                               />
                             ) : (
-                              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-black font-mono text-base font-bold text-white transition-colors duration-300 group-hover:bg-white group-hover:text-black">
+                              <div className="flex aspect-[4/3] w-full items-center justify-center rounded-[1.15rem] bg-black font-mono text-2xl font-bold text-white transition-colors duration-300 group-hover:bg-white group-hover:text-black">
                                 {initials}
                               </div>
                             )}
 
-                            <div className="min-w-0">
-                              <h3 className="truncate text-base font-bold tracking-tight">
+                            <div className="min-w-0 px-1 pt-3 pb-1">
+                              <h3 className="truncate text-[15px] font-bold tracking-tight sm:text-base">
                                 {intern.full_name}
                               </h3>
                               <p className="truncate font-mono text-xs opacity-65">{intern.email}</p>
@@ -1472,68 +1410,6 @@ export function InternshipPage({ onNavigateHome, onNavigatePortal }: InternshipP
               })
             )}
 
-            {/* Premium Animated Intern Review / Journey Cards */}
-            {reviews.length > 0 && (
-              <div className="space-y-5 border-t border-[var(--tc-border)] pt-10">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-bold tracking-[0.14em] text-teal-600 uppercase dark:text-teal-400">
-                      <MessageSquareQuote className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Intern Voices &amp; Journeys</span>
-                    </div>
-                    <h2 className="mt-1 font-display text-2xl font-bold tracking-tight">
-                      Life at Tect0nic
-                    </h2>
-                  </div>
-                </div>
-
-                <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                  {reviews.map((rev) => {
-                    const initials = rev.full_name
-                      .split(' ')
-                      .map((p) => p[0])
-                      .join('')
-                      .slice(0, 2)
-                      .toUpperCase();
-                    return (
-                      <article
-                        key={rev.id}
-                        onMouseEnter={() => prefetchInternProfile(rev.profile_slug || rev.id)}
-                        onClick={() => openInternProfile(rev.profile_slug || rev.id)}
-                        className="group relative cursor-pointer overflow-hidden rounded-3xl border border-[var(--tc-border)] bg-[var(--tc-card)] p-6 shadow-xs transition-all duration-300 hover:-translate-y-1.5 hover:bg-black hover:text-white hover:shadow-2xl"
-                      >
-                        <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-teal-400 via-sky-400 to-emerald-400 opacity-70 transition-opacity duration-300 group-hover:opacity-100" />
-                        <div className="flex flex-col items-center text-center">
-                          <div className="relative mb-3">
-                            <div className="absolute -inset-1 rounded-full bg-gradient-to-r from-teal-400 to-sky-400 opacity-35 blur-xs transition-opacity duration-300 group-hover:opacity-90" />
-                            {rev.avatar_url ? (
-                              <img
-                                src={rev.avatar_url}
-                                alt={rev.full_name}
-                                className="relative h-16 w-16 rounded-full border-2 border-[var(--tc-bg)] object-cover"
-                              />
-                            ) : (
-                              <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-[var(--tc-ink)] font-mono text-sm font-bold text-[var(--tc-bg)]">
-                                {initials}
-                              </div>
-                            )}
-                          </div>
-
-                          <h3 className="text-sm font-bold tracking-tight">{rev.full_name}</h3>
-                          <div className="font-mono text-[10.5px] opacity-65">
-                            {rev.role_title} · {rev.wing} ({rev.cohort})
-                          </div>
-
-                          <p className="mt-4 line-clamp-5 text-xs leading-relaxed italic opacity-85">
-                            &ldquo;{rev.company_review}&rdquo;
-                          </p>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
           </section>
         )}
       </main>
