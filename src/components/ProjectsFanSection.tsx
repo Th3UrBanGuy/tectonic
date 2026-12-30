@@ -87,7 +87,7 @@ export function ProjectsFanSection({
         const diff = targetRef.current - cur;
         if (Math.abs(diff) < 0.0004) return targetRef.current;
         rafRef.current = requestAnimationFrame(tick);
-        return cur + diff * 0.085; // slower damped glide — buttery, no jump
+        return cur + diff * 0.13; // sensitive damped glide — finger-following, no jump
       });
     };
     const update = () => {

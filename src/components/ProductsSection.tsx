@@ -8,7 +8,7 @@ import type { SiteProduct } from '../types/siteContent';
 function PhoneMockup({ product }: { product: SiteProduct }) {
   const rows = (product.highlights.length ? product.highlights : [product.tagline]).slice(0, 3);
   return (
-    <div data-product-phone aria-hidden="true" className="relative flex aspect-[98/198] h-[min(184px,25dvh)] shrink-0 flex-col overflow-hidden rounded-[24px] border-[5px] border-black/85 bg-white shadow-[0_24px_48px_rgba(0,0,0,0.35)]">
+    <div data-product-phone aria-hidden="true" className="relative flex aspect-[98/198] h-[min(196px,26dvh)] sm:h-[min(216px,29dvh)] shrink-0 flex-col overflow-hidden rounded-[24px] border-[5px] border-black/85 bg-white shadow-[0_24px_48px_rgba(0,0,0,0.35)]">
       <div className="mx-auto mt-1.5 h-3 w-12 shrink-0 rounded-full bg-black/85" />
       {product.imageUrl ? (
         <img src={product.imageUrl} alt="" loading="lazy" className="mt-1 min-h-0 w-full flex-1 bg-white object-contain" />
@@ -50,7 +50,7 @@ function ProductCard({ product, offset, reduceMotion }: { product: SiteProduct; 
     <article
       data-product-card
       data-focus={focus.toFixed(3)}
-      className="relative flex h-[min(368px,50dvh)] w-[min(68vw,252px)] shrink-0 origin-center flex-col overflow-hidden rounded-[26px] text-white will-change-transform sm:h-[min(384px,52dvh)] sm:w-[270px]"
+      className="relative flex h-[min(392px,54dvh)] w-[min(70vw,260px)] shrink-0 origin-center flex-col overflow-hidden rounded-[26px] text-white will-change-transform sm:h-[min(448px,60dvh)] sm:w-[292px]"
       style={{
         background: `linear-gradient(155deg, ${product.accentColor} 0%, ${product.accentColor}cc 55%, #0b1220 140%)`,
         transform: reduceMotion
@@ -70,8 +70,8 @@ function ProductCard({ product, offset, reduceMotion }: { product: SiteProduct; 
       </div>
       <div className="relative flex min-h-0 flex-1 flex-col items-center px-5 pt-3 pb-4 text-center">
         <h3 className="font-['Michroma',sans-serif] text-[19px] leading-tight font-normal tracking-[0.02em] uppercase [-webkit-text-stroke:0.45px_currentColor] [paint-order:stroke_fill]">{product.name}</h3>
-        {product.tagline && <p className="mt-2 line-clamp-2 text-[13.5px] leading-snug font-medium text-white/95">{product.tagline}</p>}
-        {solves && solves !== product.tagline && <p className="mt-1.5 line-clamp-2 text-[12.5px] leading-snug text-white/75">{solves}</p>}
+        {product.tagline && <p className="mt-2 line-clamp-3 text-[13.5px] leading-snug font-medium text-white/95">{product.tagline}</p>}
+        {solves && solves !== product.tagline && <p className="mt-1.5 line-clamp-3 text-[12.5px] leading-snug text-white/75">{solves}</p>}
         <div className="mt-auto pt-4">
           {product.liveUrl ? (
             <a href={product.liveUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full bg-white px-6 py-2 font-mono text-[11.5px] font-bold text-black transition-transform hover:scale-[1.04] active:scale-95">
@@ -113,7 +113,7 @@ export function ProductsSection() {
         const diff = targetRef.current - cur;
         if (Math.abs(diff) < 0.0004) return targetRef.current;
         rafRef.current = requestAnimationFrame(tick);
-        return cur + diff * 0.085;
+        return cur + diff * 0.13;
       });
     };
     const update = () => {
