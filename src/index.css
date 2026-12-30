@@ -700,3 +700,16 @@ body {
 
 /* Anchor targets clear the fixed notch navbar when scrolled to */
 #top,#projects,#clients,#wings,#products,#spotlight,#it-support{scroll-margin-top:64px}
+
+/* ── Native premium polish (owner 2026-12-31) ── */
+:root{--tc-ease:cubic-bezier(.22,1,.36,1);--tc-spring:cubic-bezier(.34,1.4,.4,1)}
+html{scroll-behavior:smooth;-webkit-tap-highlight-color:transparent}
+body{text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;overscroll-behavior-y:none}
+button,a,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:active,[role="button"]:active{transform:scale(.97)}
+button,[role="button"],a{transition:transform .18s var(--tc-ease),opacity .18s var(--tc-ease),background-color .25s var(--tc-ease),color .25s var(--tc-ease),border-color .25s var(--tc-ease),box-shadow .3s var(--tc-ease)}
+@media(hover:hover){button:hover,[role="button"]:hover{will-change:transform}}
+:focus-visible{outline:2px solid #35c4b5;outline-offset:3px;border-radius:8px}
+::selection{background:rgba(53,196,181,.35)}
+img{user-select:none;-webkit-user-drag:none}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}

@@ -39,7 +39,7 @@ function LiveDemoPanels({ project }: { project: { links?: { previewNormalUrl?: s
               {([['Normal Site',Globe,project.links?.previewNormalUrl],['Admin Panel',LayoutDashboard,project.links?.previewAdminUrl]] as const).map(([label,Icon,url])=>url?(
                 <a key={label} href={url} target="_blank" rel="noopener noreferrer" className="flex min-h-[48px] items-center justify-between rounded-2xl bg-white px-4 text-[13px] font-semibold text-[#101114] shadow-lg transition-transform hover:scale-[1.015] active:scale-[0.99]"><span className="flex items-center gap-3"><Icon className="h-5 w-5"/>{label}</span><Play className="h-4 w-4"/></a>
               ):(
-                <div key={label} aria-disabled="true" className="flex min-h-[48px] items-center justify-between rounded-2xl border border-white/15 bg-white/5 px-4 text-[13px] font-semibold text-white/40"><span className="flex items-center gap-3"><Icon className="h-5 w-5"/>{label}</span><span className="font-mono text-[10px]">demo link admin থেকে যোগ করো</span></div>
+                <div key={label} aria-disabled="true" className="flex min-h-[48px] items-center justify-between rounded-2xl border border-white/15 bg-white/5 px-4 text-[13px] font-semibold text-white/40"><span className="flex items-center gap-3"><Icon className="h-5 w-5"/>{label}</span><span className="font-mono text-[10px]">Coming soon</span></div>
               ))}
             </div>
           </motion.div>
@@ -288,7 +288,7 @@ export function ProjectsFanSection({
                         <div className="relative overflow-hidden rounded-xl border border-white/20 bg-[#14151a] shadow-[0_24px_50px_rgba(0,0,0,0.55)] ring-1 ring-black/40">
                           <div aria-hidden="true" className="flex h-7 items-center gap-1.5 bg-[#1d1e24] px-3"><span className="h-2 w-2 rounded-full bg-[#ff5f57]"/><span className="h-2 w-2 rounded-full bg-[#febc2e]"/><span className="h-2 w-2 rounded-full bg-[#28c840]"/><span className="ml-2 truncate rounded-md bg-white/8 px-2 py-0.5 font-mono text-[9px] text-white/55">{sheetProject.title}</span></div>
                           <div className="relative aspect-[16/10] w-full bg-black">
-                            {sheetProject.screenshots?.pc ? <img src={sheetProject.screenshots.pc} alt={`${sheetProject.title} PC screenshot`} className="block h-full w-full object-contain"/> : <><ProjectCardArtwork project={sheetProject}/><div className="absolute inset-x-3 bottom-3 mx-auto w-fit rounded-full bg-black/70 px-3 py-1.5 text-center font-mono text-[10px] text-white">PC screenshot admin থেকে যোগ করো</div></>}
+                            {sheetProject.screenshots?.pc ? <img src={sheetProject.screenshots.pc} alt={`${sheetProject.title} PC screenshot`} className="block h-full w-full object-contain"/> : <><ProjectCardArtwork project={sheetProject}/></>}
                           </div>
                         </div>
                         <div aria-hidden="true" className="mx-auto h-2.5 w-[38%] rounded-b-xl bg-gradient-to-b from-white/25 to-white/5" />
@@ -303,7 +303,7 @@ export function ProjectsFanSection({
                             <div className="relative h-full w-full overflow-hidden rounded-[30px] bg-black p-[5px] shadow-[0_24px_48px_rgba(0,0,0,0.55),inset_0_0_0_1px_rgba(255,255,255,0.22)] ring-1 ring-white/25">
                               <div className="relative h-full w-full overflow-hidden rounded-[25px] bg-black">
                                 <motion.div initial={{opacity:0,scale:1.04}} animate={{opacity:1,scale:1}} transition={{delay:.38,duration:.45,ease:[0.16,1,0.3,1]}} className="absolute inset-0">
-                                {shot?<img src={shot} alt={`${sheetProject.title} mobile screenshot ${i+1}`} className="block h-full w-full object-contain"/>:<><ProjectCardArtwork project={sheetProject}/><div className="absolute inset-x-2.5 bottom-2.5 rounded-full bg-black/70 px-2.5 py-1.5 text-center font-mono text-[9px] text-white">Mobile screenshot admin থেকে যোগ করো</div></>}
+                                {shot?<img src={shot} alt={`${sheetProject.title} mobile screenshot ${i+1}`} className="block h-full w-full object-contain"/>:<><ProjectCardArtwork project={sheetProject}/></>}
                                 </motion.div>
                                 <svg aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 h-full w-full" viewBox="0 0 100 211" preserveAspectRatio="none"><motion.rect x="1.5" y="1.5" width="97" height="208" rx="16" fill="none" stroke="rgba(255,255,255,0.75)" strokeWidth="1.4" initial={{pathLength:0,opacity:1}} animate={{pathLength:1,opacity:0}} transition={{pathLength:{duration:.55,ease:[0.16,1,0.3,1]},opacity:{delay:.6,duration:.3}}} /></svg>
                                 <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-transparent via-white/6 to-white/14" />
@@ -339,7 +339,7 @@ export function ProjectsFanSection({
                           {([['Normal Site',Globe,sheetProject.links?.previewNormalUrl],['Admin Panel',LayoutDashboard,sheetProject.links?.previewAdminUrl]] as const).map(([label,Icon,url])=>url?(
                             <a key={label} href={url} target="_blank" rel="noopener noreferrer" className="flex min-h-[48px] items-center justify-between rounded-2xl border border-white/15 bg-white/5 px-4 text-[13px] font-semibold text-white transition-transform hover:scale-[1.01] active:scale-[0.99]"><span className="flex items-center gap-3"><Icon className="h-4 w-4"/>{label}</span><Play className="h-4 w-4"/></a>
                           ):(
-                            <div key={label} aria-disabled="true" className="flex min-h-[48px] items-center justify-between rounded-2xl border border-white/10 bg-white/3 px-4 text-[13px] font-semibold text-white/35"><span className="flex items-center gap-3"><Icon className="h-4 w-4"/>{label}</span><span className="font-mono text-[10px]">demo link admin থেকে যোগ করো</span></div>
+                            <div key={label} aria-disabled="true" className="flex min-h-[48px] items-center justify-between rounded-2xl border border-white/10 bg-white/3 px-4 text-[13px] font-semibold text-white/35"><span className="flex items-center gap-3"><Icon className="h-4 w-4"/>{label}</span><span className="font-mono text-[10px]">Coming soon</span></div>
                           ))}
                         </div>
                       </div>
@@ -351,7 +351,7 @@ export function ProjectsFanSection({
                         ) : (
                           <div className="relative flex flex-1 items-center justify-center overflow-hidden">
                             <ProjectCardArtwork project={sheetProject}/>
-                            <div className="absolute rounded-full bg-black/75 px-4 py-2 text-center font-mono text-[11px] text-white">{liveMode==='phone'?'Phone':'PC'} live demo link admin থেকে যোগ করো</div>
+                            <div className="absolute rounded-full bg-black/75 px-4 py-2 text-center font-mono text-[11px] text-white">{liveMode==='phone'?'Phone':'PC'} live Coming soon</div>
                           </div>
                         )}
                       </div>
@@ -511,7 +511,7 @@ export function ProjectsFanSection({
         </span>
         <span aria-hidden="true" className="pointer-events-none absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 font-mono text-[9px] font-semibold tracking-[0.08em] text-white uppercase backdrop-blur-md">
           <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: project.artwork.accent }} />
-          {isCentre ? 'Tap to open' : project.category}
+          {project.category}
         </span>
         <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 z-10 rounded-2xl border border-white/14 bg-black/42 px-3 py-2.5 text-white backdrop-blur-md">
           <span className="block truncate text-[13px] leading-tight font-bold sm:text-[15px]">{project.title}</span>
