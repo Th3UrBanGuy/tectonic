@@ -236,21 +236,21 @@ export function TechStackIcon({ id }: { id: TechStackId }) {
           <polygon
             points="16,5 25.5,10.5 25.5,21.5 16,27 6.5,21.5 6.5,10.5"
             fill="none"
-            stroke="#0a0a0a"
+            stroke="#F0287A"
             strokeWidth="1.6"
           />
           <polygon
             points="16,6 25,21.5 7,21.5"
             fill="none"
-            stroke="#0a0a0a"
+            stroke="#F0287A"
             strokeWidth="1.6"
           />
-          <circle cx="16" cy="5.5" r="1.8" fill="#0a0a0a" />
-          <circle cx="25.2" cy="10.8" r="1.8" fill="#0a0a0a" />
-          <circle cx="25.2" cy="21.2" r="1.8" fill="#0a0a0a" />
-          <circle cx="16" cy="26.5" r="1.8" fill="#0a0a0a" />
-          <circle cx="6.8" cy="21.2" r="1.8" fill="#0a0a0a" />
-          <circle cx="6.8" cy="10.8" r="1.8" fill="#0a0a0a" />
+          <circle cx="16" cy="5.5" r="1.8" fill="#F0287A" />
+          <circle cx="25.2" cy="10.8" r="1.8" fill="#F0287A" />
+          <circle cx="25.2" cy="21.2" r="1.8" fill="#F0287A" />
+          <circle cx="16" cy="26.5" r="1.8" fill="#F0287A" />
+          <circle cx="6.8" cy="21.2" r="1.8" fill="#F0287A" />
+          <circle cx="6.8" cy="10.8" r="1.8" fill="#F0287A" />
         </svg>
       );
 

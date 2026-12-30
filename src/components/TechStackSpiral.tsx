@@ -216,10 +216,10 @@ export function TechStackSpiral({
               }}
               onFocus={() => showTip(slotIndex, tech)}
               onBlur={hideTip}
-              className={`absolute top-0 left-0 -mt-[35px] -ml-[46px] flex h-[70px] w-[92px] flex-col items-center justify-center gap-0.5 rounded-full border shadow-[0_8px_22px_rgba(0,0,0,0.12)] transition-[border-color] duration-150 will-change-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0a0a0a] ${
+              className={`absolute top-0 left-0 -mt-[35px] -ml-[46px] flex h-[70px] w-[92px] flex-col items-center justify-center gap-0.5 rounded-full border shadow-[0_8px_22px_rgba(0,0,0,0.12)] transition-[border-color] duration-150 will-change-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F0287A] ${
                 isDark
-                  ? 'border-white/15 bg-[#111111] text-white hover:border-[#0a0a0a]'
-                  : 'border-black/12 bg-white text-[#111111] hover:border-[#0a0a0a]'
+                  ? 'border-white/15 bg-[#111111] text-white hover:border-[#F0287A]'
+                  : 'border-black/12 bg-white text-[#111111] hover:border-[#F0287A]'
               }`}
               style={{ opacity: 0, visibility: 'hidden' }}
             >

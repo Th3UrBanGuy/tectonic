@@ -203,7 +203,7 @@ export function ContactPage({ onNavigateHome, onNavigateCompany }: ContactPagePr
                         href={`mailto:${CONTACT_HQ.email}`}
                         className="flex min-w-0 items-center gap-3 text-sm font-medium text-white transition-colors hover:text-[#FF7EB3]"
                       >
-                        <Mail className="h-4 w-4 shrink-0 text-[#0a0a0a]" aria-hidden="true" />
+                        <Mail className="h-4 w-4 shrink-0 text-[#F0287A]" aria-hidden="true" />
                         <span className="truncate font-mono text-[13px]">{CONTACT_HQ.email}</span>
                       </a>
                       <button

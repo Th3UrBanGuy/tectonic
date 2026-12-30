@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { mono } from '../utils/mono';
 import { motion, useMotionValue, useMotionValueEvent, useReducedMotion, useSpring, useTransform, type MotionValue } from 'motion/react';
 import { SCROLL_SPRING, focusFromOffset } from '../utils/motionPhysics';
 import { ArrowUpRight, Sparkles } from 'lucide-react';
@@ -17,21 +16,21 @@ function PhoneMockup({ product }: { product: SiteProduct }) {
       ) : (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-2.5 pt-1.5 pb-2.5">
           <div className="flex items-center gap-1.5">
-            <span className="flex h-6 w-6 items-center justify-center rounded-md text-[10px] font-bold text-white" style={{ backgroundColor: mono(product.accentColor) }}>{product.name.slice(0, 1)}</span>
+            <span className="flex h-6 w-6 items-center justify-center rounded-md text-[10px] font-bold text-white" style={{ backgroundColor: product.accentColor }}>{product.name.slice(0, 1)}</span>
             <span className="truncate text-[10px] font-bold text-black">{product.name}</span>
           </div>
-          <div className="mt-2 rounded-lg p-2 text-white" style={{ backgroundColor: mono(product.accentColor) }}>
+          <div className="mt-2 rounded-lg p-2 text-white" style={{ backgroundColor: product.accentColor }}>
             <div className="line-clamp-2 text-[10px] leading-snug font-semibold">{product.tagline}</div>
           </div>
           <div className="mt-1.5 space-y-1">
             {rows.map((r, i) => (
               <div key={i} className="flex items-start gap-1 rounded-md bg-black/[0.04] px-1.5 py-1">
-                <span className="mt-1 h-1 w-1 shrink-0 rounded-full" style={{ backgroundColor: mono(product.accentColor) }} />
+                <span className="mt-1 h-1 w-1 shrink-0 rounded-full" style={{ backgroundColor: product.accentColor }} />
                 <span className="line-clamp-2 text-[8px] leading-snug text-black/70">{r}</span>
               </div>
             ))}
           </div>
-          <div className="mt-auto rounded-full py-1 text-center text-[8px] font-bold text-white" style={{ backgroundColor: mono(product.accentColor) }}>{product.status}</div>
+          <div className="mt-auto rounded-full py-1 text-center text-[8px] font-bold text-white" style={{ backgroundColor: product.accentColor }}>{product.status}</div>
         </div>
       )}
     </div>
@@ -53,7 +52,7 @@ function ProductCard({ product, index, progress, count }: { product: SiteProduct
       data-product-card
       className="relative flex h-[min(392px,54dvh)] w-[min(70vw,260px)] shrink-0 origin-center flex-col overflow-hidden rounded-[26px] text-white shadow-[0_28px_60px_rgba(0,0,0,0.28)] will-change-transform [transform-style:preserve-3d] [backface-visibility:hidden] sm:h-[min(448px,60dvh)] sm:w-[292px]"
       style={{
-        background: `linear-gradient(155deg, ${mono(product.accentColor)} 0%, ${mono(product.accentColor)}cc 55%, #0b1220 140%)`,
+        background: `linear-gradient(155deg, ${product.accentColor} 0%, ${product.accentColor}cc 55%, #0b1220 140%)`,
         scale, y, rotateY, opacity, zIndex,
         transformPerspective: 1100,
       }}
@@ -191,7 +190,7 @@ export function ProductsSection() {
               className="h-1.5 rounded-full transition-all duration-300"
               style={{
                 width: i === activeIndex ? 26 : 8,
-                backgroundColor: i === activeIndex ? mono(p.accentColor) : 'var(--tc-border)',
+                backgroundColor: i === activeIndex ? p.accentColor : 'var(--tc-border)',
               }}
             />
           ))}

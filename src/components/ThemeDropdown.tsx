@@ -153,7 +153,7 @@ export function ThemeDropdown({ theme, onChange }: ThemeDropdownProps) {
             {/* Header */}
             <div className="flex items-center justify-between border-b border-black/10 pb-3">
               <div className="flex items-center gap-2">
-                <Palette className="h-3.5 w-3.5 text-[#0a0a0a]" aria-hidden="true" />
+                <Palette className="h-3.5 w-3.5 text-[#F0287A]" aria-hidden="true" />
                 <span className="font-mono text-[11px] font-semibold tracking-[0.06em] uppercase">
                   Theme Studio
                 </span>
@@ -175,7 +175,7 @@ export function ThemeDropdown({ theme, onChange }: ThemeDropdownProps) {
                 <span className="font-mono text-[10px] font-semibold tracking-[0.08em] text-[#555555] uppercase">
                   Custom Colors
                 </span>
-                <span className="font-mono text-[9.5px] font-medium text-[#262626]">
+                <span className="font-mono text-[9.5px] font-medium text-[#0F766E]">
                   Auto-saved
                 </span>
               </div>
@@ -309,7 +309,7 @@ export function ThemeDropdown({ theme, onChange }: ThemeDropdownProps) {
                 <button
                   type="button"
                   onClick={handleSaveCustomTheme}
-                  className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#111111] px-3 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#0a0a0a]"
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#111111] px-3 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#F0287A]"
                 >
                   {justSaved ? (
                     <>

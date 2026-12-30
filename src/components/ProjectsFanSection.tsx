@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { mono } from '../utils/mono';
 import {
   ArrowLeft,
   ChevronLeft,
@@ -87,14 +86,14 @@ function FanCard({ project, index, progress, count, isDesktop, reduced, onOpen }
       <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-[5] bg-gradient-to-t from-black/80 via-black/10 to-white/14" />
       <span aria-hidden="true" className="pointer-events-none absolute -top-1 right-1 z-[6] font-['Michroma',sans-serif] text-[52px] leading-none font-bold text-white/16 select-none sm:text-[68px]">{project.index}</span>
       <span aria-hidden="true" className="pointer-events-none absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 font-mono text-[9px] font-semibold tracking-[0.08em] text-white uppercase">
-        <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: mono(project.artwork.accent) }} />
+        <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: project.artwork.accent }} />
         {project.category}
       </span>
       <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 z-10 rounded-2xl border border-white/14 bg-black/55 px-3 py-2.5 text-white">
         <span className="block truncate text-[13px] leading-tight font-bold sm:text-[15px]">{project.title}</span>
         <span className="mt-0.5 flex items-center justify-between gap-1.5">
           <span className="truncate font-mono text-[9px] tracking-[0.06em] text-white/75 uppercase sm:text-[10px]">{project.client}</span>
-          <span className="shrink-0 rounded-full px-1.5 py-px font-mono text-[8.5px] font-bold text-[#101114]" style={{ backgroundColor: mono(project.artwork.accent) }}>{project.headlineMetric}</span>
+          <span className="shrink-0 rounded-full px-1.5 py-px font-mono text-[8.5px] font-bold text-[#101114]" style={{ backgroundColor: project.artwork.accent }}>{project.headlineMetric}</span>
         </span>
       </div>
     </motion.button>
@@ -298,7 +297,7 @@ export function ProjectsFanSection({
                   : PANEL_SPRING
               }
               style={{
-                background: `radial-gradient(120% 60% at 50% 0%, ${mono(sheetProject.artwork.accent)}33 0%, transparent 55%), linear-gradient(180deg, #17181d 0%, #101114 100%)`,
+                background: `radial-gradient(120% 60% at 50% 0%, ${sheetProject.artwork.accent}33 0%, transparent 55%), linear-gradient(180deg, #17181d 0%, #101114 100%)`,
               }}
               className="relative flex h-[min(96dvh,100%)] max-h-full w-full max-w-[980px] flex-col overflow-hidden rounded-t-[24px] text-white shadow-2xl sm:h-[min(94dvh,680px)] sm:rounded-[24px]"
             >
@@ -313,20 +312,20 @@ export function ProjectsFanSection({
                   <h3 id="project-sheet-title" className="mt-2 pr-12 font-['Michroma',sans-serif] text-[clamp(18px,5vw,24px)] leading-[1.15] font-normal tracking-[0.02em] uppercase [text-wrap:balance] min-[900px]:pr-0 min-[900px]:text-[clamp(22px,2.6vw,30px)]">{sheetProject.title}</h3>
                   <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-white/70">
                     <span className="font-semibold text-white">{sheetProject.client}</span><span className="text-white/30">·</span><span>{sheetProject.year}</span><span className="text-white/30">·</span><span>{sheetProject.duration}</span>
-                    <span className="rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold text-[#101114]" style={{backgroundColor:mono(sheetProject.artwork.accent)}}>{sheetProject.headlineMetric}</span>
+                    <span className="rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold text-[#101114]" style={{backgroundColor:sheetProject.artwork.accent}}>{sheetProject.headlineMetric}</span>
                   </div>
                   <p className="mt-3 max-w-[48ch] text-[12.5px] leading-[1.65] text-white/75 sm:text-[13px]">{sheetProject.summary}</p>
                   <div className="mt-3 flex flex-wrap gap-1.5">{sheetProject.techStack.map(t=><span key={t} className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 font-mono text-[9.5px] text-white/75">{t}</span>)}</div>
                   <div className="mt-auto flex flex-wrap gap-2 pt-5" role="tablist" aria-label="Project view">
                     <button type="button" role="tab" aria-selected={sheetView==='mobile'} onClick={()=>setSheetView('mobile')} className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[12px] sm:px-5 sm:text-[12.5px] font-semibold shadow-lg transition-all hover:scale-[1.03] active:scale-95 ${sheetView==='mobile'?'bg-white text-[#101114]':'border border-white/25 bg-white/8 text-white hover:bg-white/15'}`}><Smartphone className="h-4 w-4"/>Phone View</button>
                     <button type="button" role="tab" aria-selected={sheetView==='pc'} onClick={()=>setSheetView('pc')} className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[12px] sm:px-5 sm:text-[12.5px] font-semibold shadow-lg transition-all hover:scale-[1.03] active:scale-95 ${sheetView==='pc'?'bg-white text-[#101114]':'border border-white/25 bg-white/8 text-white hover:bg-white/15'}`}><Monitor className="h-4 w-4"/>PC View</button>
-                    <button type="button" onClick={()=>{setLiveMode('choose');setSheetView('live');}} className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[12px] sm:px-5 sm:text-[12.5px] font-semibold text-[#101114] shadow-lg transition-transform hover:scale-[1.03] active:scale-95" style={{backgroundColor:mono(sheetProject.artwork.accent)}}><Play className="h-4 w-4"/>Live Demo</button>
+                    <button type="button" onClick={()=>{setLiveMode('choose');setSheetView('live');}} className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[12px] sm:px-5 sm:text-[12.5px] font-semibold text-[#101114] shadow-lg transition-transform hover:scale-[1.03] active:scale-95" style={{backgroundColor:sheetProject.artwork.accent}}><Play className="h-4 w-4"/>Live Demo</button>
                   </div>
                 </div>
 
                 {/* Allocated right space — same box for phone and PC frame */}
                 <div className="relative flex min-h-[min(340px,44dvh)] shrink-0 items-center justify-center px-5 pt-3 pb-5 min-[900px]:min-h-0 min-[900px]:flex-1 min-[900px]:shrink min-[900px]:px-6 min-[900px]:py-6">
-                  <div aria-hidden="true" className="pointer-events-none absolute h-[62%] w-[62%] rounded-full opacity-25 blur-3xl" style={{backgroundColor:mono(sheetProject.artwork.accent)}} />
+                  <div aria-hidden="true" className="pointer-events-none absolute h-[62%] w-[62%] rounded-full opacity-25 blur-3xl" style={{backgroundColor:sheetProject.artwork.accent}} />
                   <AnimatePresence mode="wait" initial={false}>
                     {sheetView==='pc' ? (
                       <motion.div key="pc" initial={{opacity:0,scale:.94,y:14,rotateX:6}} animate={{opacity:1,scale:1,y:0,rotateX:0}} exit={{opacity:0,scale:.96,y:-10}} transition={{duration:.42,ease:[0.16,1,0.3,1]}} className="relative w-[min(430px,88vw)]">
@@ -366,7 +365,7 @@ export function ProjectsFanSection({
                 {/* Live Demo full-screen overlay */}
                 <AnimatePresence initial={false}>
                   {sheetView==='live' && (
-                    <motion.div key="live-full" initial={{opacity:0,scale:.97,y:22}} animate={{opacity:1,scale:1,y:0}} exit={{opacity:0,scale:.98,y:14}} transition={{duration:.4,ease:[0.16,1,0.3,1]}} className="absolute inset-0 z-40 flex flex-col overflow-y-auto px-5 py-5 sm:px-8" style={{background:`radial-gradient(110% 70% at 50% 0%, ${mono(sheetProject.artwork.accent)}40 0%, transparent 55%), linear-gradient(180deg,#17181d,#0d0e11)`}}>
+                    <motion.div key="live-full" initial={{opacity:0,scale:.97,y:22}} animate={{opacity:1,scale:1,y:0}} exit={{opacity:0,scale:.98,y:14}} transition={{duration:.4,ease:[0.16,1,0.3,1]}} className="absolute inset-0 z-40 flex flex-col overflow-y-auto px-5 py-5 sm:px-8" style={{background:`radial-gradient(110% 70% at 50% 0%, ${sheetProject.artwork.accent}40 0%, transparent 55%), linear-gradient(180deg,#17181d,#0d0e11)`}}>
                       {liveMode==='choose' && (<div className="flex items-center justify-between">
                         <button type="button" onClick={()=>setSheetView('mobile')} aria-label="Back to project info" className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-white/25 bg-white/8 px-4 text-[12.5px] font-semibold text-white transition-all hover:bg-white/15 active:scale-95"><ArrowLeft className="h-4 w-4"/>Back</button>
                         <button type="button" onClick={()=>setSheetView('mobile')} aria-label="Close live demo, back to info" className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white text-[#111111] shadow-lg transition-transform hover:scale-105 active:scale-95"><X className="h-4 w-4" /></button>
@@ -512,7 +511,7 @@ export function ProjectsFanSection({
           <span
             key={p.id}
             className="h-1.5 rounded-full transition-all duration-300"
-            style={{ width: i === activeRailIndex ? 26 : 8, backgroundColor: i === activeRailIndex ? mono(p.artwork.accent) : 'var(--tc-border)' }}
+            style={{ width: i === activeRailIndex ? 26 : 8, backgroundColor: i === activeRailIndex ? p.artwork.accent : 'var(--tc-border)' }}
           />
         ))}
       </div>

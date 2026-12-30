@@ -54,16 +54,16 @@ export interface TileSlot {
 }
 
 export const TILE_SLOTS: TileSlot[] = [
-  { id: 'radar', defaultIcon: 'radar', accent: '#606060', framed: true, wide: false, scale: 1, d: [0.08, 0.17], m: [0.12, 0.09], ms: 0.86 },
-  { id: 'cpu', defaultIcon: 'cpu', accent: '#585858', framed: false, wide: false, scale: 1, d: [0.23, 0.12] },
-  { id: 'brain', defaultIcon: 'brain-circuit', accent: '#555555', framed: false, wide: false, scale: 1, d: [0.16, 0.27], m: [0.36, 0.13] },
-  { id: 'chart', defaultIcon: 'chart-line', accent: '#606060', framed: false, wide: false, scale: 1, d: [0.05, 0.32], m: [0.58, 0.09], ms: 0.86 },
-  { id: 'code', defaultIcon: 'code', accent: '#141414', framed: true, wide: true, scale: 1, d: [0.37, 0.13], m: [0.8, 0.14] },
-  { id: 'bot', defaultIcon: 'bot', accent: '#585858', framed: true, wide: false, scale: 1, d: [0.63, 0.13] },
-  { id: 'layers', defaultIcon: 'layers', accent: '#606060', framed: true, wide: false, scale: 1, d: [0.78, 0.18], m: [0.5, 0.24], ms: 0.86 },
-  { id: 'clock', defaultIcon: 'clock', accent: '#848484', framed: false, wide: false, scale: 1, d: [0.93, 0.24] },
-  { id: 'rocket', defaultIcon: 'rocket', accent: '#606060', framed: true, wide: true, scale: 1, d: [0.57, 0.3] },
-  { id: 'activity', defaultIcon: 'activity', accent: '#7f7f7f', framed: false, wide: false, scale: 1, d: [0.88, 0.13], m: [0.2, 0.23], ms: 0.86 },
+  { id: 'radar', defaultIcon: 'radar', accent: '#0F766E', framed: true, wide: false, scale: 1, d: [0.08, 0.17], m: [0.12, 0.09], ms: 0.86 },
+  { id: 'cpu', defaultIcon: 'cpu', accent: '#F0287A', framed: false, wide: false, scale: 1, d: [0.23, 0.12] },
+  { id: 'brain', defaultIcon: 'brain-circuit', accent: '#7C3AED', framed: false, wide: false, scale: 1, d: [0.16, 0.27], m: [0.36, 0.13] },
+  { id: 'chart', defaultIcon: 'chart-line', accent: '#2563EB', framed: false, wide: false, scale: 1, d: [0.05, 0.32], m: [0.58, 0.09], ms: 0.86 },
+  { id: 'code', defaultIcon: 'code', accent: '#111418', framed: true, wide: true, scale: 1, d: [0.37, 0.13], m: [0.8, 0.14] },
+  { id: 'bot', defaultIcon: 'bot', accent: '#F0287A', framed: true, wide: false, scale: 1, d: [0.63, 0.13] },
+  { id: 'layers', defaultIcon: 'layers', accent: '#0F766E', framed: true, wide: false, scale: 1, d: [0.78, 0.18], m: [0.5, 0.24], ms: 0.86 },
+  { id: 'clock', defaultIcon: 'clock', accent: '#D97706', framed: false, wide: false, scale: 1, d: [0.93, 0.24] },
+  { id: 'rocket', defaultIcon: 'rocket', accent: '#2563EB', framed: true, wide: true, scale: 1, d: [0.57, 0.3] },
+  { id: 'activity', defaultIcon: 'activity', accent: '#16A34A', framed: false, wide: false, scale: 1, d: [0.88, 0.13], m: [0.2, 0.23], ms: 0.86 },
 ];
 
 export const TILE_ICON_OPTIONS: { key: string; label: string }[] = [

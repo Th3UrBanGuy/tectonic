@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { mono } from '../utils/mono';
 import {
   Activity,
   Bell,
@@ -686,7 +685,7 @@ export function HangingTiles({ avoidBounds }: HangingTilesProps) {
             ref={(el) => { tileRefs.current[index] = el; }}
             data-tile={index}
             className={`tc-hang__tile${tile.logo ? ' tc-hang__tile--logo' : tile.framed ? ' tc-hang__tile--framed' : ''}${tile.wide && !tile.logo ? ' tc-hang__tile--wide' : ''}`}
-            style={{ color: mono(tile.accent) }}
+            style={{ color: tile.accent }}
           >
             {tile.logo ? (
               <img src={tile.logo} alt="" draggable={false} />

@@ -34,8 +34,8 @@ export function CustomButtonsBar({
   const getVariantClass = (variant: 'primary' | 'secondary' = 'secondary') => {
     if (variant === 'primary') {
       return inverted
-        ? 'bg-white text-[#111111] hover:bg-[#0a0a0a] hover:text-white'
-        : 'bg-[#111111] text-white hover:bg-[#0a0a0a]';
+        ? 'bg-white text-[#111111] hover:bg-[#F0287A] hover:text-white'
+        : 'bg-[#111111] text-white hover:bg-[#F0287A]';
     }
     return inverted
       ? 'border border-white/25 bg-white/10 text-white hover:bg-white/20'

@@ -30,8 +30,8 @@ export function FingerprintSettingsCard({
     ? 'border-white/10 bg-white/[0.03]'
     : 'border-slate-200/80 bg-[#F8FAFC]';
   const inputCls = portalDark
-    ? 'border-white/12 bg-[#161616] text-white placeholder:text-slate-500'
-    : 'border-slate-200 bg-white text-[#111111] placeholder:text-slate-400';
+    ? 'border-white/12 bg-[#141A26] text-white placeholder:text-slate-500'
+    : 'border-slate-200 bg-white text-[#0F172A] placeholder:text-slate-400';
 
   const loadCredentials = async () => {
     const list = await listRegisteredFingerprints();
@@ -136,7 +136,7 @@ export function FingerprintSettingsCard({
           type="button"
           onClick={handleAddFingerprint}
           disabled={registering || supported === false}
-          className="inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-xl bg-[#0a0a0a] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-teal-600 disabled:opacity-50 dark:bg-teal-500 dark:text-[#050505]"
+          className="inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-xl bg-[#0B1220] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-teal-600 disabled:opacity-50 dark:bg-teal-500 dark:text-[#070B12]"
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           <Fingerprint className="h-3.5 w-3.5" aria-hidden="true" />
