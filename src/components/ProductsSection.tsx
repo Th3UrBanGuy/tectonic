@@ -11,47 +11,81 @@ function productBadgeClasses(status: string): string {
   return 'text-emerald-600';
 }
 
-function PhoneMockup({ product, back = false }: { product: SiteProduct; back?: boolean }) {
-  const rows = (product.highlights.length ? product.highlights : [product.tagline]).slice(0, 3);
+/**
+ * One premium visual panel per product — no screenshots, no phone
+ * mockups (owner, 2027-01-01). Admin image/logo if set (single image,
+ * object-contain, never cropped); otherwise a glass monogram medallion
+ * + wordmark lockup on a dark accent-glow backdrop.
+ */
+function ProductVisual({ product }: { product: SiteProduct }) {
+  const accent = product.accentColor;
   return (
     <div
       aria-hidden="true"
-      className={`relative w-[118px] shrink-0 overflow-hidden rounded-[26px] border-[5px] border-black/85 bg-white shadow-[0_24px_48px_rgba(0,0,0,0.28)] sm:w-[138px] ${back ? 'mt-8 -rotate-6 opacity-95' : 'z-10 rotate-3'}`}
+      className="relative -mx-5 -mt-5 mb-5 aspect-[16/10] overflow-hidden sm:-mx-6 sm:-mt-6"
+      style={{
+        background: [
+          `radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, ${accent} 62%, transparent) 0%, transparent 58%)`,
+          `linear-gradient(158deg, color-mix(in srgb, ${accent} 46%, #0a0f1a) 0%, #0a0f1a 72%)`,
+        ].join(', '),
+      }}
     >
-      <div className="mx-auto mt-1.5 h-3.5 w-14 rounded-full bg-black/85" />
-      {product.imageUrl ? (
-        <img
-          src={product.imageUrl}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          className={`mt-1.5 h-[210px] w-full bg-white object-contain object-top ${back ? 'opacity-90' : ''}`}
-        />
-      ) : (
-        <div className="px-3 pt-2 pb-4">
-          <div className="flex items-center gap-1.5">
-            <span className="flex h-6 w-6 items-center justify-center rounded-lg text-[10px] font-bold text-white" style={{ backgroundColor: product.accentColor }}>
-              {product.name.slice(0, 1)}
-            </span>
-            <span className="truncate text-[10px] font-bold text-black">{product.name}</span>
-          </div>
-          <div className="mt-3 rounded-xl p-2.5 text-white" style={{ backgroundColor: product.accentColor }}>
-            <div className="text-[8px] tracking-wider uppercase opacity-80">{product.category || product.status}</div>
-            <div className="mt-0.5 line-clamp-2 text-[10px] leading-snug font-semibold">{back ? product.pricingLabel || product.status : product.tagline}</div>
-          </div>
-          <div className="mt-2.5 space-y-1.5">
-            {rows.map((r, i) => (
-              <div key={i} className="flex items-start gap-1.5 rounded-lg bg-black/[0.04] px-2 py-1.5">
-                <span className="mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: product.accentColor }} />
-                <span className="line-clamp-2 text-[8.5px] leading-snug text-black/70">{r}</span>
-              </div>
-            ))}
-          </div>
-          <div className="mt-3 rounded-full py-1.5 text-center text-[9px] font-bold text-white" style={{ backgroundColor: product.accentColor }}>
-            {product.status}
-          </div>
-        </div>
-      )}
+      {/* subtle grid */}
+      <div
+        className="pointer-events-none absolute inset-0 opacity-[0.55]"
+        style={{
+          backgroundImage:
+            'linear-gradient(rgba(255,255,255,0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.045) 1px, transparent 1px)',
+          backgroundSize: '28px 28px',
+          maskImage: 'radial-gradient(85% 85% at 50% 45%, black 30%, transparent 100%)',
+          WebkitMaskImage: 'radial-gradient(85% 85% at 50% 45%, black 30%, transparent 100%)',
+        }}
+      />
+      {/* concentric rings behind the medallion */}
+      <div className="pointer-events-none absolute top-1/2 left-1/2 h-56 w-56 -translate-x-1/2 -translate-y-[58%] rounded-full border border-white/10" />
+      <div className="pointer-events-none absolute top-1/2 left-1/2 h-40 w-40 -translate-x-1/2 -translate-y-[62%] rounded-full border border-white/[0.14]" />
+      {/* accent glow */}
+      <div
+        className="pointer-events-none absolute top-1/2 left-1/2 h-36 w-36 -translate-x-1/2 -translate-y-[70%] rounded-full opacity-60 blur-3xl transition-opacity duration-500 group-hover:opacity-95"
+        style={{ backgroundColor: accent }}
+      />
+      {/* diagonal sheen */}
+      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(115deg,transparent_30%,rgba(255,255,255,0.09)_45%,transparent_60%)]" />
+
+      <div className="relative flex h-full flex-col items-center justify-center px-6 py-6 transition-transform duration-500 [transition-timing-function:var(--tc-ease)] group-hover:scale-[1.035]">
+        {product.imageUrl ? (
+          <img
+            src={product.imageUrl}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="max-h-[86%] max-w-[82%] object-contain drop-shadow-[0_18px_36px_rgba(0,0,0,0.45)]"
+          />
+        ) : (
+          <>
+            <div
+              className="tc-float relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-[30%] border border-white/30 shadow-[0_24px_48px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.45)] sm:h-28 sm:w-28"
+              style={{
+                background: `linear-gradient(150deg, color-mix(in srgb, ${accent} 78%, white) 0%, ${accent} 48%, color-mix(in srgb, ${accent} 58%, black) 100%)`,
+              }}
+            >
+              <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(160deg,rgba(255,255,255,0.38)_0%,transparent_46%)]" />
+              <span className="relative font-['Michroma',sans-serif] text-[42px] leading-none text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.35)] sm:text-[48px]">
+                {product.name.slice(0, 1).toUpperCase()}
+              </span>
+            </div>
+            <div className="mt-5 text-center font-['Michroma',sans-serif] text-[15px] tracking-[0.3em] text-white uppercase [text-indent:0.3em] sm:text-base">
+              {product.name}
+            </div>
+            <div
+              className="mt-3 h-px w-16"
+              style={{ background: `linear-gradient(90deg, transparent, ${accent}, transparent)` }}
+            />
+          </>
+        )}
+      </div>
+
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/30 to-transparent" />
     </div>
   );
 }
@@ -69,19 +103,9 @@ function ProductCard({ product, index }: { product: SiteProduct; index: number }
       viewport={{ once: true, margin: '-60px' }}
       transition={{ type: 'spring', stiffness: 110, damping: 24, delay: index * 0.08 }}
       style={{ borderRadius: 'var(--tc-radius)', borderTopColor: product.accentColor }}
-      className="flex h-full flex-col overflow-hidden border border-t-[3px] border-[var(--tc-border)] bg-[var(--tc-card)] p-5 text-left shadow-sm transition-[transform,box-shadow,border-color] duration-300 [transition-timing-function:var(--tc-ease)] hover:-translate-y-1 hover:border-[var(--tc-accent)] hover:shadow-lg sm:p-6"
+      className="group flex h-full flex-col overflow-hidden border border-t-[3px] border-[var(--tc-border)] bg-[var(--tc-card)] p-5 text-left shadow-sm transition-[transform,box-shadow,border-color] duration-300 [transition-timing-function:var(--tc-ease)] hover:-translate-y-1 hover:border-[var(--tc-accent)] hover:shadow-lg sm:p-6"
     >
-      <div
-        className="relative -mx-5 -mt-5 mb-5 flex justify-center overflow-hidden px-4 pt-7 pb-0 sm:-mx-6 sm:-mt-6"
-        style={{ background: `linear-gradient(150deg, ${product.accentColor} 0%, ${product.accentColor}cc 55%, #111827 130%)` }}
-      >
-        <div aria-hidden="true" className="pointer-events-none absolute -top-10 -right-10 h-36 w-36 rounded-full bg-white/15 blur-xl" />
-        <div className="tc-float flex items-start -space-x-5">
-          <PhoneMockup product={product} back />
-          <PhoneMockup product={product} />
-        </div>
-        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/25 to-transparent" />
-      </div>
+      <ProductVisual product={product} />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span
