@@ -503,10 +503,10 @@ export function SpotlightSection({ onOpenSpotlightPage }: SpotlightSectionProps)
                     )}
                   </div>
 
-                  <h3 className="mt-3 line-clamp-2 min-h-[3rem] text-[17px] leading-snug font-bold tracking-tight text-balance text-[var(--tc-ink)] sm:min-h-[3.25rem] sm:text-lg">
+                  <h3 className="mt-3 line-clamp-2 h-[3rem] text-[17px] leading-snug font-bold tracking-tight text-balance text-[var(--tc-ink)] sm:h-[3.25rem] sm:text-lg">
                     {post.title}
                   </h3>
-                  <p className="mt-2 line-clamp-2 min-h-[2.75rem] text-sm leading-relaxed text-[var(--tc-muted)]">
+                  <p className="mt-2 line-clamp-2 h-[2.75rem] text-sm leading-relaxed text-[var(--tc-muted)]">
                     {post.summary || ''}
                   </p>
 
