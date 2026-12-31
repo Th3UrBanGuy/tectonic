@@ -482,36 +482,35 @@ export function SpotlightSection({ onOpenSpotlightPage }: SpotlightSectionProps)
           <motion.article
             {...openProps(featured)}
             {...rise(0)}
-            className={`group relative flex min-h-[440px] cursor-pointer flex-col justify-end overflow-hidden rounded-[26px] shadow-[0_28px_60px_-20px_rgba(0,0,0,0.45)] transition-transform duration-300 [transition-timing-function:var(--tc-ease)] hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tc-accent)] sm:min-h-[500px] ${
+            className={`group relative flex min-h-[440px] cursor-pointer flex-col overflow-hidden rounded-[26px] shadow-[0_28px_60px_-20px_rgba(0,0,0,0.45)] transition-transform duration-300 [transition-timing-function:var(--tc-ease)] hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tc-accent)] sm:min-h-[500px] ${
               rest.length ? 'lg:col-span-7' : 'lg:col-span-12'
             }`}
             style={{ backgroundColor: fc.deep }}
           >
             {featured.coverImageUrl ? (
-              <img
-                src={featured.coverImageUrl}
-                alt={featured.title}
-                decoding="async"
-                loading="lazy"
-                className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 [transition-timing-function:var(--tc-ease)] group-hover:scale-[1.045]"
-              />
+              <div className="relative h-56 shrink-0 overflow-hidden sm:h-64">
+                <img
+                  src={featured.coverImageUrl}
+                  alt={featured.title}
+                  decoding="async"
+                  loading="lazy"
+                  className="h-full w-full object-cover object-top transition-transform duration-700 [transition-timing-function:var(--tc-ease)] group-hover:scale-[1.045]"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0"
+                  style={{ background: `linear-gradient(to top, ${fc.deep} 0%, transparent 42%), linear-gradient(115deg, ${fc.solid}40 0%, transparent 45%)` }}
+                />
+              </div>
             ) : (
               <div
                 aria-hidden="true"
-                className="absolute inset-0"
+                className="relative h-40 shrink-0"
                 style={{
-                  background: `radial-gradient(90% 80% at 80% 0%, ${fc.solid} 0%, transparent 60%), linear-gradient(155deg, ${fc.solid} 0%, ${fc.deep} 78%)`,
+                  background: `radial-gradient(90% 120% at 80% 0%, ${fc.solid} 0%, transparent 60%), linear-gradient(155deg, ${fc.solid} 0%, ${fc.deep} 82%)`,
                 }}
               />
             )}
-            {/* colour gradient scrim */}
-            <div
-              aria-hidden="true"
-              className="absolute inset-0"
-              style={{
-                background: `linear-gradient(to top, ${fc.deep}f2 0%, ${fc.deep}b3 34%, transparent 68%), linear-gradient(115deg, ${fc.solid}59 0%, transparent 45%)`,
-              }}
-            />
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -top-6 right-4 font-['Michroma',sans-serif] text-[120px] leading-none text-white opacity-[0.13] select-none"
@@ -519,7 +518,7 @@ export function SpotlightSection({ onOpenSpotlightPage }: SpotlightSectionProps)
               01
             </div>
 
-            <div className="relative p-6 text-white sm:p-8">
+            <div className="relative flex flex-1 flex-col p-6 text-white sm:p-8" style={{ background: `linear-gradient(165deg, color-mix(in srgb, ${fc.solid} 34%, ${fc.deep}) 0%, ${fc.deep} 62%)` }}>
               <div className="flex flex-wrap items-center gap-2">
                 <CategoryChip category={featured.category} dark />
                 {featured.featured && (
@@ -545,7 +544,7 @@ export function SpotlightSection({ onOpenSpotlightPage }: SpotlightSectionProps)
                 </p>
               )}
 
-              <div className="mt-6 flex flex-wrap items-center gap-3">
+              <div className="mt-auto flex flex-wrap items-center gap-3 pt-6">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-4.5 py-2 font-mono text-[11.5px] font-bold text-black transition-transform duration-200 group-hover:scale-[1.04]">
                   <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
                   Read full story
@@ -569,13 +568,18 @@ export function SpotlightSection({ onOpenSpotlightPage }: SpotlightSectionProps)
                     key={post.id || post.slug}
                     {...openProps(post)}
                     {...rise(i + 1)}
-                    className="group relative flex flex-1 cursor-pointer overflow-hidden rounded-[26px] border border-[var(--tc-border)] bg-[var(--tc-surface)] shadow-sm transition-[transform,box-shadow] duration-300 [transition-timing-function:var(--tc-ease)] hover:-translate-y-1 hover:shadow-[0_24px_48px_-18px_rgba(0,0,0,0.35)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tc-accent)]"
+                    className="group relative flex flex-1 cursor-pointer overflow-hidden rounded-[26px] border border-[var(--tc-border)] shadow-sm transition-[transform,box-shadow] duration-300 [transition-timing-function:var(--tc-ease)] hover:-translate-y-1 hover:shadow-[0_24px_48px_-18px_rgba(0,0,0,0.35)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tc-accent)]"
                   >
                     {/* colour spine */}
                     <div
                       aria-hidden="true"
                       className="w-2 shrink-0 sm:w-2.5"
                       style={{ background: `linear-gradient(to bottom, ${c.solid}, ${c.deep})` }}
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0"
+                      style={{ background: `linear-gradient(150deg, ${c.soft}66 0%, transparent 55%)` }}
                     />
                     <div
                       aria-hidden="true"
@@ -607,6 +611,17 @@ export function SpotlightSection({ onOpenSpotlightPage }: SpotlightSectionProps)
                             </p>
                           )}
                         </div>
+                        {!post.coverImageUrl && (
+                          <div
+                            aria-hidden="true"
+                            className="relative hidden h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl shadow-md min-[420px]:flex sm:h-28 sm:w-28"
+                            style={{ background: `radial-gradient(100% 100% at 80% 0%, ${c.solid} 0%, transparent 65%), linear-gradient(150deg, ${c.solid}, ${c.deep})` }}
+                          >
+                            <span className="font-['Michroma',sans-serif] text-[34px] text-white/90">
+                              {post.category.slice(0, 1)}
+                            </span>
+                          </div>
+                        )}
                         {post.coverImageUrl && (
                           <div className="hidden h-24 w-24 shrink-0 overflow-hidden rounded-2xl shadow-md min-[420px]:block sm:h-28 sm:w-28">
                             <img
