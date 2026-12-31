@@ -510,7 +510,7 @@ export function SpotlightSection({ onOpenSpotlightPage }: SpotlightSectionProps)
                     {post.summary || ''}
                   </p>
 
-                  <div className="mt-auto flex min-h-[4.5rem] flex-wrap content-start items-center gap-x-4 gap-y-3 pt-5 sm:min-h-[2.25rem]">
+                  <div className="mt-auto flex h-[4.875rem] flex-wrap content-start items-center gap-x-4 gap-y-3 pt-5 sm:h-[3rem]">
                     <span
                       className="inline-flex items-center gap-1.5 text-[13px] font-semibold"
                       style={{ color: TEAL }}
