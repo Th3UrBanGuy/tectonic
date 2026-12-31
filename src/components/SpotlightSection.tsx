@@ -353,11 +353,36 @@ function SourceChips({ post }: { post: SpotlightPost }) {
 }
 
 /**
- * Spotlight — clean professional vanilla editorial (owner correction
- * 2027-01-01: the colourful version was too much). Solid colours only,
- * one teal accent, simple white cards, generous whitespace.
+ * Spotlight — uniform bento grid (owner correction 2027-01-01): every
+ * card is the SAME style and structure; only tile spans vary to form a
+ * tidy bento rectangle. Solid colours, one teal accent, vanilla clean.
+ * Phone: single column, identical card pattern. PC: defined span
+ * pattern per story count, equal row heights, no ragged sizes.
  * Modal/gallery/admin data unchanged.
  */
+function bentoSpans(count: number): { grid: string; spans: string[] } {
+  switch (count) {
+    case 1:
+      return { grid: 'sm:grid-cols-2 lg:grid-cols-4', spans: ['sm:col-span-2 lg:col-span-2 lg:col-start-2'] };
+    case 2:
+      return { grid: 'sm:grid-cols-2 lg:grid-cols-4', spans: ['lg:col-span-2', 'lg:col-span-2'] };
+    case 3:
+      return {
+        grid: 'sm:grid-cols-2 lg:grid-cols-4',
+        spans: ['sm:col-span-2 lg:col-span-2', 'lg:col-span-1', 'lg:col-span-1'],
+      };
+    case 4:
+      return {
+        grid: 'sm:grid-cols-2 lg:grid-cols-3',
+        spans: ['lg:col-span-2', 'lg:col-span-1', 'lg:col-span-1', 'lg:col-span-2'],
+      };
+    default:
+      return {
+        grid: 'sm:grid-cols-2 lg:grid-cols-3',
+        spans: ['sm:col-span-2 lg:col-span-2', 'lg:col-span-1', 'lg:col-span-1', 'lg:col-span-1', 'lg:col-span-1'],
+      };
+  }
+}
 export function SpotlightSection({ onOpenSpotlightPage }: SpotlightSectionProps) {
   const { spotlight } = useSiteData();
   const [activePost, setActivePost] = useState<SpotlightPost | null>(null);
@@ -367,7 +392,8 @@ export function SpotlightSection({ onOpenSpotlightPage }: SpotlightSectionProps)
     return null;
   }
 
-  const latestPosts = spotlight.slice(0, 3);
+  const latestPosts = spotlight.slice(0, 5);
+  const bento = bentoSpans(latestPosts.length);
 
   const openProps = (post: SpotlightPost) => ({
     role: 'button' as const,
@@ -430,29 +456,18 @@ export function SpotlightSection({ onOpenSpotlightPage }: SpotlightSectionProps)
           </button>
         </div>
 
-        <div className="mt-10 grid grid-cols-1 items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-12">
+        <div className={`mt-10 grid grid-cols-1 items-stretch gap-5 lg:auto-rows-fr ${bento.grid}`}>
           {latestPosts.map((post, i) => {
-            const featured = i === 0;
             return (
               <motion.article
                 key={post.id || post.slug}
                 {...openProps(post)}
                 {...rise(i)}
-                className={`group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-[var(--tc-border)] bg-[var(--tc-card)] shadow-sm transition-[transform,box-shadow] duration-300 [transition-timing-function:var(--tc-ease)] hover:-translate-y-1 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 ${
-                  featured
-                    ? latestPosts.length === 1
-                      ? 'sm:col-span-2 lg:col-span-12'
-                      : latestPosts.length === 2
-                        ? 'sm:col-span-2 lg:col-span-7'
-                        : 'sm:col-span-2 lg:col-span-6'
-                    : latestPosts.length === 2
-                      ? 'lg:col-span-5'
-                      : 'lg:col-span-3'
-                }`}
+                className={`group flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-[var(--tc-border)] bg-[var(--tc-card)] shadow-sm transition-[transform,box-shadow] duration-300 [transition-timing-function:var(--tc-ease)] hover:-translate-y-1 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 ${bento.spans[i] || ''}`}
                 style={{ outlineColor: TEAL }}
               >
                 {post.coverImageUrl ? (
-                  <div className={`shrink-0 overflow-hidden ${featured ? 'h-56 sm:h-64' : 'h-44'}`}>
+                  <div className="h-44 shrink-0 overflow-hidden sm:h-48">
                     <img
                       src={post.coverImageUrl}
                       alt={post.title}
@@ -464,7 +479,7 @@ export function SpotlightSection({ onOpenSpotlightPage }: SpotlightSectionProps)
                 ) : (
                   <div
                     aria-hidden="true"
-                    className={`flex shrink-0 items-center justify-center ${featured ? 'h-40' : 'h-32'}`}
+                    className="flex h-44 shrink-0 items-center justify-center sm:h-48"
                     style={{ backgroundColor: TEAL_TINT, color: TEAL }}
                   >
                     <Newspaper className="h-8 w-8" />
@@ -488,18 +503,12 @@ export function SpotlightSection({ onOpenSpotlightPage }: SpotlightSectionProps)
                     )}
                   </div>
 
-                  <h3
-                    className={`mt-3 leading-snug font-bold tracking-tight text-balance text-[var(--tc-ink)] ${
-                      featured ? 'text-[22px] sm:text-[26px]' : 'text-[17px]'
-                    }`}
-                  >
+                  <h3 className="mt-3 line-clamp-2 min-h-[3rem] text-[17px] leading-snug font-bold tracking-tight text-balance text-[var(--tc-ink)] sm:min-h-[3.25rem] sm:text-lg">
                     {post.title}
                   </h3>
-                  {post.summary && (
-                    <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-[var(--tc-muted)]">
-                      {post.summary}
-                    </p>
-                  )}
+                  <p className="mt-2 line-clamp-2 min-h-[2.75rem] text-sm leading-relaxed text-[var(--tc-muted)]">
+                    {post.summary || ''}
+                  </p>
 
                   <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-3 pt-5">
                     <span
