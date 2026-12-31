@@ -710,6 +710,10 @@ button:active,[role="button"]:active{transform:scale(.97)}
 button,[role="button"],a{transition:transform .18s var(--tc-ease),opacity .18s var(--tc-ease),background-color .25s var(--tc-ease),color .25s var(--tc-ease),border-color .25s var(--tc-ease),box-shadow .3s var(--tc-ease)}
 @media(hover:hover){button:hover,[role="button"]:hover{will-change:transform}}
 :focus-visible{outline:2px solid #35c4b5;outline-offset:3px;border-radius:8px}
+/* Login inputs sit inside a bordered wrapper that shows focus via focus-within;
+   the global outline above would draw a second inner border. */
+.tc-login-field{box-shadow:none}
+.tc-login-field:focus-visible,.tc-login-field:focus{outline:none;box-shadow:none}
 ::selection{background:rgba(53,196,181,.35)}
 img{user-select:none;-webkit-user-drag:none}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}

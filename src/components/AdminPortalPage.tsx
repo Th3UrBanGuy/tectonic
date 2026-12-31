@@ -1545,7 +1545,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                   Email
                 </label>
                 <div
-                  className={`mt-1.5 flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 ${
+                  className={`mt-1.5 flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 transition-colors ${
                     portalDark
                       ? 'border-white/10 bg-white/[0.04] focus-within:border-teal-400/60'
                       : 'border-slate-200 bg-slate-50/70 focus-within:border-slate-400 focus-within:bg-white'
@@ -1560,7 +1560,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                     placeholder="you@company.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-transparent text-sm focus:outline-none"
+                    className="tc-login-field w-full border-0 bg-transparent text-sm outline-none focus:border-0 focus:outline-none focus-visible:outline-none"
                   />
                 </div>
               </div>
@@ -1576,7 +1576,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                     Admission Reference Code
                   </label>
                   <div
-                    className={`mt-1.5 flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 ${
+                    className={`mt-1.5 flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 transition-colors ${
                       portalDark
                         ? 'border-white/10 bg-white/[0.04] focus-within:border-teal-400/60'
                         : 'border-slate-200 bg-slate-50/70 focus-within:border-slate-400 focus-within:bg-white'
@@ -1590,7 +1590,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                       placeholder="INT-2026-1234"
                       value={referenceCode}
                       onChange={(e) => setReferenceCode(e.target.value)}
-                      className="w-full bg-transparent font-mono text-sm uppercase focus:outline-none"
+                      className="tc-login-field w-full border-0 bg-transparent font-mono text-sm uppercase outline-none focus:border-0 focus:outline-none focus-visible:outline-none"
                     />
                   </div>
                 </div>
@@ -1606,7 +1606,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                   {activateMode ? 'Create Your Password' : 'Password'}
                 </label>
                 <div
-                  className={`mt-1.5 flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 ${
+                  className={`mt-1.5 flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 transition-colors ${
                     portalDark
                       ? 'border-white/10 bg-white/[0.04] focus-within:border-teal-400/60'
                       : 'border-slate-200 bg-slate-50/70 focus-within:border-slate-400 focus-within:bg-white'
@@ -1621,15 +1621,21 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                     placeholder="Enter your password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full bg-transparent text-sm focus:outline-none"
+                    className="tc-login-field w-full border-0 bg-transparent text-sm outline-none focus:border-0 focus:outline-none focus-visible:outline-none"
                   />
                   <button
                     type="button"
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={() => setShowPassword((v) => !v)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="shrink-0 cursor-pointer opacity-50 transition-opacity hover:opacity-100"
+                    aria-pressed={showPassword}
+                    className="tc-login-field -my-2 -mr-2 flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full opacity-50 transition-opacity hover:opacity-100 focus-visible:outline-none"
                   >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    {showPassword ? (
+                      <EyeOff className="pointer-events-none h-4 w-4" />
+                    ) : (
+                      <Eye className="pointer-events-none h-4 w-4" />
+                    )}
                   </button>
                 </div>
               </div>
