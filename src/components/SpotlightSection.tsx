@@ -439,7 +439,15 @@ export function SpotlightSection({ onOpenSpotlightPage }: SpotlightSectionProps)
                 {...openProps(post)}
                 {...rise(i)}
                 className={`group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-[var(--tc-border)] bg-[var(--tc-card)] shadow-sm transition-[transform,box-shadow] duration-300 [transition-timing-function:var(--tc-ease)] hover:-translate-y-1 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 ${
-                  featured ? 'sm:col-span-2 lg:col-span-6' : 'lg:col-span-3'
+                  featured
+                    ? latestPosts.length === 1
+                      ? 'sm:col-span-2 lg:col-span-12'
+                      : latestPosts.length === 2
+                        ? 'sm:col-span-2 lg:col-span-7'
+                        : 'sm:col-span-2 lg:col-span-6'
+                    : latestPosts.length === 2
+                      ? 'lg:col-span-5'
+                      : 'lg:col-span-3'
                 }`}
                 style={{ outlineColor: TEAL }}
               >
