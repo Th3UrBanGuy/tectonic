@@ -27,10 +27,12 @@ import { TectonicLogoMark } from './TectonicLogoMark';
  *   V2 "Light Pearl Executive" — pearl light, white glass, gold-teal foil,
  *                             serif name, embossed seal.
  *   V3 "Black Card"         — matte black metal card, engraved silver,
- *                             teal edge light, monogram watermark.
+ *                             teal edge light, giant "Tectonic" wordmark
+ *                             watermark (footer style) cropped at card base.
  *   V4 "Light Card"         — V3 luxury language in light: pearl-silver
  *                             brushed metal, engraved graphite, teal edge
- *                             light; sits with the light-mode site.
+ *                             light, same wordmark watermark in silver;
+ *                             sits with the light-mode site.
  *
  * Everything below is hardcoded sample data for design approval.
  * Production needs: identity records in the DB (admin-managed), a public
@@ -347,6 +349,24 @@ const VERIFY_CSS = `
   font-size:210px;font-weight:800;line-height:1;letter-spacing:-.04em;color:transparent;
   -webkit-text-stroke:1.5px rgba(110,119,127,.22);pointer-events:none;user-select:none}
 
+/* Giant "Tectonic" wordmark watermark — same style language as the site
+   footer (.tc-footer-wordmark in index.css): Plus Jakarta Sans 700,
+   line-height .82, tracking -.055em, ink gradient 22% -> 4% clipped to
+   text. Anchored to the card bottom and cropped left/right/bottom. */
+.tcv-card{container-type:inline-size}
+.tcv-wordmark{display:none}
+.tcv[data-variant="3"] .tcv-watermark,.tcv[data-variant="4"] .tcv-watermark{display:none}
+.tcv[data-variant="3"] .tcv-wordmark,.tcv[data-variant="4"] .tcv-wordmark{
+  display:block;position:absolute;left:50%;bottom:-.12em;z-index:0;
+  transform:translateX(-50%);white-space:nowrap;pointer-events:none;user-select:none;
+  font-family:var(--font-sans);font-weight:700;line-height:.82;letter-spacing:-.055em;
+  font-size:clamp(96px,26vw,272px);font-size:30cqw;color:transparent;
+  -webkit-background-clip:text;background-clip:text}
+.tcv[data-variant="4"] .tcv-wordmark{
+  background-image:linear-gradient(180deg,rgba(35,40,44,.23) 8%,rgba(35,40,44,.04) 92%)}
+.tcv[data-variant="3"] .tcv-wordmark{
+  background-image:linear-gradient(180deg,rgba(233,235,237,.19) 8%,rgba(233,235,237,.03) 92%)}
+
 .tcv-photo-ring{position:relative;border-radius:28px;padding:3px}
 .tcv[data-variant="1"] .tcv-photo-ring{background:conic-gradient(from 210deg,${TEAL},${TEAL_BRIGHT},#7c6cf0,${TEAL});
   box-shadow:0 0 44px rgba(53,196,181,.45),0 18px 40px rgba(0,0,0,.5)}
@@ -619,6 +639,9 @@ export function VerifyPage({ id }: { id: string; isDark?: boolean }) {
               className="tcv-card tc-verify-rise"
             >
               <div className="tcv-strip" aria-hidden="true" />
+              <span className="tcv-wordmark notranslate" translate="no" aria-hidden="true">
+                Tectonic
+              </span>
               <div className="tcv-glare" aria-hidden="true" />
               <div className="tcv-guilloche relative z-[1] grid sm:grid-cols-[300px_1fr]">
                 <span className="tcv-watermark" aria-hidden="true">
@@ -781,6 +804,9 @@ export function VerifyPage({ id }: { id: string; isDark?: boolean }) {
               className="tcv-card tc-verify-rise"
             >
               <div className="tcv-strip" aria-hidden="true" />
+              <span className="tcv-wordmark notranslate" translate="no" aria-hidden="true">
+                Tectonic
+              </span>
               <div className="tcv-glare" aria-hidden="true" />
               <div className="relative z-[1] px-6 py-9 text-center">
                 <div className="flex justify-center">
