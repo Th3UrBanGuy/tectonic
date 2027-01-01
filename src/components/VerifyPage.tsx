@@ -20,14 +20,17 @@ import { TectonicLogoMark } from './TectonicLogoMark';
  * tect0nicofficial.github.io/verify/<ID>, which redirects here, so a
  * future domain change only updates the hub redirect).
  *
- * Three premium design variants for owner approval, selectable with
- * ?v=1|2|3 (sample switcher in the UI; production keeps one winner):
+ * Premium design variants for owner approval, selectable with
+ * ?v=1|2|3|4 (sample switcher in the UI; production keeps one winner):
  *   V1 "Aurora Dark"        — deep charcoal-teal aurora, liquid-glass
  *                             floating card, pointer tilt, hologram seal.
  *   V2 "Light Pearl Executive" — pearl light, white glass, gold-teal foil,
  *                             serif name, embossed seal.
  *   V3 "Black Card"         — matte black metal card, engraved silver,
  *                             teal edge light, monogram watermark.
+ *   V4 "Light Card"         — V3 luxury language in light: pearl-silver
+ *                             brushed metal, engraved graphite, teal edge
+ *                             light; sits with the light-mode site.
  *
  * Everything below is hardcoded sample data for design approval.
  * Production needs: identity records in the DB (admin-managed), a public
@@ -114,24 +117,26 @@ const SAMPLE_IDENTITIES: SampleIdentity[] = [
 const TEAL = '#32726c';
 const TEAL_BRIGHT = '#35c4b5';
 
-type Variant = 1 | 2 | 3;
+type Variant = 1 | 2 | 3 | 4;
 
-const VARIANTS: { v: Variant; label: string; name: string }[] = [
-  { v: 1, label: 'V1', name: 'Aurora Dark' },
-  { v: 2, label: 'V2', name: 'Light Pearl' },
-  { v: 3, label: 'V3', name: 'Black Card' },
+const VARIANTS: { v: Variant; label: string; name: string; short: string }[] = [
+  { v: 1, label: 'V1', name: 'Aurora Dark', short: 'Aurora' },
+  { v: 2, label: 'V2', name: 'Light Pearl', short: 'Pearl' },
+  { v: 3, label: 'V3', name: 'Black Card', short: 'Black' },
+  { v: 4, label: 'V4', name: 'Light Card', short: 'Light' },
 ];
 
 function variantFromUrl(): Variant {
   if (typeof window === 'undefined') return 1;
   const raw = new URLSearchParams(window.location.search).get('v');
-  return raw === '2' ? 2 : raw === '3' ? 3 : 1;
+  return raw === '2' ? 2 : raw === '3' ? 3 : raw === '4' ? 4 : 1;
 }
 
 const SEAL_GRADIENTS: Record<Variant, [string, string, string]> = {
   1: [TEAL, TEAL_BRIGHT, '#7c6cf0'],
   2: ['#8a6420', '#c9a24b', TEAL],
   3: ['#5b6167', '#c8ccd1', TEAL_BRIGHT],
+  4: ['#6e777f', '#aeb6bd', TEAL],
 };
 
 function VerifiedSeal({ valid, variant }: { valid: boolean; variant: Variant }) {
@@ -147,7 +152,7 @@ function VerifiedSeal({ valid, variant }: { valid: boolean; variant: Variant }) 
   const gid = `tc-verify-holo-${variant}`;
 
   return (
-    <div className="tcv-seal relative h-16 w-16 shrink-0" aria-hidden="true">
+    <div className="tcv-seal relative h-14 w-14 shrink-0 sm:h-16 sm:w-16" aria-hidden="true">
       <svg viewBox="0 0 64 64" className="h-full w-full">
         <defs>
           <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
@@ -218,6 +223,9 @@ const VERIFY_CSS = `
 .tcv[data-variant="3"]{--v-ink:#e9ebed;--v-muted:rgba(222,226,230,.58);--v-line:rgba(255,255,255,.13);
   --v-surface:rgba(255,255,255,.04);--v-accent:${TEAL_BRIGHT};--v-eyebrow:${TEAL_BRIGHT};--v-grain-op:.045;
   background:radial-gradient(120% 90% at 50% 0%,#17181a 0%,#0b0b0c 55%,#060607 100%)}
+.tcv[data-variant="4"]{--v-ink:#23282c;--v-muted:#68727a;--v-line:rgba(110,119,127,.30);
+  --v-surface:rgba(255,255,255,.55);--v-accent:${TEAL};--v-eyebrow:${TEAL};--v-grain-op:.02;
+  background:radial-gradient(120% 90% at 50% 0%,#fbfcfc 0%,#eef1f2 52%,#e2e8ea 100%)}
 
 .tcv-aurora{position:absolute;border-radius:9999px;pointer-events:none;will-change:transform}
 .tcv[data-variant="1"] .tcv-aurora-a{width:640px;height:640px;left:-180px;top:-320px;
@@ -241,6 +249,15 @@ const VERIFY_CSS = `
 .tcv[data-variant="3"] .tcv-aurora-a{width:700px;height:420px;left:50%;top:-300px;margin-left:-350px;
   background:radial-gradient(ellipse,rgba(53,196,181,.10),transparent 65%);filter:blur(50px)}
 .tcv[data-variant="3"] .tcv-aurora-b,.tcv[data-variant="3"] .tcv-aurora-c{display:none}
+.tcv[data-variant="4"] .tcv-aurora-a{width:640px;height:640px;left:-200px;top:-360px;
+  background:radial-gradient(circle,rgba(53,196,181,.15),transparent 65%);filter:blur(72px);
+  animation:tcvDriftA 24s ease-in-out infinite alternate}
+.tcv[data-variant="4"] .tcv-aurora-b{width:560px;height:560px;right:-200px;top:-180px;
+  background:radial-gradient(circle,rgba(148,163,184,.20),transparent 65%);filter:blur(74px);
+  animation:tcvDriftB 28s ease-in-out infinite alternate}
+.tcv[data-variant="4"] .tcv-aurora-c{width:520px;height:520px;left:34%;bottom:-400px;
+  background:radial-gradient(circle,rgba(50,114,108,.10),transparent 65%);filter:blur(72px);
+  animation:tcvDriftA 32s ease-in-out infinite alternate-reverse}
 @keyframes tcvDriftA{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(70px,44px,0) scale(1.12)}}
 @keyframes tcvDriftB{from{transform:translate3d(0,0,0) scale(1.08)}to{transform:translate3d(-64px,58px,0) scale(.96)}}
 
@@ -252,10 +269,12 @@ const VERIFY_CSS = `
   font-family:Georgia,'Times New Roman',serif;font-weight:600;letter-spacing:.005em}
 .tcv[data-variant="3"] .tcv-title,.tcv[data-variant="3"] .tcv-name{
   text-shadow:0 1px 0 rgba(255,255,255,.09),0 -1px 1px rgba(0,0,0,.85)}
+.tcv[data-variant="4"] .tcv-title,.tcv[data-variant="4"] .tcv-name{
+  text-shadow:0 1px 0 rgba(255,255,255,.95),0 -1px 1px rgba(35,40,44,.16)}
 .tcv-muted{color:var(--v-muted)}
 
 .tcv-switch{border:1px solid var(--v-line);background:var(--v-surface)}
-.tcv[data-variant="1"] .tcv-switch,.tcv[data-variant="2"] .tcv-switch{
+.tcv[data-variant="1"] .tcv-switch,.tcv[data-variant="2"] .tcv-switch,.tcv[data-variant="4"] .tcv-switch{
   backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4)}
 .tcv-switch button{color:var(--v-muted)}
 .tcv-switch button[aria-pressed="true"]{color:#fff}
@@ -266,6 +285,9 @@ const VERIFY_CSS = `
   background:linear-gradient(120deg,#2b5f59,${TEAL});box-shadow:0 6px 18px rgba(50,114,108,.30)}
 .tcv[data-variant="3"] .tcv-switch button[aria-pressed="true"]{
   background:linear-gradient(180deg,#e8eaec,#b9bec4);color:#0b0b0c}
+.tcv[data-variant="4"] .tcv-switch button[aria-pressed="true"]{
+  background:linear-gradient(180deg,#3a4147,#23282c);color:#f2f5f6;
+  box-shadow:0 6px 18px rgba(35,40,44,.30),inset 0 1px 0 rgba(255,255,255,.25)}
 
 .tcv-tilt{perspective:1400px}
 .tcv-card{position:relative;overflow:hidden;border-radius:30px;will-change:transform;
@@ -286,10 +308,17 @@ const VERIFY_CSS = `
 .tcv[data-variant="3"] .tcv-card{background:linear-gradient(155deg,#1b1c1f 0%,#101112 48%,#0a0a0b 100%);
   box-shadow:0 44px 100px rgba(0,0,0,.72),inset 0 1px 0 rgba(255,255,255,.10),inset 0 -1px 0 rgba(0,0,0,.9)}
 .tcv[data-variant="3"] .tcv-card::before{background:linear-gradient(140deg,rgba(232,234,236,.5),rgba(255,255,255,.08) 45%,rgba(53,196,181,.35) 100%)}
+.tcv[data-variant="4"] .tcv-card{background:
+  repeating-linear-gradient(90deg,rgba(255,255,255,.38) 0 1px,transparent 1px 3px),
+  linear-gradient(155deg,#f5f7f8 0%,#e7ebed 48%,#d8dee1 100%);
+  box-shadow:0 40px 90px rgba(70,84,92,.28),0 2px 10px rgba(70,84,92,.12),
+  inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(110,119,127,.35)}
+.tcv[data-variant="4"] .tcv-card::before{background:linear-gradient(140deg,rgba(255,255,255,.95),rgba(139,147,156,.55) 45%,rgba(53,196,181,.55) 100%)}
 .tcv-glare{position:absolute;inset:0;pointer-events:none;z-index:2;opacity:0;transition:opacity .35s ease;
   background:radial-gradient(420px circle at var(--gx,50%) var(--gy,50%),rgba(255,255,255,.13),transparent 65%)}
 .tcv-card.tcv-tilting .tcv-glare{opacity:1}
 .tcv[data-variant="2"] .tcv-glare{background:radial-gradient(420px circle at var(--gx,50%) var(--gy,50%),rgba(201,162,75,.16),transparent 65%)}
+.tcv[data-variant="4"] .tcv-glare{background:radial-gradient(420px circle at var(--gx,50%) var(--gy,50%),rgba(255,255,255,.42),transparent 65%)}
 
 .tcv-strip{height:5px;width:100%}
 .tcv[data-variant="1"] .tcv-strip{background:linear-gradient(90deg,${TEAL},${TEAL_BRIGHT},#7c6cf0,${TEAL_BRIGHT},${TEAL});
@@ -298,6 +327,8 @@ const VERIFY_CSS = `
   background-size:200% 100%;animation:tcVerifyHolo 9s linear infinite}
 .tcv[data-variant="3"] .tcv-strip{height:2px;background:linear-gradient(90deg,transparent,${TEAL_BRIGHT},transparent);
   box-shadow:0 0 18px rgba(53,196,181,.75)}
+.tcv[data-variant="4"] .tcv-strip{height:2px;background:linear-gradient(90deg,transparent,${TEAL_BRIGHT} 50%,transparent);
+  box-shadow:0 0 16px rgba(53,196,181,.85),0 1px 0 rgba(255,255,255,.8)}
 
 .tcv-guilloche{background-image:
   repeating-radial-gradient(circle at 16% 10%,transparent 0 26px,color-mix(in srgb,var(--v-accent) 8%,transparent) 26px 27px),
@@ -309,6 +340,12 @@ const VERIFY_CSS = `
 .tcv[data-variant="3"] .tcv-watermark{display:block;position:absolute;right:-14px;bottom:-46px;z-index:0;
   font-size:210px;font-weight:800;line-height:1;letter-spacing:-.04em;color:transparent;
   -webkit-text-stroke:1.5px rgba(232,234,236,.16);pointer-events:none;user-select:none}
+.tcv[data-variant="4"] .tcv-guilloche{background-image:
+  repeating-radial-gradient(circle at 82% 16%,transparent 0 22px,rgba(110,119,127,.11) 22px 23px),
+  repeating-radial-gradient(circle at 12% 92%,transparent 0 28px,rgba(50,114,108,.07) 28px 29px)}
+.tcv[data-variant="4"] .tcv-watermark{display:block;position:absolute;right:-14px;bottom:-46px;z-index:0;
+  font-size:210px;font-weight:800;line-height:1;letter-spacing:-.04em;color:transparent;
+  -webkit-text-stroke:1.5px rgba(110,119,127,.22);pointer-events:none;user-select:none}
 
 .tcv-photo-ring{position:relative;border-radius:28px;padding:3px}
 .tcv[data-variant="1"] .tcv-photo-ring{background:conic-gradient(from 210deg,${TEAL},${TEAL_BRIGHT},#7c6cf0,${TEAL});
@@ -318,19 +355,27 @@ const VERIFY_CSS = `
 .tcv[data-variant="3"] .tcv-photo-ring{background:linear-gradient(160deg,#d7dade,#565b61 55%,#232527);
   box-shadow:0 18px 42px rgba(0,0,0,.7)}
 .tcv[data-variant="3"] .tcv-photo{filter:grayscale(.38) contrast(1.06)}
+.tcv[data-variant="4"] .tcv-photo-ring{background:linear-gradient(160deg,#f8fafb,#9aa3ab 55%,#e2e7ea);
+  box-shadow:0 18px 40px rgba(70,84,92,.30),inset 0 1px 0 #fff}
+.tcv[data-variant="4"] .tcv-photo{filter:grayscale(.16) contrast(1.03)}
 .tcv-initials{background:linear-gradient(150deg,${TEAL},${TEAL_BRIGHT})}
 .tcv[data-variant="2"] .tcv-initials{background:linear-gradient(150deg,#2b5f59,#a97f2c)}
 .tcv[data-variant="3"] .tcv-initials{background:linear-gradient(150deg,#2a2c2f,#101112);color:#d7dade}
+.tcv[data-variant="4"] .tcv-initials{background:linear-gradient(150deg,#eef1f3,#c3ccd2);color:#2c3339;
+  text-shadow:0 1px 0 rgba(255,255,255,.9)}
 
 .tcv-role{color:var(--v-accent);font-weight:700}
 .tcv[data-variant="1"] .tcv-role{background:linear-gradient(90deg,${TEAL_BRIGHT},#a79bff);
   -webkit-background-clip:text;background-clip:text;color:transparent}
 .tcv[data-variant="2"] .tcv-role{color:${TEAL}}
 .tcv[data-variant="3"] .tcv-role{color:#cfd3d8;letter-spacing:.02em}
+.tcv[data-variant="4"] .tcv-role{color:#27635d;letter-spacing:.02em;
+  text-shadow:0 1px 0 rgba(255,255,255,.85)}
 
 .tcv-seal{filter:drop-shadow(0 8px 22px rgba(53,196,181,.35))}
 .tcv[data-variant="2"] .tcv-seal{filter:drop-shadow(0 3px 5px rgba(96,74,32,.35)) drop-shadow(0 -1px 0 rgba(255,255,255,.9))}
 .tcv[data-variant="3"] .tcv-seal{filter:drop-shadow(0 6px 18px rgba(0,0,0,.8))}
+.tcv[data-variant="4"] .tcv-seal{filter:drop-shadow(0 4px 10px rgba(70,84,92,.35)) drop-shadow(0 -1px 0 rgba(255,255,255,.95))}
 .tcv-seal-shine{position:absolute;inset:0;border-radius:9999px;overflow:hidden;pointer-events:none}
 .tcv-seal-shine::after{content:"";position:absolute;top:-20%;bottom:-20%;left:-70%;width:45%;
   transform:skewX(-22deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent);
@@ -342,8 +387,11 @@ const VERIFY_CSS = `
 .tcv[data-variant="1"] .tcv-cell{background:rgba(6,20,17,.55)}
 .tcv[data-variant="2"] .tcv-cell{background:rgba(253,250,243,.85)}
 .tcv[data-variant="3"] .tcv-cell{background:rgba(255,255,255,.028)}
+.tcv[data-variant="4"] .tcv-cell{background:rgba(255,255,255,.42)}
 .tcv-cell dt{color:var(--v-muted)}
 .tcv[data-variant="3"] .tcv-cell dt{text-shadow:0 1px 0 rgba(255,255,255,.07)}
+.tcv[data-variant="4"] .tcv-cell dt{text-shadow:0 1px 0 rgba(255,255,255,.9)}
+.tcv[data-variant="4"] .tcv-cell dd{text-shadow:0 1px 0 rgba(255,255,255,.8)}
 .tcv-auth{border:1px solid color-mix(in srgb,var(--v-accent) 38%,transparent);
   background:color-mix(in srgb,var(--v-accent) 9%,transparent)}
 
@@ -355,8 +403,11 @@ const VERIFY_CSS = `
   box-shadow:0 12px 28px rgba(50,114,108,.30)}
 .tcv[data-variant="3"] .tcv-btn-primary{background:transparent;border-color:rgba(53,196,181,.65);
   color:${TEAL_BRIGHT};box-shadow:0 0 24px rgba(53,196,181,.16),inset 0 0 18px rgba(53,196,181,.07)}
+.tcv[data-variant="4"] .tcv-btn-primary{background:rgba(255,255,255,.35);border-color:rgba(50,114,108,.65);
+  color:${TEAL};box-shadow:0 0 22px rgba(53,196,181,.22),inset 0 0 16px rgba(53,196,181,.08)}
 .tcv-sample-pill{border:1px solid rgba(217,164,65,.55);background:rgba(217,164,65,.12);color:#d9a441}
 .tcv[data-variant="2"] .tcv-sample-pill{color:#8a6420}
+.tcv[data-variant="4"] .tcv-sample-pill{color:#8a6420}
 
 @keyframes tcVerifySpin{to{transform:rotate(360deg)}}
 @keyframes tcVerifyPop{0%{transform:scale(.82)}60%{transform:scale(1.06)}100%{transform:scale(1)}}
@@ -496,7 +547,7 @@ export function VerifyPage({ id }: { id: string; isDark?: boolean }) {
       <div className="relative mx-auto w-full max-w-[980px] px-4 pb-10 pt-5 sm:px-6 sm:pt-8">
         <header className="flex items-center justify-between gap-3">
           <a href="/" aria-label="Tectonic home" className="inline-flex shrink-0">
-            <TectonicLogoMark inverted={variant !== 2} height={30} />
+            <TectonicLogoMark inverted={variant !== 2 && variant !== 4} height={30} />
           </a>
           <span className="tcv-sample-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em]">
             Sample · নমুনা
@@ -520,9 +571,9 @@ export function VerifyPage({ id }: { id: string; isDark?: boolean }) {
         {/* Design variant switcher — sample only, owner picks one */}
         <nav
           aria-label="Design variants"
-          className="tcv-switch mx-auto mt-6 grid max-w-[560px] grid-cols-3 items-center gap-1.5 rounded-full p-1.5"
+          className="tcv-switch mx-auto mt-6 grid max-w-[560px] grid-cols-4 items-center gap-1.5 rounded-full p-1.5"
         >
-          {VARIANTS.map(({ v, label, name }) => (
+          {VARIANTS.map(({ v, label, name, short }) => (
             <button
               key={v}
               type="button"
@@ -531,7 +582,7 @@ export function VerifyPage({ id }: { id: string; isDark?: boolean }) {
               title={`${label} — ${name}`}
               className="min-h-[42px] cursor-pointer whitespace-nowrap rounded-full px-1 text-[12px] font-bold transition-[transform,background-color,color] duration-200 active:scale-[0.97] sm:px-3 sm:text-[13px]"
             >
-              {label} · {name.replace(' Dark', '').replace('Light ', '').replace(' Card', '')}
+              {label} · {short}
             </button>
           ))}
         </nav>
@@ -614,10 +665,10 @@ export function VerifyPage({ id }: { id: string; isDark?: boolean }) {
 
                 {/* Record side */}
                 <div className="relative px-6 pb-7 pt-6 sm:px-8 sm:pt-8">
-                  <div className="flex items-center gap-4" aria-live="polite">
+                  <div className="flex items-center gap-3 sm:gap-4" aria-live="polite">
                     <VerifiedSeal valid variant={variant} />
                     <div className="min-w-0">
-                      <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-base font-extrabold">
+                      <p className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[15px] font-extrabold sm:gap-x-1.5 sm:text-base">
                         <BadgeCheck
                           className="h-5 w-5 shrink-0"
                           style={{ color: 'var(--v-accent)' }}
