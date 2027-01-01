@@ -12,6 +12,7 @@ import {
   insertContactSubmission,
 } from './queries.js';
 import { adminRouter } from './adminRoutes.js';
+import { ensureIdCardTables, idCardRouter } from './idCardRoutes.js';
 import { ensureInternTables, internRouter } from './internRoutes.js';
 import { ensureLoginGuardTable } from './loginGuard.js';
 import { passkeyRouter } from './passkeyRoutes.js';
@@ -97,6 +98,7 @@ void Promise.allSettled([
   ensureItSupportPartnersTable(),
   ensureTestimonialsTable(),
   ensureSpotlightTable(),
+  ensureIdCardTables(),
 ]).then((results) => {
   for (const result of results) {
     if (result.status === 'rejected') {
@@ -155,6 +157,7 @@ app.post('/api/contact', contactRateLimiter, async (req, res, next) => {
 });
 
 app.use('/api', adminRouter);
+app.use('/api', idCardRouter);
 app.use('/api', internRouter);
 app.use('/api', passkeyRouter);
 app.use('/api', tectoIdRouter);

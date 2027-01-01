@@ -20,6 +20,7 @@ import {
   Fingerprint,
   Globe,
   GraduationCap,
+  IdCard,
   Inbox,
   Layers,
   LayoutGrid,
@@ -49,6 +50,7 @@ import { TectonicInlineLoader } from './TectonicPreloader';
 import { CustomButtonBuilder } from './CustomButtonBuilder';
 import { AdminInternshipsTab } from './AdminInternshipsTab';
 import { AdminSpotlightTab } from './AdminSpotlightTab';
+import { AdminIdCardsTab } from './AdminIdCardsTab';
 import { InternWorkspace } from './InternWorkspace';
 import { AdminAccountCenter } from './AdminAccountCenter';
 import { useSiteData } from '../context/SiteDataContext';
@@ -101,6 +103,7 @@ type AdminTab =
   | 'spotlight'
   | 'contacts'
   | 'internships'
+  | 'idcards'
   | 'wings'
   | 'leadership'
   | 'settings'
@@ -1821,6 +1824,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
       dotColor: 'bg-violet-400',
       items: [
         { id: 'internships', label: 'Internships', icon: GraduationCap },
+        { id: 'idcards', label: 'ID Cards', icon: IdCard },
         { id: 'leadership', label: 'Operatives', icon: Users },
         { id: 'company', label: 'Company & Contact', icon: Building2 },
       ],
@@ -1843,6 +1847,7 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
     spotlight: { title: 'Spotlight — Press & Stories', icon: Newspaper },
     contacts: { title: 'Inquiries', icon: Mail },
     internships: { title: 'Internships & Cohorts', icon: GraduationCap },
+    idcards: { title: 'ID Cards — Verified Profiles', icon: IdCard },
     wings: { title: 'Wings', icon: Layers },
     leadership: { title: 'Operatives', icon: Users },
     'account-management': { title: 'Account Management', icon: Shield },
@@ -3125,6 +3130,16 @@ export function AdminPortalPage({ onNavigateHome }: AdminPortalPageProps) {
                 {/* ─── 4C. SPOTLIGHT (PRESS, FACEBOOK & BLOG STORIES) ─────── */}
                 {activeTab === 'spotlight' && (
                   <AdminSpotlightTab
+                    cardSurface={cardSurface}
+                    subSurface={subSurface}
+                    inputSurface={inputSurface}
+                    onNotify={notify}
+                  />
+                )}
+
+                {/* ─── 4D. ID CARDS TAB (Verified Profiles + GitHub sync) ── */}
+                {activeTab === 'idcards' && (
+                  <AdminIdCardsTab
                     cardSurface={cardSurface}
                     subSurface={subSurface}
                     inputSurface={inputSurface}
