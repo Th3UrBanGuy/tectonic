@@ -27,8 +27,8 @@ import { TectonicLogoMark } from './TectonicLogoMark';
  *   V2 "Light Pearl Executive" — pearl light, white glass, gold-teal foil,
  *                             serif name, embossed seal.
  *   V3 "Black Card"         — matte black metal card, engraved silver,
- *                             teal edge light, giant "Tectonic" wordmark
- *                             watermark (footer style) cropped at card base.
+ *                             teal edge light, full "Tectonic" wordmark
+ *                             watermark (footer style) inside card base.
  *   V4 "Light Card"         — V3 luxury language in light: pearl-silver
  *                             brushed metal, engraved graphite, teal edge
  *                             light, same wordmark watermark in silver;
@@ -349,23 +349,25 @@ const VERIFY_CSS = `
   font-size:210px;font-weight:800;line-height:1;letter-spacing:-.04em;color:transparent;
   -webkit-text-stroke:1.5px rgba(110,119,127,.22);pointer-events:none;user-select:none}
 
-/* Giant "Tectonic" wordmark watermark — same style language as the site
+/* "Tectonic" wordmark watermark — same style language as the site
    footer (.tc-footer-wordmark in index.css): Plus Jakarta Sans 700,
    line-height .82, tracking -.055em, ink gradient 22% -> 4% clipped to
-   text. Anchored to the card bottom and cropped left/right/bottom. */
+   text. Sized so the FULL word sits inside the card with margin on both
+   sides (owner feedback 2027-01-01: no cropped T / final c). At 21cqw
+   the 8-letter word spans ~78% of card width. */
 .tcv-card{container-type:inline-size}
 .tcv-wordmark{display:none}
 .tcv[data-variant="3"] .tcv-watermark,.tcv[data-variant="4"] .tcv-watermark{display:none}
 .tcv[data-variant="3"] .tcv-wordmark,.tcv[data-variant="4"] .tcv-wordmark{
-  display:block;position:absolute;left:50%;bottom:-.12em;z-index:0;
+  display:block;position:absolute;left:50%;bottom:.08em;z-index:0;
   transform:translateX(-50%);white-space:nowrap;pointer-events:none;user-select:none;
   font-family:var(--font-sans);font-weight:700;line-height:.82;letter-spacing:-.055em;
-  font-size:clamp(96px,26vw,272px);font-size:30cqw;color:transparent;
+  font-size:clamp(64px,19vw,200px);font-size:21cqw;color:transparent;
   -webkit-background-clip:text;background-clip:text}
 .tcv[data-variant="4"] .tcv-wordmark{
-  background-image:linear-gradient(180deg,rgba(35,40,44,.23) 8%,rgba(35,40,44,.04) 92%)}
+  background-image:linear-gradient(180deg,rgba(35,40,44,.34) 8%,rgba(35,40,44,.11) 92%)}
 .tcv[data-variant="3"] .tcv-wordmark{
-  background-image:linear-gradient(180deg,rgba(233,235,237,.19) 8%,rgba(233,235,237,.03) 92%)}
+  background-image:linear-gradient(180deg,rgba(233,235,237,.28) 8%,rgba(233,235,237,.08) 92%)}
 
 .tcv-photo-ring{position:relative;border-radius:28px;padding:3px}
 .tcv[data-variant="1"] .tcv-photo-ring{background:conic-gradient(from 210deg,${TEAL},${TEAL_BRIGHT},#7c6cf0,${TEAL});
