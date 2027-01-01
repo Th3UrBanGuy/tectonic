@@ -353,16 +353,16 @@ const VERIFY_CSS = `
    footer (.tc-footer-wordmark in index.css): Plus Jakarta Sans 700,
    line-height .82, tracking -.055em, ink gradient 22% -> 4% clipped to
    text. Sized so the FULL word sits inside the card with margin on both
-   sides (owner feedback 2027-01-01: no cropped T / final c). At 21cqw
-   the 8-letter word spans ~78% of card width. */
+   sides (owner feedback 2027-01-01: no cropped T / final c). At 25cqw
+   the 8-letter word spans ~93% of card width. */
 .tcv-card{container-type:inline-size}
 .tcv-wordmark{display:none}
 .tcv[data-variant="3"] .tcv-watermark,.tcv[data-variant="4"] .tcv-watermark{display:none}
 .tcv[data-variant="3"] .tcv-wordmark,.tcv[data-variant="4"] .tcv-wordmark{
-  display:block;position:absolute;left:50%;bottom:.08em;z-index:0;
+  display:block;position:absolute;left:50%;bottom:.04em;z-index:0;
   transform:translateX(-50%);white-space:nowrap;pointer-events:none;user-select:none;
   font-family:var(--font-sans);font-weight:700;line-height:.82;letter-spacing:-.055em;
-  font-size:clamp(64px,19vw,200px);font-size:21cqw;color:transparent;
+  font-size:clamp(76px,23vw,238px);font-size:25cqw;color:transparent;
   -webkit-background-clip:text;background-clip:text}
 .tcv[data-variant="4"] .tcv-wordmark{
   background-image:linear-gradient(180deg,rgba(35,40,44,.34) 8%,rgba(35,40,44,.11) 92%)}
