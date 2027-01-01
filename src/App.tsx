@@ -103,6 +103,7 @@ const InternshipPage = lazyWithRetry(() => import('./components/InternshipPage')
 const ProjectsPage = lazyWithRetry(() => import('./components/ProjectsPage').then((m) => ({ default: m.ProjectsPage })), 'ProjectsPage');
 const ClientPage = lazyWithRetry(() => import('./components/ClientPage').then((m) => ({ default: m.ClientPage })), 'ClientPage');
 const NotFoundPage = lazyWithRetry(() => import('./components/NotFoundPage').then((m) => ({ default: m.NotFoundPage })), 'NotFoundPage');
+const VerifyPage = lazyWithRetry(() => import('./components/VerifyPage').then((m) => ({ default: m.VerifyPage })), 'VerifyPage');
 
 function prefetchRoute(page: ActivePage) {
   if (page === 'company') void import('./components/CompanyPage');
@@ -135,6 +136,7 @@ type ActivePage =
   | 'spotlight'
   | 'portfolio'
   | 'client'
+  | 'verify'
   | 'notfound';
 
 const ANCHOR_TO_PATH: Record<NavAnchor, string> = {
@@ -165,6 +167,7 @@ function resolvePageFromLocation(): ActivePage {
   }
   if (path === '/company' || hash === '#company') return 'company';
   if (path === '/contact' || hash === '#contact') return 'contact';
+  if (path === '/verify' || path.startsWith('/verify/')) return 'verify';
   if (path.startsWith('/clients/')) return 'client';
   if (path === '/' || HOME_SECTION_PATHS.includes(path)) return 'home';
   return 'notfound';
@@ -226,6 +229,10 @@ const ROUTE_META: Record<string, RouteMeta> = {
   intern: {
     title: 'Intern Portal — TECTONIC',
     description: 'Your TECTONIC intern portal: profile, ID card, documents and gallery.',
+  },
+  verify: {
+    title: 'Verified Identity — TECTONIC',
+    description: 'Official Tectonic ID card verification. Scan the card QR to confirm the holder is a genuine Tectonic member.',
   },
   notfound: {
     title: 'Page Not Found — TECTONIC',
@@ -464,6 +471,23 @@ export default function App() {
       scrollTarget(0);
     }
   };
+
+  if (activePage === 'verify') {
+    return (
+      <MotionConfig reducedMotion={theme.calmMotion ? 'always' : 'user'}>
+        <Suspense
+          fallback={
+            <TectonicInlineLoader fullScreen isDark={themeTokens.isDark} label="Verifying Identity" />
+          }
+        >
+          <VerifyPage
+            id={window.location.pathname.replace(/^\/verify\/?/i, '').replace(/\/+$/, '')}
+            isDark={themeTokens.isDark}
+          />
+        </Suspense>
+      </MotionConfig>
+    );
+  }
 
   if (activePage === 'login' || activePage === 'intern') {
     return (
